@@ -294,8 +294,9 @@ function particles(canvas, { frame, field }) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   let a = surface(gl), b = surface(gl), shown = [null, null];
-  const PULL = 95, trail = wake(gl, 2, { most: PULL, reach: 84, grip: 0.5 });
-  let shape = '', whole = [1, 1], cols = 1, count = 0, radius = 0, time = 0, mix = 1, made = 0, want = 0, since = 1, pulls = 0, hover = 0;
+  const PULL = 26, trail = wake(gl, 2, { most: PULL, reach: 36, grip: 0.14 });
+  let shape = '', whole = [1, 1], cols = 1, count = 0, radius = 0, time = 0, mix = 1, made = 0, want = 0, since = 1, pulls = 0, hover = 0, pace = 0, scale = 1;
+  const seen = [0, 0];
 
   /** The picture as the video will show it: cropped to its shape, with its round corners. */
   const load = (unit, texture, source) => {
@@ -331,7 +332,8 @@ function particles(canvas, { frame, field }) {
     gl.uniform2f(u.uOrigin, Math.round((inner.left - outer.left) * ratio), Math.round((inner.top - outer.top) * ratio));
     gl.uniform2f(u.uSize, ...whole); gl.uniform2f(u.uFrom, 0.5, 0.85);
     gl.uniform1f(u.uCell, cell); gl.uniform1f(u.uRatio, ratio * bigger); gl.uniform1i(u.uCols, cols);
-    pulls = PULL * ratio;
+    pulls = PULL * ratio; scale = ratio;
+    gl.uniform1f(u.uReach, 48 * ratio);
     gl.uniform1f(u.uAround, 1);
     gl.uniform1i(u.uPicture, 0); gl.uniform1i(u.uNext, 1); gl.uniform1i(u.uTrail, 2);
     load(0, a, shown[0]); load(1, b, shown[1]);
@@ -342,8 +344,8 @@ function particles(canvas, { frame, field }) {
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     [a, b].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
     // It sets out from where the last of them can still be seen, so it is never an empty page.
-    gl.uniform1f(u.uGone, 0.62 * (1 - made)); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uHover, hover);
-    const passes = still.matches ? [0] : [...(trail.moving ? [-1] : []), 0, ...(made < 1 ? [1, 2] : []), ...(hover > 0.01 ? [3, 4, 5] : [])];
+    gl.uniform1f(u.uGone, 0.62 * (1 - made)); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uHover, hover); gl.uniform2f(u.uPointer, seen[0] * scale, seen[1] * scale);
+    const passes = still.matches ? [0] : [...(trail.moving || hover > 0.01 ? [-1] : []), 0, ...(made < 1 ? [1, 2] : []), ...(hover > 0.01 ? [3, 4, 5] : [])];
     for (const flow of passes) { gl.uniform1f(u.uFlow, flow); gl.uniform1f(u.uWake, flow < 0 ? 0 : pulls); gl.drawArrays(gl.POINTS, 0, count); }
   };
   const settle = () => { if (still.matches) { size(); mix = 1; made = want; draw(); } };
@@ -352,10 +354,14 @@ function particles(canvas, { frame, field }) {
     // The page can move things about without changing their size.
     if ((since += dt) > 0.4) { since = 0; size(); }
     time += dt; mix = Math.min(1, mix + dt * 0.7);
-    made = glide(made, want, dt);
+    made = pace > 0 ? Math.min(want, made + dt * pace) : glide(made, want, dt);
     trail.step(dt, canvas);
     const at = trail.at, box = frame.getBoundingClientRect();
     const over = at !== null && at[0] > box.left - 50 && at[0] < box.right + 50 && at[1] > box.top - 50 && at[1] < box.bottom + 50;
+    if (at !== null) {
+      const sheet = canvas.getBoundingClientRect(), lag = hover < 0.02 ? 1 : 1 - Math.exp(-dt * 5);
+      seen[0] += (at[0] - sheet.left - seen[0]) * lag; seen[1] += (at[1] - sheet.top - seen[1]) * lag;
+    }
     hover += ((over ? 1 : 0) - hover) * (1 - Math.exp(-dt * 2.4));
     draw();
   });
@@ -371,8 +377,8 @@ function particles(canvas, { frame, field }) {
       mix = 0;
       settle();
     },
-    /** How much of the video is made, 0 to 1. */
-    to(value) { want = value; settle(); },
+    /** How much of the video is made, 0 to 1. over: seconds for the whole of it, when there is no video to wait for. */
+    to(value, over = 0) { want = value; pace = over > 0 ? 1 / over : 0; settle(); },
     stop() { stop(); watcher.disconnect(); trail.stop(); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove(); },
   };
 }
@@ -381,7 +387,7 @@ function particles(canvas, { frame, field }) {
 const ASH_VERT = `
 uniform vec2 uRes, uOrigin, uSize, uFrom; uniform float uCell, uGone, uTime, uRatio; uniform int uCols;
 // Only when a video is being made: the next picture, more of them blowing in, and the pointer's wake.
-uniform float uMix, uFlow, uWake, uAround, uHover; uniform sampler2D uTrail;
+uniform vec2 uPointer; uniform float uMix, uFlow, uWake, uAround, uHover, uReach; uniform sampler2D uTrail;
 out vec2 vUv; out float vT, vMix, vFade;
 float k_(vec2 g) { return hash(g * 1.31 + 9.2); }
 void main() {
@@ -421,12 +427,15 @@ void main() {
   // The outline is not a wall: while the pointer is there it comes apart outwards.
   if (t == 0.0 && uHover > 0.0) {
     // More of them the nearer it is, and not equally deep everywhere, so no line shows where it begins.
-    float deep = 22.0 + 60.0 * noise(home * 0.014 / uRatio + vec2(uTime * 0.16, -uTime * 0.11)), near = clamp(1.0 - rim / deep, 0.0, 1.0), pick = k_(g + 17.0);
-    pos += out_ * smoothstep(pick, pick + 0.25, near * near * 1.25) * uHover * (4.0 + 46.0 * h * h * near) * (0.65 + 0.35 * sin(uTime * 1.4 + r * 6.3)) * uRatio;
+    float deep = 14.0 + 36.0 * noise(home * 0.014 / uRatio + vec2(uTime * 0.16, -uTime * 0.11)), near = clamp(1.0 - rim / deep, 0.0, 1.0), pick = k_(g + 17.0);
+    pos += out_ * smoothstep(pick, pick + 0.25, near * near * 0.8) * uHover * (3.0 + 26.0 * h * h * near) * (0.65 + 0.35 * sin(uTime * 1.4 + r * 6.3)) * uRatio;
   }
   float stretch = 0.0;
   if (uWake > 0.0) {
     vec2 drawn = (textureLod(uTrail, pos / uRes, 0.0).rg * 255.0 - 128.0) / 127.0 * uWake * (0.7 + 0.6 * h);
+    // The pointer attracts the ones close to it, each by its own amount, so they never line up in a ring.
+    vec2 off = uPointer - pos;
+    drawn += off * uHover * (0.08 + 0.5 * r * r) * exp(-dot(off, off) / (uReach * uReach));
     pos += drawn; stretch = smoothstep(0.5, 7.0, length(drawn) / uRatio);
   }
   // A little bigger where they are pulled apart, so no cracks open between them.

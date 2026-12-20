@@ -1405,9 +1405,9 @@ function animate(host, text, tag = '') {
       if (words) { said = words; engine?.write?.(words); }
       if (again) { at = 0; again(); } else if (kind === 'gallery') play(kind);
     },
-    progress(value) {
+    progress(value, over) {
       done = value;
-      engine?.to?.(value);
+      engine?.to?.(value, over);
     },
     stop: halt,
   };
@@ -2806,7 +2806,7 @@ async function showAnimation() {
     // Particles come together once and stay. The others go round a pretend render.
     here.pictures(kind === 'particles' ? images.slice(0, 1) : images);
     here.play(kind);
-    if (kind === 'particles') return here.progress(1);
+    if (kind === 'particles') return here.progress(1, 3);
     let at = 0;
     step = setInterval(() => {
       if (here !== demo || $('settings').hidden || $('demo').offsetParent === null) return clearInterval(step);
