@@ -3,6 +3,7 @@ import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MODELS, ROOT, assetDirs, dirs, env, hasModel, whisperDirs } from '../config.js';
+import { claudeHere } from './claude.js';
 import { isAccountId } from '../providers/cloudflare.js';
 import { whisperExecutable } from '../stages/align.js';
 import { canDrawPanels, drawers } from '../stages/storybook.js';
@@ -77,11 +78,12 @@ const MB = 1_000_000;
 export async function checkHealth(): Promise<Health> {
   const [major = 0, minor = 0] = process.versions.node.split('.').map(Number);
   const node = major > 22 || (major === 22 && minor >= 5);
-  const [ffmpeg, ffprobe, online, disk] = await Promise.all([
+  const [ffmpeg, ffprobe, online, disk, claude] = await Promise.all([
     program('ffmpeg', 'FFmpeg', env.FFMPEG_BIN),
     program('ffprobe', 'FFprobe', env.FFPROBE_BIN),
     dns.lookup('commons.wikimedia.org').then(() => true, () => false),
     fs.promises.statfs(ROOT).then((each) => each.bavail * each.bsize, () => null),
+    claudeHere(),
   ]);
   const locked = Object.entries(dirs).filter(([name]) => name !== 'root').map(([, dir]) => dir).filter((dir) => !writable(dir));
   const free = disk === null ? null : disk / 1e9;
@@ -110,6 +112,7 @@ export async function checkHealth(): Promise<Health> {
     { id: 'internet', label: 'Internet', state: online ? 'ok' : 'off', detail: online ? 'Connected' : 'Not connected, so no pictures can be found', ...(online ? {} : { fix: 'Connect to the internet before making a video that uses real pictures.' }) },
     { id: 'ai', label: 'AI key', state: hasModel() ? 'ok' : 'off', detail: hasModel() ? 'Set up' : 'Writes scripts and picks better pictures', ...(hasModel() ? {} : { fix: 'Add a Gemini, Claude or OpenAI key. Gemini has a free allowance.', link: '#/settings/keys' }) },
     { id: 'drawing', label: 'Illustrations', state: canDrawPanels() && !wrongId ? 'ok' : 'off', detail: canDrawPanels() && !wrongId ? (drawers().includes('cloudflare') ? 'Set up, free' : 'Set up, each picture costs a little') : wrongId ? 'The saved Cloudflare account ID is not an account ID' : 'The Illustrations style is locked without a key', ...(canDrawPanels() && !wrongId ? {} : { fix: wrongId ? 'Copy the 32-character account ID from the Workers AI page in Cloudflare and save it again.' : 'Add a free Cloudflare key, a Gemini key or a fal.ai key.', link: '#/settings/keys' }) },
+    { id: 'claude', label: 'Claude Code', state: claude === null ? 'off' : 'ok', detail: claude === 'app' ? 'Installed, in the Claude app' : claude === 'terminal' ? 'Installed, in the terminal' : 'Makes new styles with their own animation', ...(claude === null ? { fix: 'Install the Claude app and sign in.', link: 'https://claude.com/download' } : {}) },
     { id: 'music', label: 'Your own music', state: tracks > 0 ? 'ok' : 'off', detail: tracks > 0 ? `${tracks} track${tracks === 1 ? '' : 's'}` : 'None added, so the built-in moods are used' },
     { id: 'contact', label: 'Faster picture search', state: env.CONTACT_URL !== undefined ? 'ok' : 'off', detail: env.CONTACT_URL !== undefined ? 'Set up' : 'Wikimedia answers more quickly when an app says who runs it', ...(env.CONTACT_URL !== undefined ? {} : { fix: 'Put CONTACT_URL= and a public web page of yours in the .env file. The picture archives will see that address.' }) },
   ];

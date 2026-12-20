@@ -382,15 +382,11 @@
   #styler .line { display: flex; gap: 10px; margin: 8px 0; }
   #styler .line .field { flex: 1; min-width: 0; }
   #styler textarea { width: 100%; margin: 12px 0; resize: vertical; }
-  #styler .steps { margin: 18px 0 0; padding-left: 22px; display: grid; gap: 22px; }
-  #styler .steps li::marker { font-weight: 650; }
-  #styler .steps li > span { display: block; margin-top: 4px; }
-  #styler .steps input { width: 100%; margin-top: 10px; }
-  #styler .steps textarea { margin: 10px 0; }
-  #styler .steps a.btn { margin-top: 12px; }
   #styler details { margin-top: 8px; font-size: 14px; }
   #styler details p { margin: 8px 0 0; }
-  #styler code { font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+  #styler label.btn { cursor: pointer; }
+  #style-about:not(:empty) { margin-top: 12px; }
+  #styler label.btn:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
   #poster > .tabs { margin: 16px 0 20px; }
   #post-form { display: grid; gap: 14px; }
   #post-form label { display: grid; gap: 6px; font-weight: 550; font-size: 14px; }
@@ -826,23 +822,11 @@
   </form>
   <section>
     <h3>Make one with Claude</h3>
-    <p class="quiet">For a style with its own animation. You need a Claude Code chat that can open this project's folder.</p>
-    <ol class="steps">
-      <li><b>Link your chat</b>
-        <span class="quiet">Open the chat in your browser, copy the address at the top, and paste it here. You only do this once.</span>
-        <input class="field" id="style-chat" type="url" autocomplete="off" aria-label="Link to your Claude Code chat" aria-describedby="style-linked" placeholder="https://claude.ai/code/...">
-        <span class="quiet" id="style-linked" role="status"></span>
-        <details><summary>I have no chat yet</summary><p class="quiet">Open the Claude app on this computer, choose Code, and pick this folder. Or type <code>claude</code> in a terminal opened in it. Paste the prompt there. No link is needed.</p><p class="quiet"><code id="style-folder"></code></p></details>
-      </li>
-      <li><b>Copy the prompt</b>
-        <textarea class="field" id="style-prompt" rows="5" aria-label="What to tell Claude"></textarea>
-        <button class="btn" type="button" id="style-copy">Copy</button>
-      </li>
-      <li><b>Paste it in the chat</b>
-        <span class="quiet">Attach a sample video of the style you want, and send it. When Claude is done, the style is here in the Store.</span>
-        <a class="btn main" id="style-open" target="_blank" rel="noopener">Open my chat</a>
-      </li>
-    </ol>
+    <p class="quiet">For a style with its own animation. Claude Code opens on this project with everything below already written. You only press send.</p>
+    <textarea class="field" id="style-wish" rows="3" maxlength="2000" aria-label="What the style should look like" placeholder="Describe the style, or just add a video that has it"></textarea>
+    <div class="row"><label class="btn" id="sample-add"><span>Add a sample video</span><input type="file" id="sample" accept="video/*,.mkv,.gif" hidden></label><a class="btn main" id="style-open">Open Claude Code</a></div>
+    <p class="quiet" id="style-about" role="status"></p>
+    <details><summary>See the prompt</summary><textarea class="field" id="style-prompt" rows="8" readonly aria-label="What Claude is told"></textarea><button class="btn" type="button" id="style-copy">Copy</button></details>
   </section>
   <button class="btn" type="button" id="styler-close">Close</button>
 </dialog>
@@ -3021,30 +3005,68 @@ function drawStore() {
 }
 
 /* ------------------------------------------------------------ adding a style */
-const CLAUDE = 'https://claude.ai/code';
-const isChat = (link) => /^https:\/\/claude\.ai\/code\/./.test(link);
-function drawChat() {
-  const link = store.get('claude-chat') ?? '';
-  $('style-open').href = isChat(link) ? link : CLAUDE;
-  $('style-open').textContent = isChat(link) ? 'Open my chat' : 'Open Claude Code';
-  $('style-linked').textContent = link === '' ? '' : isChat(link) ? 'Linked. The button below opens it.' : 'That is not a link to a Claude Code chat. It starts with https://claude.ai/code/';
+let claude = null;      // which Claude Code this computer can open
+let sampleFile = '';    // the sample video, where Claude can find it
+/** The message, and the button that opens Claude Code with it. The folder and the words go in the link; the app itself sends nothing. */
+function drawPrompt() {
+  const repo = $('repo').value.trim();
+  const wish = $('style-wish').value.trim();
+  const study = [sampleFile && `this sample video: ${sampleFile} (use ffmpeg to look at its frames)`, repo && `this repository: ${repo}`].filter(Boolean).join(' and ');
+  const prompt = [
+    'Make a new video style for this BreezeMatic project.',
+    wish && `What I want: ${wish}`,
+    study && `Study ${study}. Look at the colours, type, pacing, camera, transitions, captions and sounds.`,
+    !wish && !study && 'Ask me first what it should look like.',
+    "Build it as one new folder in styles/, as styles/README.md explains: style.json, Look.tsx for its own animation, and a short preview.mp4 with preview.jpg. Change nothing outside that folder, so the rest of the project stays as it is. It then shows up in the app's Store by itself.",
+    "If you use somebody else's code, check its licence first and name it in style.json.",
+    'Make a test video, check it, and show me before you finish.',
+  ].filter(Boolean).join('\n\n');
+  $('style-prompt').value = prompt;
+  const open = $('style-open');
+  const q = encodeURIComponent(prompt), folder = encodeURIComponent(status.folder);
+  open.textContent = claude ? 'Open Claude Code' : 'Get the Claude app';
+  open.href = claude === 'app' ? `claude://code/new?q=${q}&folder=${folder}` : claude === 'terminal' ? `claude-cli://open?q=${q}&cwd=${folder}` : 'https://claude.com/download';
+  open.target = claude ? '' : '_blank';
+  open.rel = 'noopener';
 }
 $('add-style').addEventListener('click', () => {
   $('repo-about').textContent = status.canWriteScripts
     ? 'A BreezeMatic style is added free. Any other project is read by your AI key, for less than a cent, and matched to the closest look here. Its own animation does not come with it.'
     : 'A BreezeMatic style is added free. Any other project needs an AI key in Settings to convert it, or Claude, below.';
-  const repo = $('repo').value.trim();
-  $('style-prompt').value = `Add a new video style to my BreezeMatic project.\n\nThe project is in: ${status.folder}\nStudy the sample I attached${repo ? ` and this repository: ${repo}` : ''}. Look at its colours, type, pacing, camera, transitions, captions and sounds.\nBuild it as one new folder in styles/, as styles/README.md explains: style.json, Look.tsx for its own animation, and a short preview.mp4 with preview.jpg. Change nothing outside that folder, so the rest of the project stays as it is. It then shows up in the app's Store by itself.\nIf you use somebody else's code, check its licence first and name it in style.json.\nMake a test video, check it, and show me before you finish.`;
-  $('style-chat').value = store.get('claude-chat') ?? '';
-  $('style-folder').textContent = status.folder;
-  drawChat();
+  $('style-about').textContent = '';
+  drawPrompt();
   $('styler').showModal();
+  api('/api/claude').then((here) => {
+    claude = here.claude;
+    if (claude === null) $('style-about').textContent = 'Claude Code was not found on this computer. Install the Claude app, then open this window again.';
+    drawPrompt();
+  }).catch(() => {});
 });
-$('repo').addEventListener('change', () => {
-  const repo = $('repo').value.trim();
-  $('style-prompt').value = $('style-prompt').value.replace(/I attached.*?\. Look at/, () => `I attached${repo ? ` and this repository: ${repo}` : ''}. Look at`);
+for (const id of ['repo', 'style-wish']) $(id).addEventListener('input', drawPrompt);
+$('sample').addEventListener('change', async () => {
+  const file = $('sample').files[0];
+  $('sample').value = '';
+  if (!file) return;
+  const label = $('sample-add').querySelector('span');
+  label.textContent = 'Adding';
+  $('style-about').textContent = '';
+  try {
+    sampleFile = (await api(`/api/styles/sample?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file })).file;
+    $('style-about').textContent = `${file.name} is added. Claude will study it.`;
+  } catch (error) { $('style-about').textContent = plainly(error.message); }
+  label.textContent = sampleFile ? 'Change the video' : 'Add a sample video';
+  drawPrompt();
 });
-$('style-chat').addEventListener('input', () => { store.set('claude-chat', $('style-chat').value.trim()); drawChat(); });
+$('style-open').addEventListener('click', () => {
+  if (claude) $('style-about').textContent = claude === 'app' ? 'Claude is opening. Allow the folder when it asks, then press send. The style shows up here when it is done.' : 'Claude Code is opening in a terminal. Press Enter to send. The style shows up here when it is done.';
+});
+// A style made in Claude Code is here when somebody comes back from it.
+addEventListener('focus', guard(async () => {
+  if ($('store').hidden) return;
+  const before = JSON.stringify(styles);
+  await loadStyles();
+  if (JSON.stringify(styles) !== before) drawStore();
+}));
 $('style-copy').addEventListener('click', guard(async () => { await navigator.clipboard.writeText($('style-prompt').value); $('style-copy').textContent = 'Copied'; setTimeout(() => { $('style-copy').textContent = 'Copy'; }, 2000); }));
 $('styler-close').addEventListener('click', () => $('styler').close());
 $('repo-form').addEventListener('submit', async (event) => {

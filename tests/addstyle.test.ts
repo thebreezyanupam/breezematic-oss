@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { placeOf, repoOf, telling } from '../src/app/addstyle.js';
 import { addStyle, getStyle, listStyles, readStyle, removeStyle } from '../src/app/styles.js';
+import { sampleName } from '../src/app/claude.js';
 import { withoutLook } from '../src/workslug.js';
 
 describe('a link to a repository', () => {
@@ -54,6 +55,13 @@ describe('a style', () => {
     expect(() => readStyle('{"name":"x","look":"hologram"}')).toThrow(/look/);
     expect(() => readStyle('not json')).toThrow(/JSON/);
   });
+});
+
+it('gives a sample video a name that is safe anywhere, and takes only videos', () => {
+  expect(sampleName('My Reel (final) "v2".MP4')).toBe('my-reel-final-v2.mp4');
+  expect(sampleName('../../x.mp4')).toBe('x.mp4');
+  expect(sampleName('रील.mov')).toBe('sample.mov');
+  expect(sampleName('run.exe')).toBeNull();
 });
 
 it('reads the files that say how it looks', () => {

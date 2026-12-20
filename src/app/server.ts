@@ -28,6 +28,7 @@ import sharp from 'sharp';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { AUDIO, PLAN, ROOT, assetDirs, beatSheetPath, dirs, env, workDir, hasModel } from '../config.js';
 import { readJson, writeJsonAtomic } from '../json.js';
 import { log } from '../log.js';
@@ -159,6 +160,7 @@ import {
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
 import { brainstorm, examples, shelf } from '../ideas.js';
 import { interestIn, popularNow, strength, type Interest } from '../interest.js';
+import { SAMPLES_DIR, claudeHere, sampleName } from './claude.js';
 import { addStyleFromRepo } from './addstyle.js';
 import { STYLES_DIR, StyleError, getStyle, listStyles, removeStyle } from './styles.js';
 import { deleteSeries, idFor, listSeries, putSeries } from './series.js';
@@ -1239,6 +1241,37 @@ route('GET', /^\/app\/styles\/[a-z0-9-]+\/preview\.(jpg|mp4)$/, async (req, res,
   const file = path.join(STYLES_DIR, id, name);
   if (name.endsWith('.mp4')) return sendVideo(req, res, file);
   sendFile(res, file, 'image/jpeg');
+});
+
+/** Which Claude Code this computer can open, for the button that makes a style with it. */
+route('GET', /^\/api\/claude$/, async (req, res) => {
+  requireLocal(req);
+  sendJson(res, 200, { claude: await claudeHere() });
+});
+
+/** The video a new style should look like, kept where Claude Code can open it. */
+route('POST', /^\/api\/styles\/sample$/, async (req, res, url) => {
+  requireLocal(req);
+  const name = sampleName(url.searchParams.get('name') ?? '');
+  if (name === null) throw new HttpError(400, 'choose a video file, such as an MP4');
+  fs.mkdirSync(SAMPLES_DIR, { recursive: true });
+  const file = path.join(SAMPLES_DIR, name);
+  const part = `${file}.${process.pid}.part`;
+  let total = 0;
+  try {
+    await pipeline(req, async function* (source: AsyncIterable<Buffer>) {
+      for await (const chunk of source) {
+        total += chunk.length;
+        if (total > 500_000_000) throw new HttpError(413, 'that video is larger than 500 MB. Choose a shorter one');
+        yield chunk;
+      }
+    }, fs.createWriteStream(part));
+    if (total === 0) throw new HttpError(400, 'that file is empty');
+    fs.renameSync(part, file);
+  } finally {
+    fs.rmSync(part, { force: true });
+  }
+  sendJson(res, 200, { file });
 });
 
 /** A style out of a GitHub repository: its own style file, or what the AI key makes of it. */
