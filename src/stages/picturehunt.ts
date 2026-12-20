@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type OverlayOptions } from 'sharp';
 import { MODELS } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
@@ -133,7 +133,7 @@ export async function contactSheet(
   rows: readonly { heading: string; tiles: readonly { number: number; picture: Buffer; clip: boolean }[] }[],
 ): Promise<Buffer> {
   const width = PER_LINE * TILE.width;
-  const layers: sharp.OverlayOptions[] = [];
+  const layers: OverlayOptions[] = [];
   for (const [row, { heading, tiles }] of rows.entries()) {
     const top = row * (TILE.height + BAND);
     layers.push({
