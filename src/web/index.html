@@ -133,6 +133,23 @@
     td, th { padding-right: 12px; }
   }
   @media (min-width: 901px) { #shade { display: none; } }
+  /* Phones: each row of a table becomes a small card, the name and price on top and what it does below. */
+  @media (max-width: 600px) {
+    .table-wrap { overflow: visible; }
+    table, tbody { display: block; }
+    thead { display: none; }
+    tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 14px 0; border-top: 0.5px solid var(--rule); }
+    td { border: 0; padding: 0; min-width: 0 !important; white-space: normal !important; }
+    td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; margin-top: 4px; }
+    td:nth-child(3) { grid-column: 2; grid-row: 1; }
+  }
+  /* A phone on its side: less height, so the heading and the samples share it. */
+  @media (max-height: 500px) and (orientation: landscape) {
+    #introduction { --h: 72vh; min-height: 0; padding: 16px 0 28px; }
+    h1 { font-size: 30px; margin-bottom: 8px; }
+    .lead { font-size: 14.5px; margin-bottom: 16px; }
+    .now { min-height: 0; margin: 12px 0; }
+  }
 
   .loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; transition: opacity 0.5s, visibility 0.5s; animation: loader-out 0.5s 4s forwards; }
   .loader.done { opacity: 0; visibility: hidden; }
