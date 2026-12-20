@@ -7,6 +7,7 @@ import { AUDIO, ROOT, assetDirs, dirs, workDir } from '../config.js';
 import { ffmpeg } from '../ffmpeg.js';
 import { log } from '../log.js';
 import { loudnormFilter, measureLoudness } from '../loudness.js';
+import { generateScore, isMood } from './score.js';
 import { seamlessLoop } from './loop.js';
 import { soundFilter, type Cue } from './essaysound.js';
 import { recordRender } from './renderrate.js';
@@ -89,11 +90,11 @@ export function stemPaths(slug: string): { voice: string; music: string; info: s
 }
 
 /** What the stems on disk were mixed with, or null if there are none. */
-export function stemInfo(slug: string): { music: string; musicLufs: number; hasMusic: boolean } | null {
+export function stemInfo(slug: string): { music: string; musicLufs: number; cuesOff?: string[]; hasMusic: boolean } | null {
   const stems = stemPaths(slug);
   if (!fs.existsSync(stems.voice) || !fs.existsSync(stems.info)) return null;
   try {
-    const info = JSON.parse(fs.readFileSync(stems.info, 'utf8')) as { music: string; musicLufs: number };
+    const info = JSON.parse(fs.readFileSync(stems.info, 'utf8')) as { music: string; musicLufs: number; cuesOff?: string[] };
     return { ...info, hasMusic: fs.existsSync(stems.music) };
   } catch {
     return null;
@@ -305,6 +306,18 @@ export function canRemix(project: Project): { ok: true } | { ok: false; why: str
   return { ok: true };
 }
 
+/** How far the finished video is behind its project: its picture, only its sound, or not at all. */
+export function projectBehind(project: Project): 'picture' | 'sound' | null {
+  if (!canRemix(project).ok) return 'picture';
+  const mixed = stemInfo(project.slug);
+  if (mixed === null) return null;
+  const { music, musicLufs, cuesOff = [] } = project.audio;
+  const track = music === '' || music === 'auto' ? 'none' : music;
+  const same = mixed.music === track && (track === 'none' || mixed.musicLufs === musicLufs) &&
+    [...(mixed.cuesOff ?? [])].sort().join() === [...cuesOff].sort().join();
+  return same ? null : 'sound';
+}
+
 /**
  * The sound, laid onto the rendered picture: narration, cues and music.
  *
@@ -331,7 +344,10 @@ export async function mixProject(project: Project): Promise<{ output: string; si
   if (wanted !== 'none' && wanted !== '' && wanted !== 'auto') {
     const file = path.isAbsolute(wanted) ? wanted : path.join(assetDirs.music, wanted);
     if (fs.existsSync(file)) bedPath = file;
-    else log.warn(`music: ${wanted} is not in assets/music; going without`);
+    // A built-in mood, the same three the shorts offer.
+    else if (isMood(wanted)) {
+      bedPath = await generateScore({ seed: scene.lines.length, durationMs: Math.min(scene.durationMs, 90_000), mood: wanted });
+    } else log.warn(`music: ${wanted} is not in assets/music; going without`);
   }
 
   // Folded before it is looped, or every repeat lands a click under the voice.
@@ -399,7 +415,9 @@ export async function mixProject(project: Project): Promise<{ output: string; si
     '-filter_complex', chain,
     '-map', '0:v', '-map', outLabel,
     '-c:v', 'copy',
-    '-c:a', 'aac', '-b:a', '192k', '-ar', String(AUDIO.sampleRate),
+    // Two channels always. With no music the mix is mono, and ffmpeg 9's AAC
+    // encoder never returns from mono at this bitrate: the run hung at "mix".
+    '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-ar', String(AUDIO.sampleRate),
     '-shortest',
     '-movflags', '+faststart',
     '-y', output,
@@ -412,7 +430,7 @@ export async function mixProject(project: Project): Promise<{ output: string; si
   if (bedPath === null) fs.rmSync(stems.music, { force: true });
   fs.writeFileSync(
     stems.info,
-    JSON.stringify({ music: bedPath === null ? 'none' : project.audio.music, musicLufs: project.audio.musicLufs }),
+    JSON.stringify({ music: bedPath === null ? 'none' : project.audio.music, musicLufs: project.audio.musicLufs, cuesOff: off }),
     'utf8',
   );
 

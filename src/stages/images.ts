@@ -1,8 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { ROOT, dirs } from '../config.js';
+import { ROOT, dirs, hasModel } from '../config.js';
+import { askJson, userAgent } from '../polite.js';
+import { reportProgress } from '../progress.js';
 import { editPictures } from './pictureeditor.js';
+import { SUBJECT_FLOOR, assign, matchPictures, vectorOf, type Candidate } from './picturematch.js';
+import { USABLE_LICENCE, articles, commons, films, met, nasa, openverse } from './archives.js';
+import { cutClip } from './archiveclip.js';
+import { huntPictures, idOf, place } from './picturehunt.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
 import { rngFor } from '../rng.js';
@@ -18,8 +24,6 @@ const API = 'https://commons.wikimedia.org/w/api.php';
 const WIKI = 'https://en.wikipedia.org/w/api.php';
 /** Articles pooled for pictures. Enough for a long short without drifting off-subject. */
 const ARTICLES = 6;
-const USER_AGENT = 'BreezeMatic/0.1 (local kinetic-typography tool; https://github.com/)';
-
 /** Where fetched images land so Remotion's bundler can serve them to the page. */
 export const IMAGE_DIR = path.join(ROOT, 'public', 'images');
 
@@ -88,20 +92,7 @@ function keywords(text: string, limit: number): string[] {
   return words;
 }
 
-async function getJson(url: string): Promise<Record<string, unknown>> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const response = await fetch(url, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`commons responded ${response.status}`);
-    return (await response.json()) as Record<string, unknown>;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+export const getJson = (url: string): Promise<Record<string, unknown>> => askJson<Record<string, unknown>>(url);
 
 function meta(entry: Record<string, unknown>, key: string): string {
   const extmeta = entry['extmetadata'] as Record<string, { value?: string }> | undefined;
@@ -110,7 +101,7 @@ function meta(entry: Record<string, unknown>, key: string): string {
 }
 
 /** The furniture every article carries. None of it is ever the subject. */
-const CHROME = /(commons-logo|wiki(pedia|media|source|quote)|question_book|edit-|ambox|padlock|folder_hexagonal|symbol_|_icon|flag_of|coat_of_arms|\.svg$|\.ogg$|\.webm$)/i;
+const CHROME = /(commons-logo|wiki(pedia|media|source|quote)|question_book|edit-|ambox|padlock|folder_hexagonal|symbol_|_icon|flag_of|coat_of_arms|\.svg$|\.gif$|\.ogg$|\.webm$)/i;
 
 /** Both endpoints answer in the same shape, so both are read the same way. */
 /**
@@ -138,7 +129,7 @@ function parsePages(pages: Record<string, Record<string, unknown>>): CommonsImag
     // Anything this small is a badge, not a picture.
     if (Number(info['width'] ?? 0) < 480) continue;
 
-    const entry: CommonsImage & { thumb?: string } = {
+    const entry: Candidate = {
       file: '',
       title,
       author: meta(info, 'Artist') || 'Unknown',
@@ -146,6 +137,8 @@ function parsePages(pages: Record<string, Record<string, unknown>>): CommonsImag
       source: (info['descriptionurl'] as string) ?? thumb,
     };
     entry.thumb = thumb;
+    const height = Number(info['height'] ?? 0);
+    if (height > 0) entry.aspect = Math.round((Number(info['width']) / height) * 100) / 100;
     results.push(entry);
   }
   // Stable order so a seed always picks the same images from the same results.
@@ -155,7 +148,7 @@ function parsePages(pages: Record<string, Record<string, unknown>>): CommonsImag
 /** A free-text search of Commons. Broad, and only as good as the words given it. */
 async function search(query: string): Promise<CommonsImage[]> {
   const url =
-    `${API}?action=query&generator=search&gsrsearch=${encodeURIComponent(`filetype:bitmap ${query}`)}` +
+    `${API}?action=query&generator=search&gsrsearch=${encodeURIComponent(`filetype:bitmap ${USABLE_LICENCE} ${query}`)}` +
     `&gsrnamespace=6&gsrlimit=40&prop=imageinfo&iiprop=url|size|extmetadata` +
     `&iiurlwidth=${THUMB_WIDTH}&format=json&origin=*`;
 
@@ -222,11 +215,8 @@ async function articleImages(topic: string): Promise<CommonsImage[]> {
   return pooled;
 }
 
-async function download(url: string): Promise<string> {
-  const name = `${crypto.createHash('sha256').update(url).digest('hex').slice(0, 24)}.jpg`;
-  const destination = path.join(IMAGE_DIR, name);
-  if (fs.existsSync(destination)) return name;
-
+/** Fetches from Wikimedia, waiting when it asks for room. */
+async function fetchPicture(url: string): Promise<Buffer> {
   // Fetching twenty images back to back earns a 429 from Commons, which used
   // to show up as beats silently missing their picture. Back off and retry.
   for (let attempt = 0; ; attempt++) {
@@ -234,27 +224,282 @@ async function download(url: string): Promise<string> {
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
       const response = await fetch(url, {
-        headers: { 'User-Agent': USER_AGENT },
+        headers: { 'User-Agent': userAgent() },
         signal: controller.signal,
       });
       if (response.status === 429 && attempt < RETRY_DELAYS_MS.length) {
         // Commons usually says how long to wait; trust it over our own guess.
-        const retryAfter = Number.parseFloat(response.headers.get('retry-after') ?? '');
-        const wait = Number.isFinite(retryAfter)
-          ? Math.min(15_000, retryAfter * 1000)
-          : (RETRY_DELAYS_MS[attempt] ?? 0);
-        log.debug(`images: 429, waiting ${wait}ms`);
-        await sleep(wait);
+        const after = Number.parseFloat(response.headers.get('retry-after') ?? '');
+        await sleep(Number.isFinite(after) ? Math.min(15_000, after * 1000) : (RETRY_DELAYS_MS[attempt] ?? 0));
         continue;
       }
       if (!response.ok) throw new Error(`image download responded ${response.status}`);
-      fs.mkdirSync(IMAGE_DIR, { recursive: true });
-      fs.writeFileSync(destination, Buffer.from(await response.arrayBuffer()));
-      return name;
+      return Buffer.from(await response.arrayBuffer());
     } finally {
       clearTimeout(timer);
     }
   }
+}
+
+/** The article each phrase is the title of, following redirects, or null. */
+async function existingArticles(phrases: readonly string[]): Promise<(string | null)[]> {
+  const body = await getJson(
+    `${WIKI}?action=query&redirects=1&prop=pageprops&ppprop=disambiguation&format=json&origin=*` +
+      `&titles=${encodeURIComponent(phrases.join('|'))}`,
+  );
+  const query = (body['query'] ?? {}) as {
+    normalized?: { from: string; to: string }[];
+    redirects?: { from: string; to: string }[];
+    pages?: Record<string, { title: string; missing?: string; invalid?: string; pageprops?: object }>;
+  };
+  const real = new Set(
+    Object.values(query.pages ?? {})
+      .filter((page) => page.missing === undefined && page.invalid === undefined && page.pageprops === undefined)
+      .map((page) => page.title),
+  );
+  const follow = (title: string, steps: { from: string; to: string }[] = []): string =>
+    steps.find((step) => step.from === title)?.to ?? title;
+  return phrases.map((phrase) => {
+    const title = follow(follow(phrase, query.normalized), query.redirects);
+    return real.has(title) ? title : null;
+  });
+}
+
+/** The article a title as a whole is the name of, and everything it links to. One word is a thing, not an event. */
+async function eventArticle(topic: string): Promise<{ title: string; links: string[] } | null> {
+  const plain = topic.replace(/[.!?]+$/, '').trim();
+  const words = (text: string): string[] => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '' && !/^(the|a|an|of|and|in)$/.test(word));
+  if (words(plain).length < 2) return null;
+  const search = (await getJson(`${WIKI}?action=query&list=search&srlimit=1&srprop=&format=json&origin=*&srsearch=${encodeURIComponent(plain)}`)) as {
+    query?: { search?: { title: string }[] };
+  };
+  const title = search.query?.search?.[0]?.title;
+  const said = new Set(words(plain));
+  // Every word of the article's name is in the title, and there is little else in the title.
+  if (title === undefined || words(title).length < 2 || words(title).some((word) => !said.has(word)) || said.size > words(title).length + 2) return null;
+  const page = (await getJson(`${WIKI}?action=query&prop=links&plnamespace=0&pllimit=500&format=json&origin=*&titles=${encodeURIComponent(title)}`)) as {
+    query?: { pages?: Record<string, { links?: { title: string }[] }> };
+  };
+  return { title, links: Object.values(page.query?.pages ?? {}).flatMap((each) => (each.links ?? []).map((link) => link.title)) };
+}
+
+async function articlePictures(title: string): Promise<CommonsImage[]> {
+  const body = await getJson(
+    `${WIKI}?action=query&generator=images&titles=${encodeURIComponent(title)}` +
+      `&gimlimit=40&prop=imageinfo&iiprop=url|size|extmetadata` +
+      `&iiurlwidth=${THUMB_WIDTH}&format=json&origin=*`,
+  );
+  const query = body['query'] as { pages?: Record<string, Record<string, unknown>> } | undefined;
+  return parsePages(query?.pages ?? {});
+}
+
+/** Downloads one at full size and returns it in the form the beat sheet takes. */
+export async function keepPicture(image: Candidate, forMs = 4_000): Promise<CommonsImage | null> {
+  if (image.thumb === undefined) return null;
+  const { title, author, licence, source } = image;
+  try {
+    if (image.clip !== undefined) {
+      const file = await cutClip(image.clip, forMs);
+      if (file === null) log.info(`pictures: no unbroken shot long enough in ${title}`);
+      return file === null ? null : { file, title, author, licence, source };
+    }
+    return { file: await download(image.full ?? image.thumb), title, author, licence, source };
+  } catch (error) {
+    log.warn(`images: ${title} failed (${(error as Error).message})`);
+    return null;
+  }
+}
+
+/** What each archive has for some words, remembered, so a second video on a subject asks nobody. */
+const ARCHIVES = {
+  photos: (query: string) => commons(query, 'photo'),
+  clips: (query: string) => commons(query, 'clip'),
+  articles,
+  films,
+  nasa,
+  met,
+  openverse,
+};
+
+async function archive(name: keyof typeof ARCHIVES, query: string): Promise<Candidate[]> {
+  try {
+    const { value } = await cache.json<Candidate[]>('archive-search', { v: 1, name, query: query.toLowerCase() }, async () => {
+      const found = await ARCHIVES[name](query);
+      // Nothing found is not remembered: it is as likely to have been a bad minute.
+      if (found.length === 0) throw new Error('nothing found');
+      return found;
+    });
+    return value;
+  } catch {
+    return [];
+  }
+}
+
+/** One from each list in turn, so no archive is stuck behind another. */
+function dealt<T>(lists: readonly (readonly T[])[]): T[] {
+  const longest = Math.max(0, ...lists.map((list) => list.length));
+  return Array.from({ length: longest }, (_, at) => lists.flatMap((list) => (at < list.length ? [list[at]!] : []))).flat();
+}
+
+const THUMBS = path.join(dirs.cache, 'picture-thumbs');
+
+/** Small, and kept, because the same one is looked at here and then shown to the model. */
+async function thumbnailOf(image: Candidate): Promise<Buffer> {
+  // Wikimedia only makes certain widths, and 250 is one.
+  const url = /wikimedia\.org/.test(image.thumb!) ? image.thumb!.replace(/\/\d+px-/, '/250px-') : image.thumb!;
+  const file = path.join(THUMBS, `${crypto.createHash('sha256').update(url).digest('hex').slice(0, 24)}.jpg`);
+  if (fs.existsSync(file)) return fs.readFileSync(file);
+  const bytes = await fetchPicture(url);
+  fs.mkdirSync(THUMBS, { recursive: true });
+  fs.writeFileSync(file, bytes);
+  return bytes;
+}
+
+/** Pictures a model chose by looking (picturehunt.ts). */
+async function huntedImages(options: {
+  topic: string;
+  script: string;
+  beatTexts: readonly string[];
+  wide?: boolean;
+  beatMs?: readonly number[];
+}): Promise<{ images: (CommonsImage | null)[]; choices: Candidate[] }> {
+  let asked = false;
+  const { lines, all } = await huntPictures({
+    topic: options.topic,
+    script: options.script,
+    beatTexts: options.beatTexts,
+    clips: options.beatMs !== undefined,
+    searchFor: async (query, want) => {
+      // Openverse allows very few searches, so only the first gets one.
+      const web = want.first && !asked;
+      asked ||= web;
+      const found = dealt(await Promise.all([
+        archive('photos', query).then(async (photos) => (photos.length < 8 ? dealt([await archive('articles', query), photos]) : photos)),
+        ...(want.first && want.clips ? [archive('clips', query)] : []),
+        ...(want.first && want.clips && want.old ? [archive('films', query)] : []),
+        ...(want.first && want.old ? [archive('met', query)] : []),
+        ...(want.first ? [archive('nasa', query)] : []),
+        ...(web ? [archive('openverse', query)] : []),
+      ]));
+      return options.wide === true ? found.filter((image) => (image.aspect ?? 1.5) >= 1.2) : found;
+    },
+    thumbnail: thumbnailOf,
+    vector: (image) => vectorOf(image.thumb!, () => thumbnailOf(image)),
+  });
+
+  const byId = new Map(all.map((image) => [idOf(image), image]));
+  let open = lines.map((line) => line.map((each) => ({ id: idOf(each.candidate), score: each.score })));
+  const images: (CommonsImage | null)[] = options.beatTexts.map(() => null);
+  // Placed, fetched, and placed again without whatever could not be fetched.
+  for (let tries = 0; tries < 4; tries++) {
+    const picks = place(open);
+    const failed = new Set<string>();
+    for (const [index, id] of picks.entries()) {
+      images[index] = id === null ? null : await keepPicture(byId.get(id)!, options.beatMs?.[index]);
+      if (id !== null && images[index] === null) failed.add(id);
+      reportProgress(0.9 + (0.1 * (index + 1)) / picks.length);
+    }
+    if (failed.size === 0) break;
+    open = open.map((line) => line.filter((each) => !failed.has(each.id)));
+  }
+  return { images, choices: all.slice(0, 30) };
+}
+
+/**
+ * Pictures checked by looking at them (picturematch.ts). Null when the check
+ * could not run, and the caller falls back to placing by search order.
+ */
+export async function matchedImages(options: {
+  topic: string;
+  script: string;
+  beatTexts: readonly string[];
+  force: boolean;
+  /** For a widescreen video: prefer pictures that fill it without losing their top and bottom. */
+  wide?: boolean;
+  /** How long each line is on screen. Given, moving clips are offered as well as photographs. */
+  beatMs?: readonly number[];
+}): Promise<{ images: (CommonsImage | null)[]; choices: Candidate[] } | null> {
+  cache.setForce(options.force);
+  if (hasModel()) {
+    try {
+      const chosen = await huntedImages(options);
+      // Most of the lines, or the search by subject has a better chance.
+      if (chosen.images.filter((image) => image !== null).length * 2 >= options.beatTexts.filter((text) => text.trim() !== '').length) return chosen;
+      log.info('pictures: too few lines found something right; searching by subject instead');
+    } catch (error) {
+      log.warn(`pictures: the model could not choose (${(error as Error).message}); matching on this computer instead`);
+    }
+  }
+  try {
+    let ranked = await matchPictures({
+      topic: options.topic,
+      script: options.script,
+      beatTexts: options.beatTexts,
+      articlesFor: async (phrases) =>
+        (await cache.json('picture-subjects', { v: 2, phrases }, () => existingArticles(phrases))).value,
+      eventFor: async (topic) => (await cache.json('picture-event', { v: 1, topic }, () => eventArticle(topic))).value,
+      picturesFor: async (title) => {
+        let own: Candidate[] = [];
+        try {
+          const { value } = await cache.json<Candidate[]>('picture-candidates', { v: 3, title, width: THUMB_WIDTH }, async () => {
+            own = await articlePictures(title);
+            return [...own, ...(await search(title))];
+          });
+          return value;
+        } catch (error) {
+          // The article's own pictures are still worth having when the search is too busy. Not remembered.
+          if (own.length === 0) throw error;
+          return own;
+        }
+      },
+      moreFor: async (title) => {
+        const query = title.replace(/\s*\(.*\)$/, '');
+        return dealt(await Promise.all([
+          ...(options.beatMs === undefined ? [] : [archive('clips', query), archive('films', query)]),
+          archive('openverse', query), archive('nasa', query), archive('met', query),
+        ]));
+      },
+      vector: (image) => vectorOf(image.thumb!, () => thumbnailOf(image)),
+    });
+    if (options.wide === true) {
+      const across = ranked.filter((entry) => (entry.image.aspect ?? 1.5) >= 1.2);
+      if (across.filter((entry) => entry.subject >= SUBJECT_FLOOR).length >= 4) ranked = across;
+    }
+    const images: (CommonsImage | null)[] = [];
+    let picks = assign(ranked, options.beatTexts.length);
+    for (let index = 0; index < picks.length; index++) {
+      let kept: CommonsImage | null = null;
+      // A film can turn out to have no clean shot in it; the next best picture takes the line.
+      for (let tries = 0; kept === null && tries < 4; tries++) {
+        const pick = picks[index] ?? null;
+        const found = pick === null || options.beatTexts[index]?.trim() === '' ? undefined : ranked[pick]?.image;
+        if (found === undefined) break;
+        kept = await keepPicture(found, options.beatMs?.[index]);
+        if (kept === null) {
+          ranked = ranked.filter((entry) => entry.image !== found);
+          picks = assign(ranked, options.beatTexts.length);
+        }
+      }
+      images.push(kept);
+      reportProgress(0.9 + (0.1 * images.length) / picks.length);
+    }
+    const choices = ranked.filter((entry) => entry.subject >= SUBJECT_FLOOR).slice(0, 24).map((entry) => entry.image);
+    return { images, choices };
+  } catch (error) {
+    log.warn(`pictures: could not check them (${(error as Error).message}); matching on names instead`);
+    return null;
+  }
+}
+
+async function download(url: string): Promise<string> {
+  const name = `${crypto.createHash('sha256').update(url).digest('hex').slice(0, 24)}.jpg`;
+  const destination = path.join(IMAGE_DIR, name);
+  if (fs.existsSync(destination)) return name;
+
+  const bytes = await fetchPicture(url);
+  fs.mkdirSync(IMAGE_DIR, { recursive: true });
+  fs.writeFileSync(destination, bytes);
+  return name;
 }
 
 /**
@@ -543,8 +788,11 @@ const OWN_HEADING =
   String.fromCharCode(10) +
   'Not sourced or licensed by this tool; whoever added these files knows where they came from.';
 
+/** Still read, for videos made before there was more than one archive. */
+const OLD_HEADING = 'Images via Wikimedia Commons.';
+
 const COMMONS_HEADING =
-  'Images via Wikimedia Commons.' +
+  'Pictures and film from free archives.' +
   String.fromCharCode(10) +
   'Public domain and CC BY only; share-alike, non-commercial and no-derivatives are excluded.';
 
@@ -591,9 +839,10 @@ export function writeCredits(
    */
   const own = all.filter((image) => image.licence === 'supplied');
   const rest = all.filter((image) => image.licence !== 'supplied');
-  const clips = rest.filter((image) => VIDEO_EXT.test(image.file));
+  // A clip from an archive is credited like a photograph from one; only Pexels has terms of its own.
+  const clips = rest.filter((image) => VIDEO_EXT.test(image.file) && image.licence === 'Pexels License');
   const made = rest.filter((image) => !VIDEO_EXT.test(image.file) && isGenerated(image));
-  const photos = rest.filter((image) => !VIDEO_EXT.test(image.file) && !isGenerated(image));
+  const photos = rest.filter((image) => !clips.includes(image) && !made.includes(image));
 
   const madeHeading =
     `Images generated with ${made[0]?.author ?? 'an image model'}.` +
@@ -621,7 +870,7 @@ export function writeCredits(
   const kinds = [
     own.length === 0 ? '' : `${own.length} supplied`,
     clips.length === 0 ? '' : `${clips.length} clip(s)`,
-    photos.length === 0 ? '' : `${photos.length} photograph(s)`,
+    photos.length === 0 ? '' : `${photos.length} from free archives`,
     made.length === 0 ? '' : `${made.length} generated`,
   ].filter((part) => part !== '');
   log.info(`credits: ${kinds.join(', ')} listed in work/${slug}/credits.txt`);
@@ -662,12 +911,12 @@ export function requiredCredits(slug: string): string {
   const body = fs.readFileSync(file, 'utf8');
 
   const kept: string[] = [];
-  for (const heading of [PEXELS_HEADING, COMMONS_HEADING]) {
+  for (const heading of [PEXELS_HEADING, COMMONS_HEADING, OLD_HEADING]) {
     const at = body.indexOf(heading);
     if (at === -1) continue;
     // Each section runs to the next heading, whichever that turns out to be.
     const rest = body.slice(at);
-    const ends = [OWN_HEADING, PEXELS_HEADING, COMMONS_HEADING, 'Images generated with ']
+    const ends = [OWN_HEADING, PEXELS_HEADING, COMMONS_HEADING, OLD_HEADING, 'Images generated with ']
       .map((other) => rest.indexOf(other, heading.length))
       .filter((index) => index !== -1);
     kept.push(rest.slice(0, ends.length === 0 ? undefined : Math.min(...ends)).trim());

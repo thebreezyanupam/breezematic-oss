@@ -94,7 +94,7 @@ export async function startSpeedCopy(slug: string, requested: number): Promise<S
     '-filter_complex', `[0:v]setpts=PTS/${speed}[v];[0:a]atempo=${speed}[a]`,
     '-map', '[v]', '-map', '[a]',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '192k',
+    '-c:a', 'aac', '-b:a', '192k', '-ac', '2',
     '-movflags', '+faststart',
     temp,
   ];

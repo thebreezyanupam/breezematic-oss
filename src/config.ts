@@ -68,7 +68,8 @@ const envSchema = z.object({
   BREEZEMATIC_CACHE_DIR: z.string().default('.cache'),
   BREEZEMATIC_ASSETS_DIR: z.string().default('assets'),
 
-  LLM_PROVIDER: z.enum(['gemini']).default('gemini'),
+  /** Which text model is asked first when there are keys for several. 'auto' is Gemini, then Claude, then OpenAI. */
+  LLM_PROVIDER: z.enum(['auto', 'gemini', 'claude', 'openai']).default('auto'),
   TTS_PROVIDER: z.enum(['kokoro', 'gemini', 'elevenlabs']).default('kokoro'),
   /** Only read when TTS_PROVIDER is gemini. */
   /**
@@ -92,7 +93,10 @@ const envSchema = z.object({
   ALIGN_PROVIDER: z.enum(['whisper-cpp']).default('whisper-cpp'),
   FOOTAGE_PROVIDER: z.enum(['pexels']).default('pexels'),
 
+  /** Any one of these three is enough to write, plan and pick pictures. */
   GEMINI_API_KEY: optionalSecret,
+  ANTHROPIC_API_KEY: optionalSecret,
+  OPENAI_API_KEY: optionalSecret,
 
   /**
    * ElevenLabs: a fixed voice, the same speaker on every request.
@@ -121,6 +125,15 @@ const envSchema = z.object({
   /** List price, for the spend log. A plan's included characters make it cheaper. */
   ELEVENLABS_USD_PER_1K_CHARS: z.coerce.number().min(0).default(0.1),
   GEMINI_SCRIPT_MODEL: z.string().min(1).default('gemini-3.1-flash-lite'),
+  /**
+   * Two of each where the company charges by the size of the model: the small
+   * one reads lines and looks at pictures, dozens of times a video, and the
+   * larger one writes the script, once.
+   */
+  CLAUDE_MODEL: z.string().min(1).default('claude-haiku-5-5'),
+  CLAUDE_WRITER_MODEL: z.string().min(1).default('claude-sonnet-5-5'),
+  OPENAI_MODEL: z.string().min(1).default('gpt-6-luna'),
+  OPENAI_WRITER_MODEL: z.string().min(1).default('gpt-6.2-sol'),
 
   PEXELS_API_KEY: optionalSecret,
   FREESOUND_API_KEY: optionalSecret,
@@ -156,6 +169,8 @@ const envSchema = z.object({
   FLUX_WIDTH: z.coerce.number().int().min(256).max(2048).default(864),
   FLUX_HEIGHT: z.coerce.number().int().min(256).max(2048).default(1536),
   /** A short has 10-16 beats; images are dealt across them rather than one each. */
+  /** Sent to the free archives so they can reach whoever runs this. Wikimedia answers twenty times faster with one. */
+  CONTACT_URL: z.preprocess((value) => (value === '' ? undefined : value), z.string().url().optional()),
   FLUX_IMAGES: z.coerce.number().int().min(1).max(16).default(6),
   FLUX_USD_PER_IMAGE: z.coerce.number().min(0).default(0.003),
 
@@ -309,10 +324,37 @@ export function resolveFromRoot(target: string): string {
   return path.isAbsolute(target) ? target : path.resolve(ROOT, target);
 }
 
+export type ModelProvider = 'gemini' | 'claude' | 'openai';
+
+/** The text models there is a key for, the one to ask first at the front. Read each time: keys change while the app runs. */
+export function modelProviders(): ModelProvider[] {
+  const keys = { gemini: env.GEMINI_API_KEY, claude: env.ANTHROPIC_API_KEY, openai: env.OPENAI_API_KEY };
+  const have = (['gemini', 'claude', 'openai'] as const).filter((provider) => keys[provider] !== undefined);
+  return have.sort((a, b) => Number(b === env.LLM_PROVIDER) - Number(a === env.LLM_PROVIDER));
+}
+
+/** Whether there is any text model to ask. */
+export const hasModel = (): boolean => modelProviders().length > 0;
+
+export function modelFor(provider: ModelProvider, role: 'script' | 'writer'): string {
+  if (provider === 'claude') return role === 'writer' ? env.CLAUDE_WRITER_MODEL : env.CLAUDE_MODEL;
+  if (provider === 'openai') return role === 'writer' ? env.OPENAI_WRITER_MODEL : env.OPENAI_MODEL;
+  return env.GEMINI_SCRIPT_MODEL;
+}
+
 export const MODELS = {
   llm: {
-    provider: env.LLM_PROVIDER,
-    script: env.GEMINI_SCRIPT_MODEL,
+    get provider(): ModelProvider {
+      return modelProviders()[0] ?? 'gemini';
+    },
+    /** For planning, labelling and looking at pictures. */
+    get script(): string {
+      return modelFor(this.provider, 'script');
+    },
+    /** For the words people will hear. */
+    get writer(): string {
+      return modelFor(this.provider, 'writer');
+    },
   },
   tts: {
     provider: env.TTS_PROVIDER,
@@ -358,6 +400,13 @@ export const PRICING_USD_PER_MTOK: Record<string, { input: number; output: numbe
   'gemini-2.5-flash': { input: 0.3, output: 2.5 },
   'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
   'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
+  'gemini-3.8-flash': { input: 1.5, output: 7.5 },
+  'claude-haiku-5-5': { input: 0.1, output: 0.5 },
+  'claude-sonnet-5-5': { input: 2, output: 10 },
+  'claude-opus-5-5': { input: 4, output: 20 },
+  'gpt-6-luna': { input: 0.1, output: 0.5 },
+  'gpt-6.1-terra': { input: 1, output: 5 },
+  'gpt-6.2-sol': { input: 2, output: 10 },
   // Speech is billed on tokens like everything else, and the output side is an
   // order of magnitude dearer -- which is the whole argument for the local
   // reader being the default.

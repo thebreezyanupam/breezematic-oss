@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { dirs, env } from './config.js';
+import { isInstalled as cloneIsFree } from './providers/chatterbox-local.js';
 import { readJson, writeJsonAtomic } from './json.js';
 import { log } from './log.js';
 
@@ -355,7 +356,7 @@ export function estimateRun(options: {
       // About 140 words a minute, six characters a word, at the list price.
       parts.push({ kind: 'voice', usd: (minutes * 140 * 6 * 0.1) / 1000, note: `${minutes} minutes, ElevenLabs` });
     }
-    if (options.ttsProvider === 'clone') {
+    if (options.ttsProvider === 'clone' && !cloneIsFree()) {
       // One call per ~3,800 characters, and a minute is about 140 words.
       const calls = Math.max(1, Math.ceil((minutes * 140 * 6) / 3800));
       parts.push({ kind: 'voice', usd: calls * 0.02, note: `${calls} passages, cloned voice` });
@@ -367,7 +368,9 @@ export function estimateRun(options: {
   }
 
   const drawsEveryBeat = options.mode === 'storybook';
-  const generates = drawsEveryBeat || options.imageSource === 'ai';
+  // Panels go to the free plan when that is the only key there is.
+  const freePanels = drawsEveryBeat && env.FLUX_API_KEY === undefined;
+  const generates = (drawsEveryBeat && !freePanels) || options.imageSource === 'ai';
   if (generates) {
     const count = drawsEveryBeat
       ? (options.beats ?? 18)
@@ -381,14 +384,15 @@ export function estimateRun(options: {
 
   // A plan writes the script, the beats and whatever the mode needs on top;
   // a produce run reuses all of it from the cache and writes nothing.
-  if (options.kind === 'plan') {
+  const plans = options.kind === 'plan' || options.kind === 'make';
+  if (plans) {
     parts.push({ kind: 'script', usd: 0.004, note: 'writing and planning' });
   }
 
-  if (options.ttsProvider === 'gemini' && options.kind === 'plan') {
+  if (options.ttsProvider === 'gemini' && plans) {
     parts.push({ kind: 'voice', usd: 0.012, note: 'hosted reader' });
   }
-  if (options.ttsProvider === 'elevenlabs' && options.kind === 'plan') {
+  if (options.ttsProvider === 'elevenlabs' && plans) {
     // A short is about a thousand characters: a tenth of a dollar at list
     // price, and nothing extra while a plan's included characters last.
     parts.push({ kind: 'voice', usd: 0.1, note: 'ElevenLabs, about 1,000 characters' });

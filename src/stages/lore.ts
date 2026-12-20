@@ -198,7 +198,7 @@ export async function produceLore(options: LoreOptions): Promise<LoreResult> {
     // rate their own stages chose, loudnorm happily hands on 96kHz, and the
     // encoder took it -- so a three-hour file was carrying a sample rate no
     // player wants and every platform resamples away.
-    '-c:a', 'aac', '-b:a', '192k', '-ar', String(AUDIO.sampleRate),
+    '-c:a', 'aac', '-b:a', '192k', '-ac', '2', '-ar', String(AUDIO.sampleRate),
     '-t', String(narrationMs / 1000),
     '-movflags', '+faststart',
     '-y', output,

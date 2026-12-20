@@ -33,10 +33,28 @@ export const KEY_FIELDS = [
   {
     name: 'GEMINI_API_KEY',
     label: 'Google Gemini',
-    enables: 'Writes scripts, picks pictures and graphics, and the Gemini voices. Has a free tier.',
+    enables: 'Writes scripts and finds the pictures and clips. Has a free allowance, and adds the Gemini voices.',
     url: 'https://aistudio.google.com/apikey',
     secret: true,
     placeholder: 'AIza…',
+    group: 'services',
+  },
+  {
+    name: 'ANTHROPIC_API_KEY',
+    label: 'Claude',
+    enables: 'Writes scripts and finds the pictures and clips. Usually a cent or two a video.',
+    url: 'https://platform.claude.com/settings/keys',
+    secret: true,
+    placeholder: 'sk-ant-…',
+    group: 'services',
+  },
+  {
+    name: 'OPENAI_API_KEY',
+    label: 'ChatGPT (OpenAI)',
+    enables: 'Writes scripts and finds the pictures and clips. Usually a cent or two a video.',
+    url: 'https://platform.openai.com/api-keys',
+    secret: true,
+    placeholder: 'sk-…',
     group: 'services',
   },
   {
@@ -69,7 +87,7 @@ export const KEY_FIELDS = [
   {
     name: 'FLUX_API_KEY',
     label: 'fal.ai',
-    enables: 'Generated pictures, and narration in your own cloned voice. Paid per use.',
+    enables: 'Makes pictures for a video, about a third of a cent each. Best with one of the three above to describe them.',
     url: 'https://fal.ai/dashboard/keys',
     secret: true,
     placeholder: 'fal key',
@@ -185,8 +203,28 @@ function checkSupabaseKey(key: string): void {
   }
 }
 
+/**
+ * Whose key this is, from how it is written, so one box can take any of them.
+ * Null when it could be anybody's.
+ */
+export function recogniseKey(value: string): KeyName | null {
+  const key = value.trim();
+  if (/^sk-ant-/.test(key)) return 'ANTHROPIC_API_KEY';
+  // OpenRouter's look like OpenAI's and do not work there.
+  if (/^sk-or-/.test(key)) return null;
+  if (/^sk-[\w-]{16,}$/.test(key)) return 'OPENAI_API_KEY';
+  if (/^(AIza|AQ\.)[\w.-]{16,}$/.test(key)) return 'GEMINI_API_KEY';
+  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f]{16,}$/i.test(key)) return 'FLUX_API_KEY';
+  if (/^sk_[0-9a-f]{32,}$/i.test(key)) return 'ELEVENLABS_API_KEY';
+  return null;
+}
+
+export const keyLabel = (name: KeyName): string => KEY_FIELDS.find((field) => field.name === name)!.label;
+
 function check(name: KeyName, value: string): string {
   if (/\s/.test(value)) throw new KeyError(`${name}: a key has no spaces in it — check the paste`);
+  const whose = recogniseKey(value);
+  if (whose !== null && whose !== name) throw new KeyError(`that is a ${keyLabel(whose)} key, not a ${keyLabel(name)} one`);
   if (name === 'SUPABASE_URL') {
     if (!/^https:\/\/[^\s/]+/.test(value)) throw new KeyError('the Supabase URL starts with https://');
     return value.replace(/\/+$/, '');

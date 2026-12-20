@@ -1,7 +1,7 @@
 import { cache } from '../cache.js';
 import { MODELS } from '../config.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 
 /**
  * Long-form original lore: the kind of thing people fall asleep listening to.
@@ -94,10 +94,11 @@ const VOICE = [
 async function writeBible(topic: string, seed: number, minutes: number): Promise<Bible> {
   const { value } = await cache.json<Bible>(
     'saga-bible',
-    { topic, seed, minutes, model: MODELS.llm.script },
+    { topic, seed, minutes, model: MODELS.llm.writer },
     async () => {
       const response = await generate({
-        model: MODELS.llm.script,
+        careful: true,
+        model: MODELS.llm.writer,
         systemInstruction: VOICE,
         prompt: [
           `Invent a world for a ${minutes}-minute sleep story suggested by: "${topic}".`,
@@ -131,10 +132,11 @@ async function writeChapter(options: {
   const { bible, subject, soFar, index, seed } = options;
   const { value } = await cache.json<{ prose: string; happened: string }>(
     'saga-chapter',
-    { title: bible.title, subject, index, seed, model: MODELS.llm.script },
+    { title: bible.title, subject, index, seed, model: MODELS.llm.writer },
     async () => {
       const response = await generate({
-        model: MODELS.llm.script,
+        careful: true,
+        model: MODELS.llm.writer,
         systemInstruction: VOICE,
         prompt: [
           `World: ${bible.world}`,

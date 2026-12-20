@@ -4,16 +4,16 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { renderStill, selectComposition } from '@remotion/renderer';
 
-import { MODELS, env, workDir } from '../config.js';
+import { MODELS, workDir, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate } from '../providers/gemini.js';
+import { generate } from '../providers/model.js';
 import { subjectMatte } from '../providers/localvision.js';
 import { IMAGE_DIR } from './images.js';
 import { CHROME_MODE, CHROMIUM, RENDER_PORT, ensureBundle, ensureBundledImages } from './render.js';
 import type { Project } from './project.js';
 import { loadProject } from './project.js';
-import { caps, drawStickThumbnail, momentsOfScene, renderStickThumbnail, type Pick as StickPick } from './shortthumb.js';
+import { caps, drawStickThumbnail, fit, momentsOfScene, renderStickThumbnail, type Pick as StickPick } from './shortthumb.js';
 import {
   THUMBNAIL_COMPOSITION_ID,
   THUMBNAIL_SIZE,
@@ -126,18 +126,22 @@ const SCHEMA: Record<string, unknown> = {
   required: ['picks'],
 };
 
-const clean = (line: string): string =>
-  line.toUpperCase().replace(/[^\p{L}\p{N}'!?.,&\- ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, MAX_LINE);
+const capitals = (text: string): string =>
+  text.toUpperCase().replace(/[^\p{L}\p{N}'!?.,&\- ]/gu, '').replace(/\s+/g, ' ').trim();
+
+const clean = (line: string): string => fit(capitals(line), MAX_LINE);
 
 /** Words from the title alone, when there is no key to ask for better ones. */
-function fallbackWords(title: string): Choice['line1'] {
-  const words = title.toUpperCase().split(/\s+/).filter((word) => word.length > 3);
-  return words.slice(0, 2).join(' ') || title.toUpperCase().slice(0, MAX_LINE);
+export function fallbackWords(title: string): Pick<Choice, 'line1' | 'line2'> {
+  const words = title.split(/\s+/).filter((word) => word.length > 3);
+  const all = capitals(words.join(' ') || title);
+  const line1 = fit(all, MAX_LINE);
+  return { line1, line2: fit(all.slice(line1.length).trim(), MAX_LINE) };
 }
 
 async function choose(project: Project, files: readonly string[], opening: string): Promise<Choice[]> {
-  if (env.GEMINI_API_KEY === undefined) {
-    return files.slice(0, 3).map((_, index) => ({ index, line1: fallbackWords(project.title), line2: '' }));
+  if (!hasModel()) {
+    return files.slice(0, 3).map((_, index) => ({ index, ...fallbackWords(project.title) }));
   }
   const images = await Promise.all(
     files.map(async (file) => ({
@@ -187,7 +191,7 @@ the three.`,
   );
   // Never fewer than three pictures, whatever came back.
   for (let i = 0; picks.length < Math.min(3, files.length) && i < files.length; i++) {
-    if (!picks.some((pick) => pick.index === i)) picks.push({ index: i, line1: fallbackWords(project.title), line2: '' });
+    if (!picks.some((pick) => pick.index === i)) picks.push({ index: i, ...fallbackWords(project.title) });
   }
   return picks.slice(0, 3);
 }
@@ -409,7 +413,7 @@ export async function makeThumbnails(
   for (const [i, pick] of picks.entries()) {
     const image = files[pick.index]!;
     let lines = [clean(pick.line1), clean(pick.line2)].filter((line) => line !== '');
-    if (lines.length === 0) lines = [fallbackWords(project.title)];
+    if (lines.length === 0) lines = Object.values(fallbackWords(project.title)).filter((line) => line !== '');
     const props: ThumbnailProps = {
       image,
       lines,

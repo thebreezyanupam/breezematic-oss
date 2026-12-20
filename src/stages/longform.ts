@@ -1,13 +1,13 @@
 import { chosenThumbnail } from './thumbnail.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { MODELS, dirs, env, workDir } from '../config.js';
+import { MODELS, dirs, env, workDir, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
 import { ffmpeg, probeDurationMs } from '../ffmpeg.js';
 import { hashString } from '../rng.js';
 import { spentOn } from '../spend.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import type { PrivacyStatus, VideoMetadata } from '../providers/youtube.js';
 import type * as facebook from '../providers/facebook.js';
 import { alignWords } from './align.js';
@@ -370,7 +370,7 @@ function fallback(title: string, book: string, author: string, prose: string, ch
 async function write(input: Parameters<typeof buildPrompt>[0] & { slug: string }): Promise<Written> {
   const chapters = input.chapters?.length ?? 0;
   const safe = fallback(input.title, input.book, input.author, input.prose, chapters);
-  if (env.GEMINI_API_KEY === undefined) return safe;
+  if (!hasModel()) return safe;
 
   try {
     const { value } = await cache.json<Written>(

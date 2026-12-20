@@ -10,6 +10,7 @@ import {
   SFX_LEAD_MS,
   dirs,
 } from './config.js';
+import { REEL_BEAT_MS, REEL_TAIL_MS } from './reel.js';
 import { beatWords, isFootageFile, type BeatSheet, type TemplateName } from './schema.js';
 
 export type LintLevel = 'warn' | 'info';
@@ -55,8 +56,12 @@ export function lintBeatSheet(sheet: BeatSheet, options: LintOptions = {}): Lint
    */
   const explainer = sheet.meta.mode === 'explainer';
   // Painted beats are whole sentences too: a painting needs time to come in.
-  const sentences = explainer || sheet.meta.mode === 'painted';
-  const target = sheet.meta.mode === 'painted'
+  const reel = sheet.meta.mode === 'documentary';
+  const sentences = explainer || reel || sheet.meta.mode === 'painted';
+  const target = reel
+    // The last phrase before the title holds through it.
+    ? { ...PLAN, durationMsMax: 91_000, scriptWordsMax: 260, beatMsMin: 300, beatMsMax: REEL_BEAT_MS.max * 2 + REEL_TAIL_MS }
+    : sheet.meta.mode === 'painted'
     ? { ...PLAN, beatMsMin: EXPLAINER_BEAT_MS.min, beatMsMax: EXPLAINER_BEAT_MS.max }
     : explainer
     ? {
@@ -269,7 +274,8 @@ export function lintBeatSheet(sheet: BeatSheet, options: LintOptions = {}): Lint
    */
   const whooshAt = new Set(sheet.sfx.filter((c) => c.cue === 'whoosh').map((c) => c.atMs));
   for (const [i, beat] of sheet.beats.entries()) {
-    if (i === 0) continue;
+    // A reel makes its own sounds, on its own moments.
+    if (i === 0 || reel) continue;
     const wanted = Math.max(0, beat.startMs - SFX_LEAD_MS.whoosh);
     if (!whooshAt.has(wanted)) {
       add(

@@ -32,6 +32,15 @@ function belongsTo(slug: string): WorkKind[] {
   return (Object.keys(MARKERS) as WorkKind[]).filter((kind) => fs.existsSync(path.join(dir, MARKERS[kind])));
 }
 
+/**
+ * The app keeps the same script in two looks apart by ending the topic with the
+ * look, as in "Cold water makes you gasp (kinetic)". That word is about the
+ * file, so it stays out of searches, prompts and anything posted.
+ */
+export function withoutLook(topic: string): string {
+  return topic.replace(/ \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary)\)$/, '');
+}
+
 export function workSlug(kind: WorkKind, title: string): string {
   // Book essays have always been cut at 80 characters; the others never were.
   const base = kind === 'book' ? slugify(title).slice(0, 80) : slugify(title);

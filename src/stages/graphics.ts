@@ -1,7 +1,7 @@
-import { MODELS, env } from '../config.js';
+import { MODELS, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import { iconPaths } from '../icons.js';
 import {
   GRAPHIC_KINDS,
@@ -290,7 +290,7 @@ export async function directGraphics(options: {
   const plug = plugIndex === -1 ? null : plugIndex;
   const plain = plainGraphics(options.beatTexts, plug);
 
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.info('graphics: no key for the motion designer; counters on the numbers only');
     return plain;
   }

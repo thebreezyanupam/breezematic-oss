@@ -11,6 +11,7 @@ import { Stickman } from './Stickman.js';
 import { Storybook, type NextPanel } from './Storybook.js';
 import { ExplainerVideo } from './explainer/ExplainerVideo.js';
 import { PaintedVideo } from './painted/PaintedVideo.js';
+import { ReelVideo } from './reel/ReelVideo.js';
 import {
   beatWords,
   type Beat,
@@ -185,6 +186,10 @@ export const KineticVideo: React.FC<{ sheet: BeatSheet }> = ({ sheet }) => {
   // beats, so it cannot be one more branch inside a single beat's scene.
   if (sheet.meta.mode === 'explainer') {
     return fontReady ? <ExplainerVideo sheet={sheet} fontFamily={fontFamily} /> : null;
+  }
+  // The documentary reel cuts across its captions and drops a title between beats.
+  if (sheet.meta.mode === 'documentary') {
+    return fontReady ? <ReelVideo sheet={sheet} fontFamily={fontFamily} /> : null;
   }
   // The painted mode paints its own scenes and writes its own words.
   if (sheet.meta.mode === 'painted') {

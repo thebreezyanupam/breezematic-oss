@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reelSchema, reelShotSchema } from './reel.js';
 import type { WarDirection } from './stages/warmap.js';
 import { LANGUAGES } from './languages.js';
 import { CAPTION_SCALE } from './design.js';
@@ -44,8 +45,11 @@ export const STYLE_NAMES = ['editorial', 'brutalist', 'whisper', 'highlight', 'o
  * "explainer" is an edited explainer: sharp pictures with a camera move, a
  * motion graphic per beat that lands on its word, word-by-word captions, a
  * transition on every cut and the subscribe plug wherever it is said.
+ *
+ * "documentary" is the fast reel edit: a new shot every phrase, cut on the
+ * words, with every word on screen (src/reel.ts).
  */
-export const RENDER_MODES = ['kinetic', 'whiteboard', 'cinema', 'stickman', 'storybook', 'explainer', 'painted'] as const;
+export const RENDER_MODES = ['kinetic', 'whiteboard', 'cinema', 'stickman', 'storybook', 'explainer', 'painted', 'documentary'] as const;
 
 /**
  * How the words appear over a drawn panel.
@@ -315,6 +319,8 @@ export const MUSIC_FADE_MAX_MS = 15_000;
 export const musicSchema = z
   .object({
     trackPath: z.string(),
+    /** What the track is called where it is picked: a mood, or a file name. */
+    name: z.string().optional(),
     bpm: z.number().positive().max(300),
     beatGridMs: z.array(ms).min(2),
     startOffsetMs: ms,
@@ -448,6 +454,8 @@ export const beatSchema = z
       .array(z.object({ text: z.string().min(1), startMs: ms, endMs: ms }).strict())
       .nullable()
       .default(null),
+    /** Documentary only: what this phrase's shot is. */
+    shot: reelShotSchema.nullable().optional(),
   })
   .strict()
   .refine((b) => b.endMs > b.startMs, {
@@ -478,6 +486,8 @@ export const beatSheetSchema = z
     music: musicSchema,
     beats: z.array(beatSchema).min(1),
     sfx: z.array(sfxSchema),
+    /** Documentary only: the title drop and the turn. */
+    reel: reelSchema.nullable().optional(),
   })
   .strict()
   .superRefine((sheet, ctx) => {

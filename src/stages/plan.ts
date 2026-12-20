@@ -61,6 +61,7 @@ export type PlanInput = {
   effect: EffectName;
   music: {
     trackPath: string;
+    name?: string | undefined;
     startOffsetMs: number;
     levelLufs: number;
     fadeInMs: number;
@@ -101,7 +102,7 @@ export type PlanResult = {
   snapAttempts: number;
 };
 
-type TimedToken = { text: string; startMs: number; endMs: number };
+export type TimedToken = { text: string; startMs: number; endMs: number };
 
 type Segment = {
   tokens: TimedToken[];
@@ -352,7 +353,8 @@ export function sentenceCuts(segments: readonly Segment[], durationMs: number): 
     const before = segments[i - 1]?.tokens.at(-1);
     const after = segments[i]?.tokens[0];
     if (before === undefined || after === undefined) continue;
-    const cut = Math.round((before.endMs + Math.max(before.endMs, after.startMs)) / 2);
+    // Never past the next word's start, or that word would stay behind with the sentence before it.
+    const cut = Math.min(Math.round((before.endMs + Math.max(before.endMs, after.startMs)) / 2), Math.floor(after.startMs));
     if (cut > (cuts[cuts.length - 1] ?? 0) && cut < durationMs) cuts.push(cut);
   }
   cuts.push(durationMs);
@@ -741,6 +743,7 @@ export function buildBeatSheet(input: PlanInput): PlanResult {
     words: input.words,
     music: {
       trackPath: input.music.trackPath,
+      ...(input.music.name === undefined ? {} : { name: input.music.name }),
       bpm: env.MUSIC_BPM,
       beatGridMs: grid,
       startOffsetMs: input.music.startOffsetMs,

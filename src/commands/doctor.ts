@@ -7,7 +7,7 @@ import { countByLevel, lintBeatSheet } from '../lint.js';
 import { out } from '../log.js';
 import { table } from '../report.js';
 import { parseBeatSheet } from '../schema.js';
-import { generate } from '../providers/gemini.js';
+import { generate } from '../providers/model.js';
 import {
   isConfigured as youtubeConfigured,
   readConnection as youtubeConnection,
@@ -58,6 +58,8 @@ export async function doctorCommand(options: { checkModel: boolean }): Promise<n
 
   for (const [name, value] of [
     ['GEMINI_API_KEY', env.GEMINI_API_KEY],
+    ['ANTHROPIC_API_KEY', env.ANTHROPIC_API_KEY],
+    ['OPENAI_API_KEY', env.OPENAI_API_KEY],
     ['FLUX_API_KEY', env.FLUX_API_KEY],
     ['PEXELS_API_KEY', env.PEXELS_API_KEY],
     ['FREESOUND_API_KEY', env.FREESOUND_API_KEY],

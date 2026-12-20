@@ -1,3 +1,4 @@
+import { withoutLook } from '../workslug.js';
 import fs from 'node:fs';
 import { shortThumbPath } from './shortthumb.js';
 import path from 'node:path';
@@ -124,7 +125,7 @@ function titleCase(topic: string): string {
 }
 
 export function buildTitle(sheet: BeatSheet, override?: string): string {
-  const base = (override ?? titleCase(sheet.meta.topic)).replace(/\s+/g, ' ').trim();
+  const base = (override ?? titleCase(withoutLook(sheet.meta.topic))).replace(/\s+/g, ' ').trim();
   // Angle brackets are the only characters YouTube rejects outright in a title.
   const safe = base.replace(/[<>]/g, '');
   if (safe.toLowerCase().includes('#shorts')) return safe.slice(0, TITLE_MAX);
@@ -153,8 +154,8 @@ export async function buildDescription(sheet: BeatSheet, override?: string): Pro
   if (override !== undefined) return override.slice(0, DESCRIPTION_MAX);
 
   const blurb = await writeBlurb({
-    title: sheet.meta.topic,
-    about: sheet.meta.topic,
+    title: withoutLook(sheet.meta.topic),
+    about: withoutLook(sheet.meta.topic),
     sample: sheet.script.fullText,
     kind: 'short',
   });
@@ -183,7 +184,7 @@ export function buildTags(sheet: BeatSheet): string[] {
   const tags: string[] = ['shorts'];
   let budget = TAGS_MAX_CHARS - 'shorts'.length;
 
-  for (const raw of sheet.meta.topic.toLowerCase().split(/\s+/)) {
+  for (const raw of withoutLook(sheet.meta.topic).toLowerCase().split(/\s+/)) {
     const word = raw.replace(/[^a-z0-9]/g, '');
     if (word.length < 3 || STOPWORDS.has(word) || seen.has(word)) continue;
     if (budget - word.length < 0) break;
@@ -226,7 +227,7 @@ export async function publishToYouTube(options: PublishOptions): Promise<Publish
 
   return sendToYouTube({
     slug: options.sheet.meta.slug,
-    topic: options.sheet.meta.topic,
+    topic: withoutLook(options.sheet.meta.topic),
     file,
     metadata,
     shortForm: true,

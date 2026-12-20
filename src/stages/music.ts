@@ -4,7 +4,7 @@ import { ROOT, assetDirs } from '../config.js';
 import { probeDurationMs } from '../ffmpeg.js';
 import { log } from '../log.js';
 import { rngFor } from '../rng.js';
-import { generateScore } from './score.js';
+import { generateScore, isMood } from './score.js';
 
 const TRACK_EXTENSIONS = new Set(['.mp3', '.wav', '.flac', '.ogg', '.oga', '.m4a', '.aac', '.opus']);
 
@@ -49,6 +49,12 @@ export async function chooseTrack(options: {
   durationMs: number;
 }): Promise<MusicChoice | null> {
   if (options.preferred === 'none') return null;
+
+  // One of the built-in moods, asked for by name.
+  if (isMood(options.preferred)) {
+    const file = await generateScore({ seed: options.seed, durationMs: options.durationMs, mood: options.preferred });
+    return { name: options.preferred, trackPath: path.relative(ROOT, file).split(path.sep).join('/'), startOffsetMs: 0 };
+  }
 
   const tracks = listTracks();
 

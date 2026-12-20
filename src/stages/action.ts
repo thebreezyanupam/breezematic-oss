@@ -1,7 +1,7 @@
-import { MODELS, env } from '../config.js';
+import { MODELS, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import { ACTION_NAMES } from '../remotion/stickman/rig.js';
 import {
   COMPANIONS, CREATURES, CREATURE_COUNTS, CREATURE_ROLES, EXPRESSIONS, GAGS, OUTFITS, PROPS, SCENES, SIDES, WEATHERS,
@@ -393,26 +393,88 @@ const KEYWORDS: readonly (readonly [RegExp, string])[] = [
   [/\b(no one|nobody|unknown|never|shrug|unclear)/i, 'shrug'],
 ];
 
-function guess(line: string): string {
-  for (const [pattern, name] of KEYWORDS) {
-    if (pattern.test(line)) return name;
-  }
-  return 'stand';
-}
+type Words = readonly (readonly [RegExp, string])[];
+const PLACES: Words = [
+  [/\b(space|planets?|stars|galax\w*|orbit|astronaut\w*|rockets?|the moon|universe|cosmos)\b/i, 'space'],
+  [/\b(kitchen|bedroom|bed|house|home|sofa|living room|fridge|coffee|sleep\w*|dream\w*|door\w*)\b/i, 'room'],
+  [/\b(office|desk|boss|meeting|work(ed|ing|place)?|jobs?|company|email\w*|computer)\b/i, 'office'],
+  [/\b(librar\w*|books?|school|student\w*|class(room)?|wrote|novel|study|studied)\b/i, 'library'],
+  [/\b(lab|laborator\w*|scientist\w*|experiment\w*|chemi\w*|brains?|cells?|dna|doctors?|medicine|neuro\w*)\b/i, 'lab'],
+  [/\b(castle|king|queen|knights?|medieval|throne|empire|emperor|prince\w*)\b/i, 'castle'],
+  [/\b(forest|woods|trees?|jungle|garden|park|farm\w*|field)\b/i, 'forest'],
+  [/\b(desert|sand|egypt\w*|pyramid\w*|camel\w*)\b/i, 'desert'],
+  [/\b(beach|sea|ocean|island|waves?|swim\w*|ships?|boats?|sail\w*|lighthouse\w*)\b/i, 'beach'],
+  [/\b(mountain\w*|climb\w*|cliff|summit|everest|hills?)\b/i, 'mountains'],
+  [/\b(audience|theatre|theater|concert|applause|performed)\b/i, 'stage'],
+  [/\b(midnight|at night|tonight|nightlife)\b/i, 'night_city'],
+  [/\b(city|street|town|traffic|shop\w*|building)\b/i, 'city'],
+];
+const SKIES: Words = [
+  [/\b(storm\w*|thunder\w*|lightning)\b/i, 'storm'],
+  [/\b(rain\w*|flood\w*|grief|funeral)\b/i, 'rain'],
+  [/\b(snow\w*|ice|frozen|freez\w*|winter|blizzard)\b/i, 'snow'],
+  [/\b(fog\w*|mist\w*)\b/i, 'fog'],
+  [/\b(fire|burn\w*|flames?|volcano\w*)\b/i, 'embers'],
+  [/\b(autumn|leaves fall)\b/i, 'leaves'],
+];
+const FACES: Words = [
+  [/\b(afraid|fear\w*|terrif\w*|horror|scar(ed|y)|danger\w*|panic)\b/i, 'scared'],
+  [/\b(died|dead|death|lost|lonely|alone|sad\w*|grief|tragic\w*)\b/i, 'sad'],
+  [/\b(angry|anger|rage|furious|hate\w*|fight\w*)\b/i, 'angry'],
+  [/\b(love\w*|kiss|heart|romance)\b/i, 'love'],
+  [/\b(tired|exhaust\w*|sleep\w*|yawn\w*)\b/i, 'tired'],
+  [/\b(forg(et|ets|ot|otten)|confus\w*|lost track|why|strange|puzzl\w*)\b/i, 'confused'],
+  [/\b(suddenly|shock\w*|impossible|unbelievable|gasp\w*)\b/i, 'shocked'],
+  [/\b(surpris\w*|discover\w*|found|reveal\w*|turns out)\b/i, 'surprised'],
+  [/\b(think\w*|thought|wonder\w*|imagine|remember\w*|decid\w*|study|studied|blame)\b/i, 'thinking'],
+  [/\b(happy|joy|laugh\w*|smil\w*|finally|won|celebrat\w*|comes back)\b/i, 'happy'],
+  [/\b(must|never give|try|tried|push\w*|train\w*|effort)\b/i, 'determined'],
+];
+const HELD: Words = [
+  [/\b(coffee|tea|drink\w*|cup)\b/i, 'cup'],
+  [/\b(books?|read\w*|novel)\b/i, 'book'],
+  [/\b(phones?|apps?|texting|scroll(ing|ed))\b/i, 'phone'],
+  [/\b(money|rich|dollars?|wealth\w*|gold|profit)\b/i, 'moneybag'],
+  [/\b(search\w*|clues?|detective|evidence|look(ed|ing) closely)\b/i, 'magnifier'],
+  [/\b(lamp|lantern|in the dark)\b/i, 'lantern'],
+  [/\b(map|route|navigat\w*)\b/i, 'map'],
+  [/\b(job|business|office)\b/i, 'briefcase'],
+];
+const OTHERS: Words = [
+  [/\b(everyone|people|crowds?|society|audience|thousands|they all)\b/i, 'crowd'],
+  [/\b(enem(y|ies)|rivals?|opponent)\b/i, 'rival'],
+  [/\b(friends?|brother|sister|mother|father|wife|husband|partner|together|doctors?|psychologists?|teacher)\b/i, 'friend'],
+];
+const first = (words: Words, line: string): string | undefined => words.find(([pattern]) => pattern.test(line))?.[1];
 
-const plainStaging = (line: string): Staging => ({
-  action: guess(line),
-  scene: 'city',
-  expression: 'neutral',
-  prop: 'none',
-  companion: 'none',
-  companionExpression: 'neutral',
-  weather: 'clear',
-  creature: 'none',
-  creatureCount: 'one',
-  creatureRole: 'wild',
-  setting: '',
-});
+/** Read off the words, with no model. A place holds until a line names another. */
+export function plainStagings(lines: readonly string[]): Staging[] {
+  const places = lines.map((line) => first(PLACES, line));
+  let scene = places.find((place) => place !== undefined) ?? 'city';
+  let previous = '';
+  return lines.map((line, i) => {
+    scene = places[i] ?? scene;
+    const told = KEYWORDS.filter(([pattern]) => pattern.test(line)).map(([, name]) => name);
+    // Not the same move twice running, when the words offer another.
+    const action = told.find((name) => name !== previous) ?? (previous === 'stand' ? 'think' : 'stand');
+    previous = action;
+    const animal = CREATURES.find((name) => name !== 'none' && new RegExp(`\\b${name}(e?s)?\\b`, 'i').test(line));
+    const companion = first(OTHERS, line) ?? 'none';
+    return {
+      action,
+      scene,
+      expression: first(FACES, line) ?? 'neutral',
+      prop: first(HELD, line) ?? 'none',
+      companion,
+      companionExpression: 'neutral',
+      weather: scene === 'space' ? 'clear' : (first(SKIES, line) ?? 'clear'),
+      creature: animal ?? 'none',
+      creatureCount: 'one',
+      creatureRole: 'wild',
+      setting: '',
+    } as Staging;
+  });
+}
 
 function buildRequest(topic: string, script: string, beats: readonly string[], genre: Genre = 'books', sounds: readonly SoundKind[] = []): string {
   const listed = beats.map((text, i) => `${i + 1}. ${text}`).join('\n');
@@ -497,11 +559,11 @@ export async function directStickman(options: {
   seed: number;
   genre?: Genre;
 }): Promise<Staging[]> {
-  const plain = options.beatTexts.map(plainStaging);
+  const plain = plainStagings(options.beatTexts);
   const genre = options.genre ?? 'books';
   const sounds = genre === 'war' ? availableKinds() : [];
 
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.info('stickman: no key for staging; matching on the beat words');
     return plain;
   }

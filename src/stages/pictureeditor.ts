@@ -1,7 +1,7 @@
-import { MODELS, env } from '../config.js';
+import { MODELS, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 
 /**
  * Which picture goes behind which beat, chosen by someone who has read both.
@@ -36,7 +36,7 @@ export async function editPictures(options: {
   candidates: readonly Candidate[];
   seed: number;
 }): Promise<(number | null)[] | null> {
-  if (env.GEMINI_API_KEY === undefined || options.candidates.length === 0) return null;
+  if (!hasModel() || options.candidates.length === 0) return null;
 
   const listed = options.candidates
     .map((candidate, index) => `${index + 1}. ${candidate.title.replace(/\.(jpe?g|png|tiff?|webp)$/i, '')}`)

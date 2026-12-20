@@ -164,7 +164,7 @@ export async function speak(options: {
   }
 }
 
-export type ElevenVoice = { id: string; name: string; category: string; gender: string; accent: string; description: string };
+export type ElevenVoice = { id: string; name: string; category: string; gender: string; accent: string; description: string; preview: string };
 
 let listed: { at: number; voices: ElevenVoice[] } | null = null;
 
@@ -177,7 +177,7 @@ export async function listVoices(): Promise<ElevenVoice[]> {
   });
   if (!response.ok) throw new Error(explain(response.status, await response.text().catch(() => '')));
   const body = (await response.json()) as {
-    voices?: { voice_id: string; name: string; category?: string; labels?: Record<string, string> }[];
+    voices?: { voice_id: string; name: string; category?: string; preview_url?: string; labels?: Record<string, string> }[];
   };
   const own = (category: string): number => (category === 'premade' ? 1 : 0);
   const voices = (body.voices ?? [])
@@ -188,6 +188,7 @@ export async function listVoices(): Promise<ElevenVoice[]> {
       gender: voice.labels?.['gender'] ?? '',
       accent: voice.labels?.['accent'] ?? '',
       description: voice.labels?.['descriptive'] ?? voice.labels?.['description'] ?? '',
+      preview: voice.preview_url?.startsWith('https://') === true ? voice.preview_url : '',
     }))
     .sort((a, b) => own(a.category) - own(b.category) || a.name.localeCompare(b.name));
   listed = { at: Date.now(), voices };

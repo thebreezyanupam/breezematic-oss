@@ -2,7 +2,7 @@ import { chooseQuotations, loadSource } from './quotes.js';
 import { cache } from '../cache.js';
 import { MODELS } from '../config.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 
 /**
  * A twenty-to-thirty minute argued essay about one book.
@@ -341,10 +341,11 @@ async function buildCase(options: {
 
   const { value } = await cache.json<Case>(
     'essay-case',
-    { book, vertical, angle, minutes, seed, model: MODELS.llm.script, v: 1, ...(war ? { voice: 'war-2' } : {}) },
+    { book, vertical, angle, minutes, seed, model: MODELS.llm.writer, v: 1, ...(war ? { voice: 'war-2' } : {}) },
     async () => {
       const response = await generate({
-        model: MODELS.llm.script,
+        careful: true,
+        model: MODELS.llm.writer,
         systemInstruction: war ? VOICE_WAR : VOICE,
         prompt: [
           war
@@ -440,7 +441,7 @@ async function writeSection(options: {
       index,
       seed,
       words,
-      model: MODELS.llm.script,
+      model: MODELS.llm.writer,
       v: 2,
       // Only when there are some, so every essay cached before this existed
       // is still found.
@@ -449,7 +450,8 @@ async function writeSection(options: {
     },
     async () => {
       const response = await generate({
-        model: MODELS.llm.script,
+        careful: true,
+        model: MODELS.llm.writer,
         systemInstruction: war ? VOICE_WAR : VOICE,
         prompt: [
           war

@@ -1,3 +1,4 @@
+import { withoutLook } from '../workslug.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { dirs, env } from '../config.js';
@@ -50,7 +51,7 @@ function titleCase(topic: string): string {
 }
 
 export function buildFacebookTitle(sheet: BeatSheet, override?: string): string {
-  const base = (override ?? titleCase(sheet.meta.topic)).replace(/\s+/g, ' ').trim();
+  const base = (override ?? titleCase(withoutLook(sheet.meta.topic))).replace(/\s+/g, ' ').trim();
   // No #Shorts. It means nothing here and reads as a video posted to the wrong
   // place, which is exactly what it would be.
   return base.slice(0, TITLE_MAX);
@@ -75,7 +76,7 @@ export function buildFacebookDescription(sheet: BeatSheet, override?: string): s
   if (override !== undefined) return override.slice(0, DESCRIPTION_MAX);
 
   const credits = requiredCredits(sheet.meta.slug);
-  return [titleCase(sheet.meta.topic), '', credits]
+  return [titleCase(withoutLook(sheet.meta.topic)), '', credits]
     .join('\n')
     .trim()
     .slice(0, DESCRIPTION_MAX);
@@ -112,7 +113,7 @@ export async function publishToFacebook(
 
   return sendToFacebook({
     slug: options.sheet.meta.slug,
-    topic: options.sheet.meta.topic,
+    topic: withoutLook(options.sheet.meta.topic),
     file,
     metadata,
     ...(options.onProgress !== undefined ? { onProgress: options.onProgress } : {}),

@@ -12,7 +12,7 @@ import { pitchProfile, semitones, type PitchProfile } from './pitch.js';
 import { plainSpeech } from './plaintext.js';
 import { speak as geminiSpeak } from '../providers/geminitts.js';
 import { MAX_CHARS as ELEVEN_MAX_CHARS, readSettings, speak as elevenSpeak, stabilityFor } from '../providers/elevenlabs.js';
-import { speak as cloneSpeak } from '../providers/chatterbox.js';
+import { modelFor as cloneModelFor, passagesFor as clonePassagesFor, speak as cloneSpeak } from '../providers/clone.js';
 import { clipPath, defaultVoice, findVoice } from '../voiceclone.js';
 
 export type VoiceResult = {
@@ -518,7 +518,7 @@ async function synthesizeWithClone(
   if (voice === null) {
     throw new Error('no cloned voice to read with — record one on the Voices screen');
   }
-  const pieces = splitForClone(text);
+  const pieces = clonePassagesFor(text) ?? splitForClone(text);
   log.info(
     `chatterbox: reading ${text.split(/\s+/).length} words as "${voice.name}"` +
       (pieces.length === 1 ? '' : ` in ${pieces.length} passages`),
@@ -543,7 +543,7 @@ async function synthesizeWithClone(
     // engine's, not less.
     const { path: part } = await cache.file(
       'voice-passage',
-      { model: env.CLONE_MODEL, voice: voice.id, seed: seed + index * 101, text: piece },
+      { model: cloneModelFor(text), voice: voice.id, seed: seed + index * 101, text: piece },
       '.wav',
       async (into) => {
         fs.writeFileSync(
@@ -836,7 +836,7 @@ export async function synthesizeVoice(options: {
             engine === 'gemini'
               ? MODELS.tts.hostedModel
               : engine === 'clone'
-                ? env.CLONE_MODEL
+                ? cloneModelFor(options.spokenText)
                 : engine === 'elevenlabs'
                   ? env.ELEVENLABS_MODEL
                   : MODELS.tts.localModel,
@@ -895,6 +895,12 @@ export async function synthesizeVoice(options: {
         throw new Error(
           `the ElevenLabs voice could not finish reading (${(error as Error).message}). ` +
             'Nothing after the voice was started, and the requests already read are kept.',
+        );
+      }
+      if (engine === 'clone') {
+        throw new Error(
+          `your copied voice could not finish reading (${(error as Error).message}). ` +
+            'The passages already read are kept, so trying again picks up where it stopped.',
         );
       }
       if (engine === 'gemini') {

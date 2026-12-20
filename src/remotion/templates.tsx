@@ -80,7 +80,7 @@ const TypeLine: React.FC<{
       style={{
         opacity: local < 0 ? 0 : 1,
         transform: `translateY(${interpolate(entry, [0, 1], [44, 0]) + drift}px) scale(${entry * breathe})`,
-        clipPath: reveal ? `inset(0 ${(1 - wipe) * 100}% 0 0)` : undefined,
+        clipPath: reveal ? `inset(-0.3em ${wipe >= 1 ? "-0.3em" : `${(1 - wipe) * 100}%`} -0.3em -0.3em)` : undefined,
         marginTop: sized.marginTop,
         fontSize: sized.fontSize,
         lineHeight: LAYOUT.lineHeightFactor,

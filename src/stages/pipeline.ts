@@ -1,6 +1,8 @@
+import { REEL_TAIL_MS } from '../reel.js';
+import { reelSheet, reelTiming, reelVoice } from './reel.js';
 import path from 'node:path';
-import { workSlug } from '../workslug.js';
-import { AUDIO, ROOT, env, workDir } from '../config.js';
+import { withoutLook, workSlug } from '../workslug.js';
+import { AUDIO, ROOT, env, workDir, hasModel } from '../config.js';
 import { CAPTION_SCALE, TREATMENT } from '../design.js';
 import { hashString, rngFor } from '../rng.js';
 import { log } from '../log.js';
@@ -38,7 +40,8 @@ import { synthesizeVoice } from './voice.js';
 import { alignWords } from './align.js';
 import { buildBeatSheet, timeDisplayTokens, type PlanResult } from './plan.js';
 import { chooseTrack } from './music.js';
-import { chooseImages, writeCredits } from './images.js';
+import { chooseImages, matchedImages, writeCredits } from './images.js';
+import { writeJsonAtomic } from '../json.js';
 import { chooseFootage, writeShotQueries } from './footage.js';
 import { preferSubjects, writePhotoQueries } from './subjects.js';
 import { chooseOwn, overlayOwn, remaining } from './own.js';
@@ -47,7 +50,7 @@ import { directStickman } from './action.js';
 import { phrasesOf, timedWar } from './stickworld.js';
 
 import { paintSettings, type StickBeat, type StickWorld } from './stickworld.js';
-import { ART_DIRECTION as STORY_ART, generatePanels } from './storybook.js';
+import { ART_DIRECTION as STORY_ART, canDrawPanels, generatePanels } from './storybook.js';
 import { directGraphics } from './graphics.js';
 import { directPainting, writePaintCredits } from './paintdirect.js';
 import { readConnection } from '../providers/youtube.js';
@@ -191,6 +194,33 @@ async function mixSources(options: {
   return mixed;
 }
 
+/** Other pictures that also show the subject, kept so one can be swapped in later. */
+export function pictureChoicesPath(slug: string): string {
+  return path.join(workDir(slug), 'choices.json');
+}
+
+/**
+ * Stock pictures checked by looking at them. Null sends the caller to the old
+ * search: when the check could not run, or found no subject and there is a
+ * model to ask instead.
+ */
+async function stockPictures(options: {
+  topic: string;
+  script: string;
+  beatTexts: readonly string[];
+  beatMs: readonly number[];
+  force: boolean;
+  slug: string;
+}): Promise<(BeatImage | null)[] | null> {
+  const matched = await matchedImages(options);
+  if (matched === null) return null;
+  if (matched.choices.length === 0 && hasModel()) return null;
+  writeJsonAtomic(pictureChoicesPath(options.slug), matched.choices);
+  const empty = matched.images.filter((image) => image === null).length;
+  if (empty > 0) log.warn(`pictures: no good match for ${empty} of ${matched.images.length} lines`);
+  return matched.images;
+}
+
 /**
  * What the still search should ask for.
  *
@@ -316,6 +346,7 @@ export type ProduceOptions = {
  */
 export async function produceBeatSheet(options: ProduceOptions): Promise<PlanResult> {
   const slug = workSlug('short', options.topic);
+  const subject = withoutLook(options.topic);
   // Here rather than only in the web app, so a run driven from the command
   // line is attributed to its video too. The cap is enforced where a person
   // can answer for it; the accounting happens wherever the money goes.
@@ -355,14 +386,14 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   const imagery =
     mode === 'whiteboard' || mode === 'stickman' || mode === 'painted'
       ? 'off'
-      : mode === 'cinema' || mode === 'storybook' || mode === 'explainer'
+      : mode === 'cinema' || mode === 'storybook' || mode === 'explainer' || mode === 'documentary'
         ? 'blend'
         : (options.imagery ?? DEFAULT_IMAGERY);
 
   // Nothing below is cheap, and a missing key for the pictures is the operator's
   // to fix. Fail before a minute of narration has been synthesised for a video
   // that would come out with no images in it.
-  if (imagery !== 'off' && (imageSource === 'ai' || mode === 'storybook')) assertImageProvider();
+  if (imagery !== 'off' && (mode === 'storybook' ? !canDrawPanels() : imageSource === 'ai')) assertImageProvider();
   if (imagery !== 'off' && imageSource === 'ai-free') assertFreeImageProvider();
 
   // A cut into a photograph is still a cut, so this is a warning rather than a
@@ -380,7 +411,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     options.script !== undefined && options.script.trim() !== ''
       ? scriptFromText({ text: await prepareScript(options), index: options.variant })
       : await generateScript({
-          topic: options.topic,
+          topic: subject,
           seed,
           index: options.variant,
           force: options.force,
@@ -391,7 +422,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
         });
 
   stage('voice');
-  const voice = await synthesizeVoice({
+  const read = await synthesizeVoice({
     spokenText: script.spokenText,
     slug,
     force: options.force,
@@ -408,15 +439,21 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     // script rather than being the one part that differs every render.
     seed,
   });
+  const reading = mode === 'documentary' ? await reelVoice(read, slug) : read;
 
   stage('align');
   const alignment = await alignWords({
-    audioPath: voice.alignPath,
+    audioPath: reading.alignPath,
     spokenText: script.spokenText,
-    durationMs: voice.durationMs,
+    durationMs: reading.durationMs,
     force: options.force,
     language: spoken.id,
   });
+
+  // A reel puts its two long pauses back where the edit wants them, and cuts by the phrase.
+  const reel = mode === 'documentary' ? reelTiming(reading.audioPath, script.fullText, alignment.words) : null;
+  const voice = reel === null ? reading : { ...reading, durationMs: reading.durationMs + reel.addedMs };
+  const words = reel?.words ?? alignment.words;
 
   stage('plan');
   const track = await chooseTrack({
@@ -432,7 +469,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     slug,
     seed,
     language: spoken.id,
-    draft: script.draft,
+    draft: reel === null ? script.draft : { ...script.draft, beats: reel.beats },
     script: {
       hook: script.hook,
       body: script.body,
@@ -440,7 +477,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
       spokenText: script.spokenText,
       pronunciation: script.pronunciation,
     },
-    words: alignment.words,
+    words,
     voice: {
       audioPath: path.relative(ROOT, voice.audioPath).split(path.sep).join('/'),
       provider: voice.provider,
@@ -453,12 +490,14 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
      * frame. The explainer holds on for a moment after, which is what lets the
      * frame settle and the music fade instead of the whole thing being cut off.
      */
-    durationMs: voice.durationMs + (mode === 'explainer' ? OUTRO_MS : 0),
+    durationMs: voice.durationMs + (mode === 'explainer' ? OUTRO_MS : mode === 'documentary' ? REEL_TAIL_MS : 0),
     // A painting needs a few seconds to come in, so painted beats are whole sentences too.
     ...(mode === 'explainer' || mode === 'painted' ? { beatMs: EXPLAINER_BEAT_MS, cut: 'sentence' as const } : {}),
+    ...(reel === null ? {} : { beatMs: { min: 0, max: Infinity }, cut: 'sentence' as const }),
     effect: options.effect ?? DEFAULT_EFFECT,
     music: {
       trackPath: track?.trackPath ?? '',
+      name: track?.name,
       startOffsetMs: options.musicStartMs ?? track?.startOffsetMs ?? 0,
       levelLufs: options.musicLufs ?? AUDIO.musicLufs,
       fadeInMs: options.musicFadeInMs ?? MUSIC_FADE_IN_MS,
@@ -520,7 +559,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     const found = supplied;
 
     const { images: drawn } = await generatePanels({
-      topic: options.topic,
+      topic: subject,
       script: script.fullText,
       // A beat that already has a picture is not drawn, and not paid for.
       beatTexts: remaining(found, panelTexts),
@@ -547,7 +586,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     writeCredits(slug, []);
     const genre = options.niche === 'war' ? 'war' : 'books';
     const staging = await directStickman({
-      topic: options.topic,
+      topic: subject,
       script: script.fullText,
       beatTexts: planned.sheet.beats.map((beat) => beatWords(beat.lines).join(' ')),
       seed,
@@ -577,7 +616,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
       };
     });
     if (options.stickWorld === 'ai') {
-      await paintSettings({ beats: staged, orientation: 'portrait', seed, topic: options.topic, genre });
+      await paintSettings({ beats: staged, orientation: 'portrait', seed, topic: subject, genre });
     }
     return {
       ...planned,
@@ -595,7 +634,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   if (mode === 'painted') {
     writeCredits(slug, []);
     const texts = planned.sheet.beats.map((beat) => beatWords(beat.lines).join(' '));
-    const scenes = await directPainting({ topic: options.topic, script: script.fullText, beatTexts: texts, seed, force: options.force });
+    const scenes = await directPainting({ topic: subject, script: script.fullText, beatTexts: texts, seed, force: options.force });
     writePaintCredits(workDir(slug), scenes);
     const timed = timeDisplayTokens(script.fullText, planned.sheet.words);
     return {
@@ -634,7 +673,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   const found: (BeatImage | null)[] =
     imageSource === 'ai' || imageSource === 'ai-free'
       ? await generateImages({
-          topic: options.topic,
+          topic: subject,
           script: script.fullText,
           seed,
           beatTexts,
@@ -642,7 +681,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
         })
       : imageSource === 'video'
         ? await chooseFootage({
-            topic: options.topic,
+            topic: subject,
             script: script.fullText,
             beatTexts,
             seed,
@@ -651,15 +690,16 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
           })
         : imageSource === 'mix'
           ? await mixSources({
-              topic: options.topic,
+              topic: subject,
               script: script.fullText,
               beatTexts,
               seed,
               force: options.force,
               longestBeatMs: longestBeat(planned.sheet),
             })
-          : await chooseImages({
-              topic: options.topic,
+          : await stockPictures({ topic: subject, script: script.fullText, beatTexts, beatMs: planned.sheet.beats.map((beat) => beat.endMs - beat.startMs), force: options.force, slug }) ??
+            await chooseImages({
+              topic: subject,
               seed,
               beatTexts,
               force: options.force,
@@ -669,7 +709,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
               // Without them a stock run is still matching filenames against
               // whatever words the topic happens to share with other subjects.
               queries: await stillQueries({
-                topic: options.topic,
+                topic: subject,
                 script: script.fullText,
                 beatTexts,
                 seed,
@@ -678,6 +718,12 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   // The supplied pictures go back in over whatever the source found.
   const images = overlayOwn(supplied, found);
   writeCredits(slug, images);
+
+  if (reel !== null) {
+    const { sheet, credits } = await reelSheet({ sheet: planned.sheet, images, drop: reel.drop, topic: subject, force: options.force });
+    writeCredits(slug, [...images, ...credits]);
+    return { ...planned, sheet };
+  }
 
   // Whiteboard beats draw an illustration rather than a pictogram, where there
   // is a model to make one. The icon picked at plan time stays underneath as
@@ -692,7 +738,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   const sketches =
     mode === 'whiteboard' && imageSource === 'ai'
       ? await generateSketches({
-          topic: options.topic,
+          topic: subject,
           // Only where a drawing will actually be shown. Blank asks for nothing.
           // Every beat. The icon map matches about a third of them, and the
           // rest were being left blank rather than drawn.

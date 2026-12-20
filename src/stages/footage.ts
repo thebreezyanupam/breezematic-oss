@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { MODELS, ROOT, env } from '../config.js';
+import { MODELS, ROOT, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import { downloadClip, isConfigured, searchClips, type StockClip } from '../providers/pexels.js';
 import type { CommonsImage } from './images.js';
 
@@ -125,7 +125,7 @@ export async function writeShotQueries(options: {
     return own === '' ? topicWords : own;
   });
 
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.info('footage: no key for query writing; searching on the beat words');
     return plain;
   }

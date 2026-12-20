@@ -2,27 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { env } from '../config.js';
 import { log } from '../log.js';
 import { MissingApiKeyError } from './errors.js';
-import { priceOf } from '../cost.js';
-import { recordSpend } from '../spend.js';
-
-export type GeminiRequest = {
-  model: string;
-  systemInstruction: string;
-  prompt: string;
-  temperature: number;
-  seed: number;
-  maxOutputTokens: number;
-  responseSchema?: Record<string, unknown>;
-  /** Pictures shown to the model with the prompt, for a request that has to look. */
-  images?: readonly { bytes: Buffer; mime: string }[];
-};
-
-export type GeminiResponse = {
-  text: string;
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-};
+import type { ModelRequest, ModelResponse } from './modelrequest.js';
 
 export { MissingApiKeyError } from './errors.js';
 
@@ -52,7 +32,7 @@ function getClient(): GoogleGenAI {
   return client;
 }
 
-export async function generate(request: GeminiRequest): Promise<GeminiResponse> {
+export async function askGemini(request: ModelRequest): Promise<ModelResponse> {
   const ai = getClient();
 
   log.debug(
@@ -85,38 +65,17 @@ export async function generate(request: GeminiRequest): Promise<GeminiResponse> 
     },
   });
 
-  const text = response.text;
-  if (text === undefined || text.trim().length === 0) {
-    const reason = response.candidates?.[0]?.finishReason ?? 'unknown';
-    throw new Error(`gemini returned no text (finishReason=${reason})`);
-  }
-
   const inputTokens = response.usageMetadata?.promptTokenCount ?? 0;
   const outputTokens =
     (response.usageMetadata?.candidatesTokenCount ?? 0) +
     (response.usageMetadata?.thoughtsTokenCount ?? 0);
 
-  /**
-   * Recorded here rather than by the stages that call this, so a stage cannot
-   * be added or changed without its cost being counted. A cached stage never
-   * reaches this function, which is exactly right: it did not cost anything.
-   */
-  recordSpend({
-    kind: 'script',
-    model: request.model,
-    detail: `${round(inputTokens)} in / ${round(outputTokens)} out`,
-    usd: priceOf(request.model, inputTokens, outputTokens),
-  });
-
+  const text = response.text ?? '';
   return {
     text,
     model: response.modelVersion ?? request.model,
     inputTokens,
     outputTokens,
+    ...(text.trim() === '' ? { problem: `Gemini returned no text (${response.candidates?.[0]?.finishReason ?? 'no reason given'})` } : {}),
   };
-}
-
-/** 2,140 reads as 2.1k. Token counts are estimates; the digits are noise. */
-function round(tokens: number): string {
-  return tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1)}k`;
 }

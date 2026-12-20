@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { MODELS, env, workDir } from '../config.js';
+import { MODELS, workDir, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 
 /**
  * What goes under the video on YouTube.
@@ -64,7 +64,7 @@ export async function writeBlurb(options: {
     summary: clean(options.about) || clean(options.title),
     hashtags: [],
   };
-  if (env.GEMINI_API_KEY === undefined) return fallback;
+  if (!hasModel()) return fallback;
 
   try {
     const { value } = await cache.json<Blurb>(

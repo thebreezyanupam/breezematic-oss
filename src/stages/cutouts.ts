@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-import { MODELS, env } from '../config.js';
+import { MODELS, env, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
 import { ffmpeg } from '../ffmpeg.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import { generateImage, isConfigured as canGenerate } from '../providers/flux.js';
 import { IMAGE_DIR, portraitsOf, type CommonsImage } from './images.js';
 import { APPROX_USD_PER_IMAGE, IMAGE_MODEL, canDrawWithReferences, drawImage } from '../providers/geminiimage.js';
@@ -288,7 +288,7 @@ async function writePlan(options: {
   seed: number;
   castNames?: readonly string[];
 }): Promise<Planned[]> {
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.info('cutouts: no key for choosing subjects; going without');
     return [];
   }
@@ -373,13 +373,16 @@ async function fetchCover(name: string, author: string): Promise<Cover | null> {
   if (!Array.isArray(docs)) return null;
 
   const wanted = normalise(author);
+  // With no author to go by the title has to be the book's own: the search
+  // answers anything, and a script about lighthouses got a stranger's cover.
+  const titled = wanted !== '' ? docs : docs.filter((doc) => normalise(doc.title ?? '') === normalise(name));
   const match =
-    docs.find(
+    titled.find(
       (doc) =>
         typeof doc.cover_i === 'number' &&
         (wanted === '' ||
           (doc.author_name ?? []).some((written) => normalise(written).includes(wanted))),
-    ) ?? docs.find((doc) => typeof doc.cover_i === 'number');
+    ) ?? titled.find((doc) => typeof doc.cover_i === 'number');
   if (match?.cover_i === undefined) return null;
 
   const coverUrl = `https://covers.openlibrary.org/b/id/${match.cover_i}-L.jpg`;

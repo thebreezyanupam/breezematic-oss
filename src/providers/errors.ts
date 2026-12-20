@@ -11,3 +11,11 @@ export class MissingApiKeyError extends Error {
     this.name = 'MissingApiKeyError';
   }
 }
+
+/** No text model at all: any one of the three would do, so it names none of them as the missing one. */
+export class MissingModelKeyError extends Error {
+  constructor() {
+    super('No AI key is set. Add one from Gemini, Claude or OpenAI in the app under Settings > Keys (or in .env), then re-run.');
+    this.name = 'MissingModelKeyError';
+  }
+}

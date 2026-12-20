@@ -9,6 +9,10 @@ import serifRegular from './fonts/source-serif-4-latin-400-normal.woff2';
 import serifBold from './fonts/source-serif-4-latin-700-normal.woff2';
 import monoRegular from './fonts/ibm-plex-mono-latin-400-normal.woff2';
 import monoMedium from './fonts/ibm-plex-mono-latin-500-normal.woff2';
+import interDisplay from '../app/assets/inter-display.woff2';
+import instrumentItalic from './fonts/instrument-serif-latin-400-italic.woff2';
+import labelMedium from './fonts/jetbrains-mono-latin-500-normal.woff2';
+import labelBold from './fonts/jetbrains-mono-latin-700-normal.woff2';
 
 export const FONT_FAMILY = 'InterVariable';
 /** The whiteboard mode writes in this. SIL Open Font License. */
@@ -43,6 +47,15 @@ export const SERIF_FONT_FAMILY = 'SourceSerif';
  * trailer, not a ransom note. SIL Open Font License.
  */
 export const MONO_FONT_FAMILY = 'PlexMono';
+
+/**
+ * The documentary reel's three: the display cut of Inter for anything huge, a
+ * high-contrast italic for the one word a line turns on, and a mono for
+ * labels, dates and counters. SIL Open Font License.
+ */
+export const DISPLAY_FONT_FAMILY = 'InterDisplay';
+export const ACCENT_FONT_FAMILY = 'InstrumentSerif';
+export const LABEL_FONT_FAMILY = 'JetBrainsMono';
 
 /** Which face draws a video's words, by the language it was written in. */
 export function familyForLanguage(font: 'latin' | 'devanagari'): string {
@@ -116,6 +129,14 @@ style.textContent = [
   '  font-style: normal;',
   '  font-display: block;',
   '}',
+  ...(
+    [
+      [DISPLAY_FONT_FAMILY, interDisplay, '100 900', 'normal'],
+      [ACCENT_FONT_FAMILY, instrumentItalic, '400', 'italic'],
+      [LABEL_FONT_FAMILY, labelMedium, '500', 'normal'],
+      [LABEL_FONT_FAMILY, labelBold, '700', 'normal'],
+    ] as const
+  ).map(([family, file, weight, slant]) => `@font-face { font-family: '${family}'; src: url(${file}) format('woff2'); font-weight: ${weight}; font-style: ${slant}; font-display: block; }`),
 ].join('\n');
 document.head.appendChild(style);
 
@@ -148,6 +169,11 @@ export function useInterFont(): boolean {
       document.fonts.load(`700 100px '${SERIF_FONT_FAMILY}'`),
       document.fonts.load(`400 100px '${MONO_FONT_FAMILY}'`),
       document.fonts.load(`500 100px '${MONO_FONT_FAMILY}'`),
+      document.fonts.load(`300 100px '${FONT_FAMILY}'`),
+      document.fonts.load(`800 100px '${DISPLAY_FONT_FAMILY}'`),
+      document.fonts.load(`italic 400 100px '${ACCENT_FONT_FAMILY}'`),
+      document.fonts.load(`500 100px '${LABEL_FONT_FAMILY}'`),
+      document.fonts.load(`700 100px '${LABEL_FONT_FAMILY}'`),
     ])
       .catch(() => undefined)
       .then(() => {
