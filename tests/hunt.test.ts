@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { waitFor } from '../src/polite.js';
 import { steadyStretch } from '../src/stages/archiveclip.js';
-import { huntPictures, place } from '../src/stages/picturehunt.js';
+import { huntPictures, lend, place } from '../src/stages/picturehunt.js';
 import type { Candidate } from '../src/stages/picturematch.js';
 import type { ModelRequest } from '../src/providers/model.js';
 
@@ -21,8 +21,10 @@ const photo = (name: string, film = false): Candidate => ({
   file: '', title: `${name}.jpg`, author: 'a', licence: 'CC0', source: 's', thumb: `https://x/${name}`,
   ...(film ? { clip: { url: 'u', durationSec: 20, height: 720, atSec: 10 } } : {}),
 });
-const line = (n: number, search: string[]) => ({ line: n, see: `thing ${n}`, search, old: false });
-const numberOf = (request: ModelRequest, name: string): number => Number(new RegExp(`(\\d+) \\(${name}\\)`).exec(request.prompt)![1]);
+const line = (n: number, search: number[]) => ({ line: n, see: `thing ${n}`, search, old: false });
+/** A picture's number in the last row that offers it: every row may offer anything that was found. */
+const numberOf = (request: ModelRequest, name: string): number => Number([...request.prompt.matchAll(new RegExp(`(\\d+) \\(${name}\\)`, 'g'))].at(-1)![1]);
+const firstOf = (request: ModelRequest, name: string): number => Number(new RegExp(`(\\d+) \\(${name}\\)`).exec(request.prompt)![1]);
 
 describe('huntPictures', () => {
   beforeEach(() => { asked.length = 0; answers.length = 0; });
@@ -36,8 +38,8 @@ describe('huntPictures', () => {
 
   it('shows the model what was found and keeps what it chose for each line', async () => {
     answers.push(
-      () => ({ lines: [line(1, ['comb']), line(2, ['hive'])] }),
-      (request) => ({ lines: [{ line: 1, best: [{ number: numberOf(request, 'comb2'), score: 9 }], again: '' }, { line: 2, best: [{ number: numberOf(request, 'hive1'), score: 8 }], again: '' }] }),
+      () => ({ searches: ['comb', 'hive'], lines: [line(1, [1]), line(2, [2])] }),
+      (request) => ({ lines: [{ line: 1, best: [{ number: firstOf(request, 'comb2'), score: 9 }], again: '' }, { line: 2, best: [{ number: numberOf(request, 'hive1'), score: 8 }], again: '' }] }),
     );
     const { lines } = await run({ comb: [photo('comb1'), photo('comb2')], hive: [photo('hive1', true)] }, ['On the comb.', 'In the hive.']);
     expect(lines.map((each) => each.map((pick) => pick.candidate.title))).toEqual([['comb2.jpg'], ['hive1.jpg']]);
@@ -47,7 +49,7 @@ describe('huntPictures', () => {
 
   it('ignores a number that belongs to another line, and searches once more when nothing is right', async () => {
     answers.push(
-      () => ({ lines: [line(1, ['comb']), line(2, ['hive'])] }),
+      () => ({ searches: ['comb', 'hive'], lines: [line(1, [1]), line(2, [2])] }),
       (request) => ({ lines: [{ line: 1, best: [{ number: numberOf(request, 'hive1'), score: 10 }], again: 'honey bee comb' }, { line: 2, best: [{ number: numberOf(request, 'hive1'), score: 8 }], again: '' }] }),
       (request) => ({ lines: [{ line: 1, best: [{ number: numberOf(request, 'better'), score: 9 }], again: '' }] }),
     );
@@ -63,6 +65,16 @@ describe('place', () => {
   });
   it('leaves a line empty rather than repeat the picture beside it or use a wrong one', () => {
     expect(place([[{ id: 'a', score: 9 }], [{ id: 'a', score: 8 }, { id: 'c', score: 3 }], [{ id: 'a', score: 7 }]])).toEqual(['a', null, 'a']);
+  });
+});
+
+describe('lend', () => {
+  it('breaks up a long run of empty lines with a picture that was right elsewhere', () => {
+    expect(lend(['a', null, null, null, 'b'], [[{ id: 'a', score: 9 }], [], [], [], [{ id: 'b', score: 8 }]])).toEqual(['a', null, null, 'a', 'b']);
+  });
+  it('leaves single gaps alone and never lends a doubtful picture', () => {
+    expect(lend(['a', null, 'b'], [[{ id: 'a', score: 9 }], [], [{ id: 'b', score: 9 }]])).toEqual(['a', null, 'b']);
+    expect(lend(['a', null, null], [[{ id: 'a', score: 5 }], [], []])).toEqual(['a', null, null]);
   });
 });
 

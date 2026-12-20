@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { ROOT, dirs, hasModel } from '../config.js';
-import { askJson, userAgent } from '../polite.js';
+import { answersBy, askJson, isWelcome, userAgent } from '../polite.js';
 import { reportProgress } from '../progress.js';
 import { editPictures } from './pictureeditor.js';
 import { SUBJECT_FLOOR, assign, matchPictures, vectorOf, type Candidate } from './picturematch.js';
 import { USABLE_LICENCE, articles, commons, films, met, nasa, openverse } from './archives.js';
 import { cutClip } from './archiveclip.js';
-import { huntPictures, idOf, place } from './picturehunt.js';
+import { huntPictures, idOf, lend, place } from './picturehunt.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
 import { rngFor } from '../rng.js';
@@ -314,6 +314,7 @@ export async function keepPicture(image: Candidate, forMs = 4_000): Promise<Comm
 const ARCHIVES = {
   photos: (query: string) => commons(query, 'photo'),
   clips: (query: string) => commons(query, 'clip'),
+  both: (query: string) => commons(query, 'both'),
   articles,
   films,
   nasa,
@@ -364,6 +365,8 @@ async function huntedImages(options: {
   beatMs?: readonly number[];
 }): Promise<{ images: (CommonsImage | null)[]; choices: Candidate[] }> {
   let asked = false;
+  // NASA has a picture of a person in a room for every word there is. It is asked about what it is for.
+  const spacey = /\b(space|nasa|rockets?|astronauts?|planets?|moon|mars|venus|jupiter|saturn|stars?|galax(y|ies)|universe|cosmos|telescopes?|satellites?|orbit|comets?|asteroids?|black holes?|solar|aircraft|hurricanes?|climate|glaciers?)\b/i.test(`${options.topic} ${options.script}`);
   const { lines, all } = await huntPictures({
     topic: options.topic,
     script: options.script,
@@ -374,11 +377,12 @@ async function huntedImages(options: {
       const web = want.first && !asked;
       asked ||= web;
       const found = dealt(await Promise.all([
-        archive('photos', query).then(async (photos) => (photos.length < 8 ? dealt([await archive('articles', query), photos]) : photos)),
-        ...(want.first && want.clips ? [archive('clips', query)] : []),
+        // Commons' own search is asked when Wikimedia allows us plenty, and otherwise only where Wikipedia had little:
+        // it is often too busy to answer, and ten questions a minute is all a stranger gets.
+        archive('articles', query).then(async (own) => (isWelcome() || (want.first && own.length < 4) ? dealt([own, await archive(want.clips ? 'both' : 'photos', query)]) : own)),
         ...(want.first && want.clips && want.old ? [archive('films', query)] : []),
         ...(want.first && want.old ? [archive('met', query)] : []),
-        ...(want.first ? [archive('nasa', query)] : []),
+        ...(want.first && spacey ? [archive('nasa', query)] : []),
         ...(web ? [archive('openverse', query)] : []),
       ]));
       return options.wide === true ? found.filter((image) => (image.aspect ?? 1.5) >= 1.2) : found;
@@ -392,13 +396,19 @@ async function huntedImages(options: {
   const images: (CommonsImage | null)[] = options.beatTexts.map(() => null);
   // Placed, fetched, and placed again without whatever could not be fetched.
   for (let tries = 0; tries < 4; tries++) {
-    const picks = place(open);
+    const picks = lend(place(open), open);
     const failed = new Set<string>();
-    for (const [index, id] of picks.entries()) {
-      images[index] = id === null ? null : await keepPicture(byId.get(id)!, options.beatMs?.[index]);
-      if (id !== null && images[index] === null) failed.add(id);
-      reportProgress(0.9 + (0.1 * (index + 1)) / picks.length);
-    }
+    let fetched = 0;
+    const waiting = [...picks.entries()];
+    const worker = async (): Promise<void> => {
+      for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
+        const [index, id] = next;
+        images[index] = id === null ? null : await keepPicture(byId.get(id)!, options.beatMs?.[index]);
+        if (id !== null && images[index] === null) failed.add(id);
+        reportProgress(0.9 + (0.1 * ++fetched) / picks.length);
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, worker));
     if (failed.size === 0) break;
     open = open.map((line) => line.filter((each) => !failed.has(each.id)));
   }
@@ -423,13 +433,15 @@ export async function matchedImages(options: {
   if (hasModel()) {
     try {
       const chosen = await huntedImages(options);
-      // Most of the lines, or the search by subject has a better chance.
-      if (chosen.images.filter((image) => image !== null).length * 2 >= options.beatTexts.filter((text) => text.trim() !== '').length) return chosen;
+      // A good part of the lines, or the search by subject has a better chance.
+      if (chosen.images.filter((image) => image !== null).length * 5 >= 2 * options.beatTexts.filter((text) => text.trim() !== '').length) return chosen;
       log.info('pictures: too few lines found something right; searching by subject instead');
     } catch (error) {
       log.warn(`pictures: the model could not choose (${(error as Error).message}); matching on this computer instead`);
     }
   }
+  // Enough for Wikimedia's minute to come round once.
+  answersBy(Date.now() + 75_000);
   try {
     let ranked = await matchPictures({
       topic: options.topic,
@@ -488,6 +500,8 @@ export async function matchedImages(options: {
   } catch (error) {
     log.warn(`pictures: could not check them (${(error as Error).message}); matching on names instead`);
     return null;
+  } finally {
+    answersBy(Infinity);
   }
 }
 

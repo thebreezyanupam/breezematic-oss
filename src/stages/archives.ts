@@ -19,8 +19,8 @@ const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 
 const plain = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
-async function ask<T>(url: string): Promise<T | null> {
-  return await askJson<T>(url).catch((error: unknown) => {
+async function ask<T>(url: string, options = {}): Promise<T | null> {
+  return await askJson<T>(url, options).catch((error: unknown) => {
     log.debug(`pictures: ${new URL(url).host} did not answer (${(error as Error).message})`);
     return null;
   });
@@ -65,16 +65,17 @@ function commonsCandidate(page: CommonsPage, wantsClip: boolean): Candidate | nu
 /** Public domain or attribution. Unasked, nine answers in ten are share-alike and no use here. */
 export const USABLE_LICENCE = 'haslicense:unrestricted|attribution';
 
-/** Photographs, or clips, that Commons files under some words. Best match first. */
-export async function commons(query: string, kind: 'photo' | 'clip'): Promise<Candidate[]> {
+/** Photographs, clips, or both in one question, that Commons files under some words. Best match first. */
+export async function commons(query: string, kind: 'photo' | 'clip' | 'both'): Promise<Candidate[]> {
   const clip = kind === 'clip';
+  const type = { photo: 'bitmap', clip: 'video', both: 'bitmap|video' }[kind];
   const body = await ask<{ query?: { pages?: Record<string, CommonsPage> } }>(
-    `${COMMONS}?action=query&generator=search&gsrsearch=${encodeURIComponent(`filetype:${clip ? 'video' : 'bitmap'} ${USABLE_LICENCE} ${query}`)}` +
-      `&gsrnamespace=6&gsrlimit=${clip ? 16 : 40}&prop=videoinfo&viprop=url|size|extmetadata${clip ? '|derivatives' : ''}&viurlwidth=1280&format=json&origin=*`,
+    `${COMMONS}?action=query&generator=search&gsrsearch=${encodeURIComponent(`filetype:${type} ${USABLE_LICENCE} ${query}`)}` +
+      `&gsrnamespace=6&gsrlimit=${clip ? 16 : 40}&prop=videoinfo&viprop=url|size|extmetadata${kind === 'photo' ? '' : '|derivatives'}&viurlwidth=1280&format=json&origin=*`,
   );
   return Object.values(body?.query?.pages ?? {})
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .flatMap((page) => commonsCandidate(page, clip) ?? []);
+    .flatMap((page) => commonsCandidate(page, /\.(webm|ogv|mpe?g|mp4)$/i.test(page.title ?? '')) ?? []);
 }
 
 /**
@@ -86,19 +87,44 @@ export async function commons(query: string, kind: 'photo' | 'clip'): Promise<Ca
  */
 export async function articles(query: string): Promise<Candidate[]> {
   const found = await ask<{ query?: { pages?: Record<string, { index?: number; pageimage?: string }> } }>(
-    `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=20&prop=pageimages&piprop=name&pilicense=free&pilimit=20&format=json&origin=*`,
+    `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=12&prop=pageimages&piprop=name&pilicense=free&pilimit=12&format=json&origin=*`,
   );
   const names = Object.values(found?.query?.pages ?? {})
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
-    .flatMap((page) => (page.pageimage === undefined || /\.(svg|gif|pdf|webm|ogv)$/i.test(page.pageimage) ? [] : [page.pageimage]));
-  if (names.length === 0) return [];
-  const body = await ask<{ query?: { normalized?: { from: string; to: string }[]; pages?: Record<string, CommonsPage> } }>(
-    `${COMMONS}?action=query&titles=${encodeURIComponent([...new Set(names)].map((name) => `File:${name}`).join('|'))}&prop=videoinfo&viprop=url|size|extmetadata&viurlwidth=1280&format=json&origin=*`,
-  );
-  const order = new Map(names.map((name, at) => [name.replaceAll('_', ' '), at]));
-  return Object.values(body?.query?.pages ?? {})
-    .flatMap((page) => commonsCandidate(page, false) ?? [])
-    .sort((a, b) => (order.get(a.title) ?? 99) - (order.get(b.title) ?? 99));
+    .flatMap((page) => (page.pageimage === undefined || /\.(svg|gif|pdf|webm|ogv)$/i.test(page.pageimage) ? [] : [page.pageimage.replaceAll('_', ' ')]));
+  const known = await Promise.all([...new Set(names)].map(describe));
+  return known.flatMap((each) => each ?? []);
+}
+
+/**
+ * What Commons says about a picture, asked for fifty at a time: every search
+ * of a video finds its own dozen, and one question can cover them all.
+ */
+let waiting = new Map<string, ((found: Candidate | null) => void)[]>();
+let asking: NodeJS.Timeout | undefined;
+const TITLES = 50;
+function describe(name: string): Promise<Candidate | null> {
+  return new Promise((resolve) => {
+    waiting.set(name, [...(waiting.get(name) ?? []), resolve]);
+    clearTimeout(asking);
+    asking = setTimeout(() => void askAbout(), waiting.size >= TITLES ? 0 : 1_500);
+  });
+}
+async function askAbout(): Promise<void> {
+  const all = [...waiting];
+  waiting = new Map();
+  for (let from = 0; from < all.length; from += TITLES) {
+    const part = all.slice(from, from + TITLES);
+    const body = await ask<{ query?: { pages?: Record<string, CommonsPage> } }>(
+      `${COMMONS}?action=query&titles=${encodeURIComponent(part.map(([name]) => `File:${name}`).join('|'))}&prop=videoinfo&viprop=url|size|extmetadata&viurlwidth=1280&format=json&origin=*`,
+      { last: true },
+    );
+    const found = new Map(Object.values(body?.query?.pages ?? {}).flatMap((page) => {
+      const candidate = commonsCandidate(page, false);
+      return candidate === null ? [] : [[candidate.title, candidate] as const];
+    }));
+    for (const [name, resolves] of part) for (const resolve of resolves) resolve(found.get(name) ?? null);
+  }
 }
 
 const FILMS = 3;
