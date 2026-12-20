@@ -38,7 +38,7 @@ function belongsTo(slug: string): WorkKind[] {
  * file, so it stays out of searches, prompts and anything posted.
  */
 export function withoutLook(topic: string): string {
-  return topic.replace(/ \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary)\)$/, '');
+  return topic.replace(/ \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)\)$/, '');
 }
 
 export function workSlug(kind: WorkKind, title: string): string {

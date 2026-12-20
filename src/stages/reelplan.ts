@@ -191,7 +191,7 @@ async function cleanCut(file: string): Promise<boolean> {
 }
 
 /** The subject cut out with a white paper edge, and where it stands in the picture. */
-async function cutFor(file: string): Promise<Cut> {
+export async function cutFor(file: string): Promise<Cut> {
   const source = path.join(IMAGE_DIR, file);
   if (!fs.existsSync(source)) return { cutout: null, subject: null };
   const name = `reel-${path.parse(file).name}.png`;

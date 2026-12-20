@@ -22,6 +22,26 @@ import { z } from 'zod';
  */
 export const REEL_MOVES = ['photo', 'cutout', 'evidence', 'map', 'stat', 'counter', 'date', 'strike', 'type', 'focus'] as const;
 export type ReelMove = (typeof REEL_MOVES)[number];
+/**
+ * The archive look's shots. It is cut by the phrase and captioned by the word
+ * like the reel, so it shares the sheet; what is on screen is its own.
+ *
+ *   copy      a picture or clip run through a photocopier, one thing ringed in red
+ *   clipping  its subject cut out of the photocopy and laid on paper
+ *   set       a dark room with the subject standing in it and one huge word behind
+ *   slab      a word on a black card over red, torn in two
+ *   hang      the last line, its last word hung by itself
+ */
+export const ARCHIVE_MOVES = ['copy', 'clipping', 'set', 'slab', 'hang'] as const;
+export type ArchiveMove = (typeof ARCHIVE_MOVES)[number];
+/** The looks cut by the phrase, from a tightened reading, with their own sound. */
+export const isReel = (mode: string): boolean => mode === 'documentary' || mode === 'archive';
+
+/** How long a denied word is on its card before the card tears. */
+export const TEAR_MS = 240;
+/** How far a torn card may run into the next phrase: the word is usually the last one said. */
+export const TEAR_HOLD_MS = 420;
+
 export const REEL_TRANSITIONS = ['hard', 'slide', 'dissolve', 'pixel', 'glitch', 'blocks'] as const;
 export type ReelTransition = (typeof REEL_TRANSITIONS)[number];
 
@@ -60,7 +80,7 @@ export type ReelLine = z.infer<typeof reelLineSchema>;
 
 export const reelShotSchema = z
   .object({
-    move: z.enum(REEL_MOVES),
+    move: z.enum([...REEL_MOVES, ...ARCHIVE_MOVES]),
     accent: hex,
     /** Colour multiplied over the black and white, or null for plain. */
     tint: hex.nullable(),
@@ -82,6 +102,8 @@ export const reelShotSchema = z
       .strict()
       .nullable(),
     hud: z.boolean(),
+    /** Archive only: how bright the picture is on the whole, which is where the photocopier splits black from white. */
+    level: share.optional(),
     places: z.array(z.object({ name: z.string().min(1), atMs: ms }).strict()).max(6),
     evidence: z
       .object({ title: z.string().min(1), before: z.string(), quote: z.string().min(1), after: z.string(), source: z.string().min(1) })
@@ -104,6 +126,8 @@ export type Reel = z.infer<typeof reelSchema>;
 
 /** A phrase: long enough to read a picture, short enough that the next one is never far off. */
 export const REEL_BEAT_MS = { min: 800, max: 2_300 } as const;
+/** An archive shot holds longer: its words hang, swing and settle before the cut. */
+export const ARCHIVE_BEAT_MAX_MS = 3_300;
 /** After the last word: the hold, and the fade to black inside it. */
 export const REEL_TAIL_MS = 1_000;
 export const REEL_FADE_MS = 400;

@@ -1,4 +1,4 @@
-import { REEL_TAIL_MS } from '../reel.js';
+import { REEL_TAIL_MS, isReel } from '../reel.js';
 import { reelSheet, reelTiming, reelVoice } from './reel.js';
 import path from 'node:path';
 import { withoutLook, workSlug } from '../workslug.js';
@@ -386,7 +386,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   const imagery =
     mode === 'whiteboard' || mode === 'stickman' || mode === 'painted'
       ? 'off'
-      : mode === 'cinema' || mode === 'storybook' || mode === 'explainer' || mode === 'documentary'
+      : mode === 'cinema' || mode === 'storybook' || mode === 'explainer' || isReel(mode)
         ? 'blend'
         : (options.imagery ?? DEFAULT_IMAGERY);
 
@@ -439,7 +439,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     // script rather than being the one part that differs every render.
     seed,
   });
-  const reading = mode === 'documentary' ? await reelVoice(read, slug) : read;
+  const reading = isReel(mode) ? await reelVoice(read, slug) : read;
 
   stage('align');
   const alignment = await alignWords({
@@ -451,7 +451,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   });
 
   // A reel puts its two long pauses back where the edit wants them, and cuts by the phrase.
-  const reel = mode === 'documentary' ? reelTiming(reading.audioPath, script.fullText, alignment.words) : null;
+  const reel = isReel(mode) ? reelTiming(reading.audioPath, script.fullText, alignment.words, mode === 'archive') : null;
   const voice = reel === null ? reading : { ...reading, durationMs: reading.durationMs + reel.addedMs };
   const words = reel?.words ?? alignment.words;
 
@@ -490,7 +490,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
      * frame. The explainer holds on for a moment after, which is what lets the
      * frame settle and the music fade instead of the whole thing being cut off.
      */
-    durationMs: voice.durationMs + (mode === 'explainer' ? OUTRO_MS : mode === 'documentary' ? REEL_TAIL_MS : 0),
+    durationMs: voice.durationMs + (mode === 'explainer' ? OUTRO_MS : isReel(mode) ? REEL_TAIL_MS : 0),
     // A painting needs a few seconds to come in, so painted beats are whole sentences too.
     ...(mode === 'explainer' || mode === 'painted' ? { beatMs: EXPLAINER_BEAT_MS, cut: 'sentence' as const } : {}),
     ...(reel === null ? {} : { beatMs: { min: 0, max: Infinity }, cut: 'sentence' as const }),

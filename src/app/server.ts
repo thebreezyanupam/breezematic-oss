@@ -1821,7 +1821,7 @@ route('GET', /^\/api\/stills\/[a-z0-9-]+\/[a-z0-9.-]+$/, async (_req, res, url) 
   sendFile(res, path.join(workDir(slug), 'stills', file), 'image/png');
 });
 
-/** The captions of a documentary reel, for uploading beside it. */
+/** The captions of a reel, for uploading beside it. */
 route('GET', /^\/api\/subtitles\/[a-z0-9-]+$/, async (_req, res, url) => {
   sendFile(res, path.join(dirs.out, `${requireSlug(url.pathname.split('/')[3] ?? '')}.srt`), 'application/x-subrip; charset=utf-8');
 });
@@ -1889,7 +1889,7 @@ function setPicture(slug: string, beatId: string, image: Choice | null): void {
       ...beat,
       background: { ...beat.background, image },
       // A reel's cut-out and crop were measured on the picture this replaces.
-      ...(beat.shot == null ? {} : { shot: { ...beat.shot, move: beat.shot.move === 'cutout' ? 'photo' as const : beat.shot.move, cutout: null, subject: null, hud: false } }),
+      ...(beat.shot == null ? {} : { shot: { ...beat.shot, move: beat.shot.move === 'cutout' ? 'photo' as const : beat.shot.move === 'clipping' ? 'copy' as const : beat.shot.move, cutout: null, subject: null, hud: false, level: undefined } }),
     } : beat)),
   });
   writeJsonAtomic(beatSheetPath(slug), next);

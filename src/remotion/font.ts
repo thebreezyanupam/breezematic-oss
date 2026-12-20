@@ -7,6 +7,8 @@ import devanagariRegular from './fonts/noto-sans-devanagari-devanagari-400-norma
 import devanagariBold from './fonts/noto-sans-devanagari-devanagari-700-normal.woff2';
 import serifRegular from './fonts/source-serif-4-latin-400-normal.woff2';
 import serifBold from './fonts/source-serif-4-latin-700-normal.woff2';
+import serifItalic from './fonts/source-serif-4-latin-400-italic.woff2';
+import serifBlack from './fonts/source-serif-4-latin-900-normal.woff2';
 import monoRegular from './fonts/ibm-plex-mono-latin-400-normal.woff2';
 import monoMedium from './fonts/ibm-plex-mono-latin-500-normal.woff2';
 import interDisplay from '../app/assets/inter-display.woff2';
@@ -131,6 +133,8 @@ style.textContent = [
   '}',
   ...(
     [
+      [SERIF_FONT_FAMILY, serifItalic, '400', 'italic'],
+      [SERIF_FONT_FAMILY, serifBlack, '900', 'normal'],
       [DISPLAY_FONT_FAMILY, interDisplay, '100 900', 'normal'],
       [ACCENT_FONT_FAMILY, instrumentItalic, '400', 'italic'],
       [LABEL_FONT_FAMILY, labelMedium, '500', 'normal'],
@@ -167,6 +171,8 @@ export function useInterFont(): boolean {
       document.fonts.load(`700 100px '${DEVANAGARI_FONT_FAMILY}'`),
       document.fonts.load(`400 100px '${SERIF_FONT_FAMILY}'`),
       document.fonts.load(`700 100px '${SERIF_FONT_FAMILY}'`),
+      document.fonts.load(`italic 400 100px '${SERIF_FONT_FAMILY}'`),
+      document.fonts.load(`900 100px '${SERIF_FONT_FAMILY}'`),
       document.fonts.load(`400 100px '${MONO_FONT_FAMILY}'`),
       document.fonts.load(`500 100px '${MONO_FONT_FAMILY}'`),
       document.fonts.load(`300 100px '${FONT_FAMILY}'`),

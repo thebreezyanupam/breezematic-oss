@@ -10,6 +10,7 @@ import { log } from '../log.js';
 import { webpackOverride } from '../remotion/webpack.js';
 import { IMAGE_DIR } from './images.js';
 import { VIDEO_DIR } from './footage.js';
+import { isReel } from '../reel.js';
 import type { BeatSheet } from '../schema.js';
 
 const ENTRY = path.join(ROOT, 'src', 'remotion', 'index.ts');
@@ -46,7 +47,7 @@ export const CHROMIUM = {
 export function chromiumFor(sheet: BeatSheet): { gl: (typeof CHROMIUM)['gl'] } {
   if (process.env['BREEZEMATIC_GL'] !== undefined) return CHROMIUM;
   // The painted mode paints through WebGL2 (p5.brush) too.
-  return sheet.meta.mode === 'explainer' || sheet.meta.mode === 'painted' || sheet.meta.mode === 'documentary' ? { gl: 'angle' } : CHROMIUM;
+  return sheet.meta.mode === 'explainer' || sheet.meta.mode === 'painted' || isReel(sheet.meta.mode) ? { gl: 'angle' } : CHROMIUM;
 }
 /**
  * Which browser draws the frames.

@@ -48,8 +48,11 @@ export const STYLE_NAMES = ['editorial', 'brutalist', 'whisper', 'highlight', 'o
  *
  * "documentary" is the fast reel edit: a new shot every phrase, cut on the
  * words, with every word on screen (src/reel.ts).
+ *
+ * "archive" is the case file: photocopies on paper with one red mark, dark sets
+ * with a huge word standing behind the subject, and captions hung on strings.
  */
-export const RENDER_MODES = ['kinetic', 'whiteboard', 'cinema', 'stickman', 'storybook', 'explainer', 'painted', 'documentary'] as const;
+export const RENDER_MODES = ['kinetic', 'whiteboard', 'cinema', 'stickman', 'storybook', 'explainer', 'painted', 'documentary', 'archive'] as const;
 
 /**
  * How the words appear over a drawn panel.
@@ -454,7 +457,7 @@ export const beatSchema = z
       .array(z.object({ text: z.string().min(1), startMs: ms, endMs: ms }).strict())
       .nullable()
       .default(null),
-    /** Documentary only: what this phrase's shot is. */
+    /** Documentary and archive only: what this phrase's shot is. */
     shot: reelShotSchema.nullable().optional(),
   })
   .strict()
@@ -486,7 +489,7 @@ export const beatSheetSchema = z
     music: musicSchema,
     beats: z.array(beatSchema).min(1),
     sfx: z.array(sfxSchema),
-    /** Documentary only: the title drop and the turn. */
+    /** Documentary and archive only: the title drop and the turn. */
     reel: reelSchema.nullable().optional(),
   })
   .strict()

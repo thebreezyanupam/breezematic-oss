@@ -680,6 +680,7 @@ const WORDS_PER_SECOND = 3.3;
 // The look, what to say about it, the word that keeps its videos apart from the same script in another look.
 const LOOKS = [
   ['documentary', 'Kinetic documentary', 'Fast cuts on the words, for reels', 'documentary'],
+  ['archive', 'Dark Archive', 'Photocopies, dark sets and words on strings', 'archive'],
   ['explainer', 'Motion graphics', 'Real pictures with charts, counters and maps', ''],
   ['kinetic', 'Kinetic', 'Big type that moves with the voice', 'kinetic'],
   ['storybook', 'Illustrations', 'A drawn scene for every line', 'illustrated'],
@@ -693,7 +694,7 @@ const LONG_LOOKS = [
   ['storybook', 'Storybook', 'Handwritten captions and slow fades'],
   ['stickman', 'Stick figure', 'A character acts out the story'],
 ];
-const TAG = / \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary)\)$/;
+const TAG = / \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)\)$/;
 const plain = (topic) => capital(topic.replace(TAG, ''));
 const lookName = (mode) => LOOKS.find(([id]) => id === mode)?.[1] ?? (mode === 'lore' ? 'Sleep story' : 'Long video');
 const MOODS = { calm: ['Calm', 'Slow and soft'], upbeat: ['Upbeat', 'Bright and quick'], tense: ['Tense', 'Low and dark'] };
@@ -1482,7 +1483,7 @@ const madeForIt = () => !$('from-row').hidden && $('from').value === 'ai';
 function chips() {
   const look = picked('look');
   // Illustrated looks draw their own; these three can go either way once there is a fal.ai key.
-  $('from-row').hidden = long() || !status.canGenerateImages || !['documentary', 'explainer', 'cinema'].includes(look);
+  $('from-row').hidden = long() || !status.canGenerateImages || !['documentary', 'archive', 'explainer', 'cinema'].includes(look);
   $('art-row').hidden = long() || (look !== 'storybook' && !(look === 'explainer' && (status.canGenerateFree || madeForIt())));
   const voice = findVoice(choices.voice);
   $('voice-chip').replaceChildren(wave(voice.id, 6), voice.name.length > 12 ? `${voice.name.slice(0, 11)}…` : voice.name);
@@ -1674,7 +1675,7 @@ function shortBody(text) {
     // Type on moving colour. A picture behind it only muddied the words.
     ...(look === 'kinetic' ? { imagery: 'off', effect: 'aurora' } : {}),
     ...(look === 'cinema' ? { effect: 'gradient', imageSource: status.canFetchFootage ? 'mix' : status.canGenerateFree ? 'ai-free' : 'stock' } : {}),
-    ...(look === 'whiteboard' || look === 'documentary' ? { imageSource: 'stock' } : {}),
+    ...(['whiteboard', 'documentary', 'archive'].includes(look) ? { imageSource: 'stock' } : {}),
     ...(madeForIt() ? { imageSource: 'ai' } : {}),
     ...(look === 'stickman' ? { stickWorld: 'drawn' } : {}),
     ...($('art-row').hidden ? {} : { artStyle: $('art').value }),
@@ -1803,7 +1804,7 @@ function watch(run, quietly = false) {
   stream.onmessage = (message) => {
     const event = JSON.parse(message.data);
     if (event.type === 'stage' && STEPS[event.stage]) {
-      $('step').textContent = event.stage === 'plan' && !['', 'kinetic', 'cinematic', 'documentary'].includes(tag) ? 'Sketching the scenes' : STEPS[event.stage];
+      $('step').textContent = event.stage === 'plan' && !['', 'kinetic', 'cinematic', 'documentary', 'archive'].includes(tag) ? 'Sketching the scenes' : STEPS[event.stage];
       if (event.stage === 'render' && run.kind !== 'lore') reel().catch(() => {});
     } else if (event.type === 'eta') {
       set(event.done * 100);
@@ -1879,7 +1880,7 @@ async function showDone(slug) {
   $('download').hidden = !work.hasVideo;
   $('download').href = videoUrl(work);
   $('download').download = `${slug}.mp4`;
-  $('subtitles').hidden = !work.hasVideo || work.kind !== 'documentary';
+  $('subtitles').hidden = !work.hasVideo || !['documentary', 'archive'].includes(work.kind);
   $('subtitles').href = `/api/subtitles/${slug}`;
   $('subtitles').download = `${slug}.srt`;
   $('post').hidden = !work.hasVideo;

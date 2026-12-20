@@ -12,8 +12,8 @@ publish it.
 | Kinetic documentary | Motion graphics | Kinetic | Painted |
 |---|---|---|---|
 | ![Kinetic documentary](src/app/assets/look-documentary.jpg) | ![Motion graphics](src/app/assets/look-explainer.jpg) | ![Kinetic](src/app/assets/look-kinetic.jpg) | ![Painted](src/app/assets/look-painted.jpg) |
-| **Cinematic** | **Stick figure** | **Whiteboard** | |
-| ![Cinematic](src/app/assets/look-cinema.jpg) | ![Stick figure](src/app/assets/look-stickman.jpg) | ![Whiteboard](src/app/assets/look-whiteboard.jpg) | |
+| **Dark Archive** | **Cinematic** | **Stick figure** | **Whiteboard** |
+| ![Dark Archive](src/app/assets/look-archive.jpg) | ![Cinematic](src/app/assets/look-cinema.jpg) | ![Stick figure](src/app/assets/look-stickman.jpg) | ![Whiteboard](src/app/assets/look-whiteboard.jpg) |
 
 ## Start
 
@@ -36,11 +36,12 @@ With Docker: `docker compose build`, then `docker compose up app`.
 
 ## What you can make
 
-**Short** videos are vertical, 1080 × 1920. There are eight looks:
+**Short** videos are vertical, 1080 × 1920. There are nine looks:
 
 | look | what it is |
 |---|---|
 | **Kinetic documentary** | fast cuts on the words, cut-outs, big numbers and archive pictures, made for reels |
+| **Dark Archive** | photocopied case files and dark 3D sets in turn, huge words behind the subject, captions hung on strings |
 | **Motion graphics** | real pictures with charts, counters and maps |
 | **Kinetic** | big type that moves with the voice |
 | **Illustrations** | a drawn scene for every line (needs a Cloudflare or fal.ai key) |
@@ -94,7 +95,7 @@ BreezeMatic searches Wikipedia, Wikimedia Commons, the Internet Archive, NASA, t
 Openverse. It uses only public domain and CC BY work, and writes the credits each video owes to
 `work/<video>/credits.txt`. Include them when you publish.
 
-- **With a Gemini, Claude or OpenAI key** (Kinetic documentary), the model plans a search for
+- **With a Gemini, Claude or OpenAI key** (Kinetic documentary and Dark Archive), the model plans a search for
   each line, looks at what came back, and chooses the picture or clip that shows it.
 - **Without one**, a small vision model on your computer (CLIP, about 150 MB) compares pictures
   with the script and drops those that do not show the subject.
@@ -138,7 +139,7 @@ src/
   app/            the local server and its pages
   stages/         the pipeline; pipeline.ts puts the stages together
   providers/      the AI, voice, picture and publishing services
-  remotion/       what each look draws; reel/ is Kinetic documentary
+  remotion/       what each look draws; reel/ is Kinetic documentary, archive/ is Dark Archive
   cli.ts          the command line
 tests/            the test suite
 ```

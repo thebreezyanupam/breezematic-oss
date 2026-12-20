@@ -35,6 +35,10 @@ someone else, and under what terms.
 | Chatterbox Turbo voice model (Resemble AI) | MIT | downloaded when a voice is first copied |
 | "Octopus vulgaris", Comingio Merculiano (1845-1915), in `src/app/assets/look-explainer.jpg` | public domain | https://commons.wikimedia.org/wiki/File:Octopus_vulgaris_Merculiano.jpg |
 | "Oktopus opening a container with screw cap 02 (cropped)", MatthiasKabel, cropped and tinted in `src/app/assets/look-cinema.jpg` | CC BY 2.5 | https://commons.wikimedia.org/wiki/File:Oktopus_opening_a_container_with_screw_cap_02_(cropped).jpg |
+| "Boston 1919 molasses disaster - el train structure", unknown author, photocopied in `src/app/assets/look-archive.*` | public domain | https://commons.wikimedia.org/wiki/File:Boston_1919_molasses_disaster_-_el_train_structure.jpg |
+| "Monotrilho de SP (2)", Governo de São Paulo, cut out and toned in `src/app/assets/look-archive.*` | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Monotrilho_de_SP_(2).jpg |
+| "Forest Hills El 1910", unknown author, cut out and photocopied in `src/app/assets/look-archive.*` | public domain | https://commons.wikimedia.org/wiki/File:Forest_Hills_El_1910.jpg |
+| "Boston Back Bay reflection", Robbie Shade, toned in `src/app/assets/look-archive.*` | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Boston_Back_Bay_reflection.jpg |
 | Octopus drawing in `src/app/assets/look-painted.jpg` | CC BY 3.0 | game-icons.net |
 | whisper.cpp | MIT | built on first use |
 | game-icons.net (full set, painted mode) | CC BY 3.0 | downloaded on first use; each video's credits are written next to it |

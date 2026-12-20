@@ -5,7 +5,7 @@ import type { Feature, FeatureCollection, Geometry, MultiPolygon } from 'geojson
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import countriesTopo from 'world-atlas/countries-50m.json';
 import { formatValue, decimalsOf } from '../../explainer.js';
-import { REEL, bare, carriesMeaning, type ReelShot } from '../../reel.js';
+import { REEL, bare, carriesMeaning, type ReelMove, type ReelShot } from '../../reel.js';
 import { beatRng } from '../../rng.js';
 import { isFootageFile, type Beat } from '../../schema.js';
 import { ACCENT_FONT_FAMILY, DISPLAY_FONT_FAMILY, LABEL_FONT_FAMILY, SERIF_FONT_FAMILY } from '../font.js';
@@ -405,13 +405,13 @@ const Focus: React.FC<Move> = ({ beat, shot }) => {
   );
 };
 
-const MOVES: Record<ReelShot['move'], React.FC<Move>> = {
+const MOVES: Record<ReelMove, React.FC<Move>> = {
   photo: Photo, cutout: Cutout, evidence: Evidence, map: Map, stat: Stat, counter: Counter, date: DateShot, strike: Strike, type: Type, focus: Focus,
 };
 
 export const ReelScene: React.FC<Move> = (props) => {
   const { shot } = props;
   // A cutout whose picture was swapped has nothing to cut, so it is shown as a picture.
-  const Shot = MOVES[(shot.move === 'cutout' && shot.cutout === null) || (shot.move === 'evidence' && shot.evidence === null) ? 'photo' : shot.move];
+  const Shot = MOVES[(shot.move === 'cutout' && shot.cutout === null) || (shot.move === 'evidence' && shot.evidence === null) ? 'photo' : (shot.move as ReelMove)];
   return <Shot {...props} />;
 };
