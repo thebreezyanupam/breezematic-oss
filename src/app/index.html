@@ -191,6 +191,12 @@
   .looks .art > :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .looks .dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; will-change: opacity; }
   .looks :focus-visible + .art { outline: 3px solid rgba(255, 255, 255, 0.8); outline-offset: 4px; }
+  /* The chosen one says so, wherever it is on the wheel */
+  .looks .chosen { position: absolute; left: 50%; bottom: 14px; display: flex; align-items: center; gap: 7px; padding: 7px 14px 7px 10px; border-radius: 99px; background: #fff; color: #000; font-size: 14px; font-weight: 650; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px) scale(0.86); transition: opacity 0.2s, transform 0.45s var(--spring); pointer-events: none; }
+  .looks .chosen svg { width: 16px; height: 16px; stroke-width: 3; }
+  .looks :checked ~ .chosen { opacity: 1; transform: translate(-50%, 0); }
+  .looks :checked + .art { box-shadow: 0 0 0 4px #fff, 0 34px 70px -20px rgba(0, 0, 0, 0.85); }
+  .looks :checked + .art .dim { display: none; }
   .looks .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .looks input, .menu input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
   .looks .locked { display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 18px; background: radial-gradient(120% 70% at 20% 10%, #ffb35c, transparent 60%), radial-gradient(110% 70% at 90% 30%, #e2538d, transparent 60%), radial-gradient(130% 80% at 50% 100%, #4a3fd1, transparent 70%), #2a1c46; font-weight: 600; }
@@ -415,6 +421,26 @@
   .channel .who b { font-weight: 600; margin-right: auto; }
   .channel .row { margin-top: 14px; }
   .channel .row .field { width: auto; }
+  #report { margin-top: 28px; padding: 20px 24px; max-width: 480px; }
+  #report h2 { font-size: 19px; margin: 0 0 14px; }
+  #report dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 18px; margin: 0 0 14px; font-size: 14px; }
+  #report dt { color: var(--ink-2); }
+  #report dd { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; align-items: center; text-align: right; font-variant-numeric: tabular-nums; }
+  #report .track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+  #report .track i { display: block; height: 100%; border-radius: inherit; background: #fff; }
+  #report p { font-size: 14px; margin: 0; }
+  #health h2 { font-size: 19px; margin: 30px 0 4px; }
+  #health > p { margin-bottom: 12px; max-width: 60ch; }
+  #health .key-group { padding-block: 4px; }
+  #health .key-group > :first-child { border-top: 0; }
+  .health-state { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+  .health-state svg { width: 18px; height: 18px; stroke-width: 2.6; }
+  .health-state.ok { color: #4cd964; }
+  .health-state.missing { color: #ff6b62; }
+  .health-state.later, .health-state.off { color: var(--ink-2); }
+  .health-fix { color: var(--ink) !important; margin-top: 6px !important; overflow-wrap: anywhere; }
+  .health-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; max-width: 800px; }
+  .health-top b { display: block; font: 650 25px/1.25 var(--display); letter-spacing: -0.028em; }
   .key-group { max-width: 800px; padding: 0 26px; }
   #keys-fold { margin-top: 12px; max-width: 800px; }
   .key { padding: 22px 0; }
@@ -607,6 +633,7 @@
       <a class="btn" id="edit">Edit</a>
       <a class="btn" href="#/">Make another</a>
     </div>
+    <section id="report" class="panel" aria-label="How it was made" hidden></section>
   </div>
   <figure class="screen" id="player"><canvas class="light"></canvas><div class="face"></div></figure>
 </main>
@@ -629,7 +656,7 @@
 
 <main id="settings" hidden>
   <h1>Settings</h1>
-  <div class="tabs"><a href="#/settings" data-tab="channels">Channels</a><a href="#/settings/keys" data-tab="keys">Keys</a><a href="#/settings/spending" data-tab="spending">Spending</a><a href="#/settings/animation" data-tab="animation">Animation</a></div>
+  <div class="tabs"><a href="#/settings" data-tab="channels">Channels</a><a href="#/settings/keys" data-tab="keys">Keys</a><a href="#/settings/spending" data-tab="spending">Spending</a><a href="#/settings/animation" data-tab="animation">Animation</a><a href="#/settings/system" data-tab="system">System</a></div>
   <div data-panel="channels">
     <p class="quiet" style="margin-bottom:22px">Connect once, then post any finished video from its page.</p>
     <div class="channels"><div id="yt" class="channel"></div><div id="fb" class="channel"></div></div>
@@ -641,6 +668,7 @@
     <details id="keys-fold" ><summary>More services</summary><div id="keys-more" class="key-group"></div></details>
   </div>
   <div data-panel="spending" id="spending"></div>
+  <div data-panel="system" id="health"></div>
   <div data-panel="animation">
     <p class="quiet" style="margin-bottom:32px">What plays while a video is being made. You can also switch it as you wait.</p>
     <div class="motion-demo">
@@ -679,16 +707,14 @@ const $ = (id) => document.getElementById(id);
 const WORDS_PER_SECOND = 3.3;
 // The look, what to say about it, the word that keeps its videos apart from the same script in another look.
 const LOOKS = [
-  ['documentary', 'Kinetic documentary', 'Fast cuts on the words, for reels', 'documentary'],
   ['archive', 'Dark Archive', 'Photocopies, dark sets and words on strings', 'archive'],
-  ['explainer', 'Motion graphics', 'Real pictures with charts, counters and maps', ''],
-  ['kinetic', 'Kinetic', 'Big type that moves with the voice', 'kinetic'],
-  ['storybook', 'Illustrations', 'A drawn scene for every line', 'illustrated'],
-  ['painted', 'Painted', 'Watercolour, painted live', 'painted'],
-  ['cinema', 'Cinematic', 'Film cuts, zooms and grade', 'cinematic'],
-  ['stickman', 'Stick figure', 'A character acts it out', 'stick figure'],
+  ['documentary', 'Kinetic documentary', 'Fast cuts on the words, for reels', 'documentary'],
   ['whiteboard', 'Whiteboard', 'Handwriting and drawings', 'whiteboard'],
+  ['painted', 'Painted', 'Watercolour, painted live', 'painted'],
+  ['storybook', 'Illustrations', 'A drawn scene for every line', 'illustrated'],
 ];
+// No longer offered. Videos already made in them keep their name, and can still be edited and made again.
+const RETIRED = { explainer: 'Motion graphics', kinetic: 'Kinetic', cinema: 'Cinematic', stickman: 'Stick figure' };
 const LONG_LOOKS = [
   ['cinematic', 'Cinematic', 'Film grade, grain and a typed title'],
   ['storybook', 'Storybook', 'Handwritten captions and slow fades'],
@@ -696,13 +722,14 @@ const LONG_LOOKS = [
 ];
 const TAG = / \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)\)$/;
 const plain = (topic) => capital(topic.replace(TAG, ''));
-const lookName = (mode) => LOOKS.find(([id]) => id === mode)?.[1] ?? (mode === 'lore' ? 'Sleep story' : 'Long video');
+const lookName = (mode) => LOOKS.find(([id]) => id === mode)?.[1] ?? RETIRED[mode] ?? (mode === 'lore' ? 'Sleep story' : 'Long video');
 const MOODS = { calm: ['Calm', 'Slow and soft'], upbeat: ['Upbeat', 'Bright and quick'], tense: ['Tense', 'Low and dark'] };
 const ICON = {
   note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
   draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>',
   type: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18L8 6l5 12M4.8 14h6.4M15.5 18l2.7-7 2.8 7M16.5 15.7h3.5"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
+  tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>',
 };
 // How loud each voice's sample is, moment by moment, so each one is drawn as it sounds.
@@ -727,7 +754,7 @@ const FAVOURITES = ['rae', 'nova', 'miles', 'onyx'];
 let status = {};
 let format = 'short';
 let tab = 'script';
-const drafts = { script: '', idea: '', sleep: '', title: '' };
+const drafts = { script: '', idea: '', sleep: '', title: '', heading: '' };
 let preset = null;   // the saved set of choices in use
 let stream = null;   // the run being watched
 let current = null;  // the video on screen: { slug, kind, topic, sheet }
@@ -801,7 +828,7 @@ const route = guard(async () => {
   if (page === 'videos') return rest === 'performance' ? showPerformance() : showVideos();
   if (page === 'voices') return showVoices();
   if (page === 'channels') return showChannels();
-  if (page === 'settings') return ({ keys: showKeys, spending: showSpending, animation: showAnimation }[rest] ?? showChannels)();
+  if (page === 'settings') return ({ keys: showKeys, spending: showSpending, animation: showAnimation, system: showHealth }[rest] ?? showChannels)();
   if (page === 'v' && rest) return showDone(rest);
   if (page === 'again' && rest) return startOver(rest);
   if (page === 'making') {
@@ -1257,9 +1284,10 @@ function showCreate() {
   $('tab-sleep').hidden = !long();
   $('write').hidden = locked;
   $('needkey').hidden = !locked;
-  $('title').hidden = !long() || sleep();
-  $('title').value = drafts.title;
-  $('title').placeholder = tab === 'idea' ? 'Title or subject' : 'Title';
+  $('title').hidden = sleep();
+  $('title').value = drafts[long() ? 'title' : 'heading'];
+  $('title').maxLength = long() ? 140 : 60;
+  $('title').placeholder = !long() ? 'Title on the video, optional' : tab === 'idea' ? 'Title or subject' : 'Title';
   $('text').value = drafts[tab];
   $('text').maxLength = long() ? 200000 : 8000;
   $('text').placeholder = { script: 'Paste your script', idea: long() ? 'What should it argue? Leave this empty to let it decide' : 'Why octopuses have three hearts', sleep: 'A lighthouse keeper who collects lost letters' }[tab];
@@ -1269,12 +1297,13 @@ function showCreate() {
   $('caption-chip').hidden = sleep();
   $('minutes-chip').hidden = !long() || !writes();
   $('looks').hidden = sleep();
-  $('more').hidden = !long() || sleep();
+  $('more').hidden = sleep();
+  $('more').querySelector('summary').textContent = long() ? 'More options' : 'Style settings';
   $('checked').hidden = true;
   drawLooks();
   drawTracks();
   drawVoices();
-  if (long()) drawOptions();
+  drawOptions();
   measure();
   chips();
   openMenu(null);
@@ -1326,7 +1355,7 @@ async function check() {
   $('checked').hidden = false;
 }
 $('text').addEventListener('input', () => { drafts[tab] = $('text').value; measure(); });
-$('title').addEventListener('input', () => { drafts.title = $('title').value; measure(); });
+$('title').addEventListener('input', () => { drafts[long() ? 'title' : 'heading'] = $('title').value; measure(); });
 
 /* Voice, sound, captions, length and saved choices: one menu open at a time */
 const MENUS = ['voice', 'music', 'caption', 'minutes', 'saved'];
@@ -1375,6 +1404,7 @@ function showLook() {
   deck.choose((long() ? LONG_LOOKS : LOOKS).findIndex(([each]) => each === id));
   room.follow(() => deck.moving ? null : deck.middle()?.querySelector('video'));
 }
+const chosen = () => { const badge = el('span', { className: 'chosen', ariaHidden: 'true' }); badge.innerHTML = `${ICON.tick}Selected`; return badge; };
 let drawn = '';
 function drawLooks() {
   const list = long() ? LONG_LOOKS : LOOKS;
@@ -1398,7 +1428,7 @@ function drawLooks() {
       art.append(face);
     }
     art.append(el('span', { className: 'dim' }));
-    const label = el('label', { title: name }, el('input', { type: 'radio', name: 'look', value: id, checked: id === choices.look, disabled: locked(id) }), art, el('span', { className: 'name', textContent: name }));
+    const label = el('label', { title: name }, el('input', { type: 'radio', name: 'look', value: id, checked: id === choices.look, disabled: locked(id) }), art, el('span', { className: 'name', textContent: name }), chosen());
     label.draggable = false;
     if (locked(id)) label.addEventListener('click', () => { $('keys-fold').open = true; go('#/settings/keys'); note('Illustrations need a free Cloudflare key. Add it here.'); });
     return label;
@@ -1406,7 +1436,7 @@ function drawLooks() {
   $('looks').replaceChildren(...cards);
   deck.fill(cards, index);
 }
-$('looks').addEventListener('input', () => { choices.look = picked('look'); chips(); remember(); showLook(); if (long()) { drawOptions(); measure(); } });
+$('looks').addEventListener('input', () => { choices.look = picked('look'); chips(); remember(); showLook(); drawOptions(); if (long()) measure(); });
 $('art').addEventListener('input', remember);
 $('from').addEventListener('input', () => { remember(); chips(); });
 
@@ -1482,9 +1512,9 @@ const badge = (icon, text) => { const span = el('span', { style: 'display:conten
 const madeForIt = () => !$('from-row').hidden && $('from').value === 'ai';
 function chips() {
   const look = picked('look');
-  // Illustrated looks draw their own; these three can go either way once there is a fal.ai key.
-  $('from-row').hidden = long() || !status.canGenerateImages || !['documentary', 'archive', 'explainer', 'cinema'].includes(look);
-  $('art-row').hidden = long() || (look !== 'storybook' && !(look === 'explainer' && (status.canGenerateFree || madeForIt())));
+  // Illustrations are drawn; these two can go either way once there is a fal.ai key.
+  $('from-row').hidden = long() || !status.canGenerateImages || !MAKES_SOUNDS.includes(look);
+  $('art-row').hidden = long() || look !== 'storybook';
   const voice = findVoice(choices.voice);
   $('voice-chip').replaceChildren(wave(voice.id, 6), voice.name.length > 12 ? `${voice.name.slice(0, 11)}…` : voice.name);
   const music = picked('music');
@@ -1520,17 +1550,19 @@ async function drawSaved() {
   }
   $('saved-name').value = '';
   const { series } = await api('/api/series');
-  $('saved-list').replaceChildren(...(series.length ? series.map((each) => line(each.name, LOOKS.find(([id]) => id === each.settings.mode)?.[1] ?? 'Saved choices', () => usePreset(each), async () => {
+  $('saved-list').replaceChildren(...(series.length ? series.map((each) => line(each.name, each.settings.mode ? lookName(each.settings.mode) : 'Saved choices', () => usePreset(each), async () => {
     if (!confirm(`Delete the preset "${each.name}"? Videos made with it stay.`)) return;
     await api(`/api/series/${each.id}`, { method: 'DELETE' });
     if (preset?.id === each.id) preset = null;
     chips();
     await drawSaved();
-  })) : [el('p', { className: 'quiet', style: 'padding:8px 10px', textContent: 'A preset keeps your look, voice, music and captions together.' })]));
+  })) : [el('p', { className: 'quiet', style: 'padding:8px 10px', textContent: 'A preset keeps your look and its settings, voice, music and captions together.' })]));
 }
 function usePreset(each) {
   const { mode, character, music, captionScale, artStyle } = each.settings;
   preset = each;
+  // Presets saved before there were settings for each look hold these two by themselves.
+  if (LOOKS.some(([id]) => id === mode)) keepShort(mode, { ...shortOptions(mode), ...(each.settings.options ?? optionsOf({ ...each.settings, effectStrength: 0 })) });
   apply({ look: mode, voice: character, music, caption: captionScale, art: artStyle });
   remember();
   showCreate();
@@ -1555,7 +1587,7 @@ $('saved-form').addEventListener('submit', guard(async (event) => {
     note('Draft saved.');
   } else {
     const music = picked('music');
-    const { series } = await api('/api/series', { method: 'POST', json: { name, settings: { mode: picked('look'), character: choices.voice, captionScale: Number($('caption').value), artStyle: $('art').value, ...(music === '' ? {} : { music }) } } });
+    const { series } = await api('/api/series', { method: 'POST', json: { name, settings: { mode: picked('look'), character: choices.voice, captionScale: Number($('caption').value), artStyle: $('art').value, options: shortOptions(), ...(music === '' ? {} : { music }) } } });
     preset = series;
     chips();
     note(`Saved as ${name}.`);
@@ -1609,9 +1641,68 @@ function options() {
     ...(status.canGenerateImages ? { pictures: store.get('essay')?.pictures ?? 'ai' } : { pictures: store.get('essay')?.pictures === 'none' ? 'none' : 'stock', stickWorld: 'drawn' }),
   };
 }
+/* What each look for a short offers. A look only lists what it really does. */
+const EFFECT_LABELS = { none: 'None', gradient: 'Gradient', clouds: 'Clouds', fluid: 'Fluid', aurora: 'Aurora', static: 'Static' };
+const MAKES_SOUNDS = ['documentary', 'archive'];
+const SHORT = () => {
+  const look = picked('look');
+  const now = shortOptions();
+  const percent = { min: 10, max: 100, text: (n) => `${n}%` };
+  return [
+    ['Look', [
+      ['effect', 'Background effect', ['none', ...status.effects].map((each) => [each, EFFECT_LABELS[each] ?? capital(each)])],
+      now.effect !== 'none' && ['effectStrength', 'Effect strength', percent],
+      look === 'whiteboard' && ['boardTheme', 'Board', [['light', 'Paper, dark ink'], ['dark', 'Slate, light chalk']]],
+      look === 'whiteboard' && ['boardContent', 'Pictures', [['overlay', 'Laid on top'], ['dissolve', 'Blended into the board']]],
+      look === 'whiteboard' && ['boardImagery', 'Drawings', [['draw', 'Drawn by the pen'], ['dissolve', 'Faded in behind the writing']]],
+      look === 'storybook' && ['subtitles', 'Captions', [['burned', 'Big and outlined'], ['minimal', 'Small, lower down'], ['kinetic', 'Animated type'], ['none', 'Off']]],
+      look === 'storybook' && now.subtitles === 'kinetic' && ['style', 'Type style', status.styles.map((each) => [each.name, each.label])],
+      !['whiteboard', 'storybook'].includes(look) && ['subtitles', 'Captions', [['burned', 'On'], ['none', 'Off']]],
+    ]],
+    ['Sound effects', [
+      ...(MAKES_SOUNDS.includes(look)
+        ? [['sfxAmount', 'Sounds', [['full', 'All of them'], ['big', 'Only the big moments'], ['off', 'None']]]]
+        : status.sfx.cues.map((cue) => [`cue-${cue.id}`, cue.label, onOff])),
+      hasSounds(now) && ['sfxDb', 'Their volume', { min: -12, max: 8, text: (n) => n === 0 ? 'Normal' : `${n > 0 ? '+' : ''}${n} dB` }],
+    ]],
+  ].map(([name, fields]) => [name, fields.filter(Boolean)]);
+};
+const hasSounds = (now) => MAKES_SOUNDS.includes(picked('look')) ? now.sfxAmount !== 'off' : status.sfx.cues.some((cue) => now[`cue-${cue.id}`] === 'on');
+/** Kept for each look apart: static suits one and ruins another. */
+function shortOptions(look = picked('look')) {
+  return {
+    effect: 'none', effectStrength: 50, boardTheme: 'light', boardContent: 'overlay', boardImagery: 'draw', subtitles: 'burned', style: 'highlight', sfxAmount: 'full', sfxDb: 0,
+    ...Object.fromEntries(status.sfx.cues.map((cue) => [`cue-${cue.id}`, status.sfx.defaults.includes(cue.id) ? 'on' : 'off'])),
+    ...store.get('short-options')?.[look],
+  };
+}
+const keepShort = (look, next) => store.set('short-options', { ...store.get('short-options'), [look]: next });
+/** The settings on screen, as the app's server asks for them. */
+function shortSettings(look) {
+  const now = shortOptions(look);
+  const on = now.effect !== 'none';
+  return {
+    ...(on ? { effect: now.effect, effectStrength: now.effectStrength / 100 } : { effectStrength: 0 }),
+    ...(look === 'whiteboard' ? { boardTexture: on, boardTheme: now.boardTheme, boardContent: now.boardContent, boardImagery: now.boardImagery } : { subtitles: now.subtitles }),
+    ...(look === 'storybook' ? { panelTexture: on, style: now.style } : {}),
+    ...(MAKES_SOUNDS.includes(look) ? { sfxAmount: now.sfxAmount } : { sfxCues: status.sfx.cues.map((cue) => cue.id).filter((id) => now[`cue-${id}`] === 'on') }),
+    sfxDb: now.sfxDb,
+  };
+}
+/** The other way round: the settings a finished video was made with. */
+function optionsOf(meta) {
+  const on = meta.mode === 'whiteboard' ? meta.boardTexture : meta.mode === 'storybook' ? meta.panelTexture : (meta.effectStrength ?? 0) > 0;
+  const known = { boardTheme: meta.boardTheme, boardContent: meta.boardContent, boardImagery: meta.boardImagery, subtitles: meta.subtitles, style: meta.style, sfxAmount: meta.sfxAmount, sfxDb: meta.sfxDb };
+  return {
+    ...Object.fromEntries(Object.entries(known).filter(([, value]) => value !== undefined)),
+    ...(on ? { effect: meta.effect, ...(meta.effectStrength ? { effectStrength: Math.round(meta.effectStrength * 100) } : {}) } : { effect: 'none' }),
+    ...(meta.sfxCues ? Object.fromEntries(status.sfx.cues.map((cue) => [`cue-${cue.id}`, meta.sfxCues.includes(cue.id) ? 'on' : 'off'])) : {}),
+  };
+}
 function drawOptions() {
-  const saved = options();
-  $('more-options').replaceChildren(...ESSAY().flatMap(([name, fields]) => [el('h2', { textContent: name }), el('div', { className: 'options' }, ...fields.map(([key, label, kind]) => {
+  const essay = long();
+  const saved = essay ? options() : shortOptions();
+  $('more-options').replaceChildren(...(essay ? ESSAY() : SHORT()).flatMap(([name, fields]) => [el('h2', { textContent: name }), el('div', { className: 'options' }, ...fields.map(([key, label, kind]) => {
     const list = Array.isArray(kind);
     const input = list
       ? el('select', { className: 'field' }, ...kind.map(([value, text]) => el('option', { value, textContent: text })))
@@ -1621,10 +1712,10 @@ function drawOptions() {
     input.addEventListener('input', () => {
       const value = list ? input.value : Number(input.value);
       if (!list) read.textContent = kind.text(value);
-      const next = { ...options(), [key]: value };
+      const next = { ...(essay ? options() : shortOptions()), [key]: value };
       // Military history is acted out by the stick figure, with plain titles, unless changed afterwards.
       if (key === 'niche' && value === 'war') { next.typewriter = 'off'; choices.look = 'stickman'; drawLooks(); showLook(); remember(); }
-      store.set('essay', next);
+      if (essay) store.set('essay', next); else keepShort(picked('look'), next);
       if (list) { drawOptions(); $('more-options').querySelector(`[data-key="${key}"]`)?.focus(); }
       measure();
     });
@@ -1658,7 +1749,8 @@ function begin(run) {
 }
 function shortBody(text) {
   const look = picked('look');
-  const title = titleFrom(text);
+  const heading = $('title').value.trim();
+  const title = heading || titleFrom(text);
   const suffix = LOOKS.find(([id]) => id === look)[3];
   const music = picked('music');
   const hindi = /[\u0900-\u097f]/.test(text);
@@ -1671,15 +1763,12 @@ function shortBody(text) {
     mode: look,
     ...reader(choices.voice),
     ...(hindi ? { language: 'hi', ttsProvider: 'gemini' } : {}),
-    ...(look === 'explainer' ? { imageSource: status.canGenerateFree ? 'ai-free' : 'stock' } : {}),
-    // Type on moving colour. A picture behind it only muddied the words.
-    ...(look === 'kinetic' ? { imagery: 'off', effect: 'aurora' } : {}),
-    ...(look === 'cinema' ? { effect: 'gradient', imageSource: status.canFetchFootage ? 'mix' : status.canGenerateFree ? 'ai-free' : 'stock' } : {}),
     ...(['whiteboard', 'documentary', 'archive'].includes(look) ? { imageSource: 'stock' } : {}),
     ...(madeForIt() ? { imageSource: 'ai' } : {}),
-    ...(look === 'stickman' ? { stickWorld: 'drawn' } : {}),
+    title: heading,
+    ...shortSettings(look),
     ...($('art-row').hidden ? {} : { artStyle: $('art').value }),
-    ...(preset ? { series: preset.id, ...(extra.tone ? { tone: extra.tone } : {}), ...(extra.subtitles ? { subtitles: extra.subtitles } : {}), ...(extra.sfxCues ? { sfxCues: extra.sfxCues } : {}) } : {}),
+    ...(preset ? { series: preset.id, ...(extra.tone ? { tone: extra.tone } : {}) } : {}),
     ...(music === '' ? {} : { music }),
     ...(music === 'none' ? {} : { musicLufs: Number($('volume').value) }),
     captionScale: Number($('caption').value),
@@ -1887,6 +1976,30 @@ async function showDone(slug) {
   $('finish').hidden = work.hasVideo || !short;
   $('edit').hidden = short ? !work.hasVideo : !work.hasProject;
   $('edit').href = `/editor?slug=${slug}&v=${short ? 'short' : 'essay'}`;
+  $('report').hidden = true;
+  const { report } = await api(`/api/report/${slug}`).catch(() => ({ report: null }));
+  if (current === work && work.hasVideo && report) drawReport(report);
+}
+const REPORT_STEPS = {
+  script: 'Script', voice: 'Voice', align: 'Word timing', plan: 'Pictures and edit', render: 'Drawing the video', mix: 'Sound',
+  essay: 'Script', pictures: 'Pictures', cutouts: 'Cut-outs', edit: 'Edit', saga: 'Story', still: 'Picture', bed: 'Background sound', assemble: 'Putting it together',
+};
+const took = (ms) => ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(Math.round(ms / 1000) / 60)} min ${Math.round(ms / 1000) % 60} s`;
+/** How long it took and where the time went. */
+function drawReport(report) {
+  const steps = report.steps.filter((step) => step.ms >= 500);
+  const longest = Math.max(1, ...steps.map((step) => step.ms));
+  const some = (n, one) => n > 0 ? `${n} ${one}${n === 1 ? '' : 's'}` : '';
+  const facts = [some(report.words ?? 0, 'word'), some(report.photos ?? 0, 'picture'), some(report.clips ?? 0, 'film clip'), report.bytes ? `${(report.bytes / 1e6).toFixed(1)} MB` : '', report.usd > 0 ? `$${report.usd.toFixed(report.usd < 0.1 ? 3 : 2)} spent` : 'Nothing spent'].filter(Boolean);
+  $('report').replaceChildren(
+    el('h2', { textContent: `${report.kind === 'produce' ? 'Updated' : 'Made'} in ${took(report.totalMs)}` }),
+    el('dl', {}, ...steps.flatMap((step) => {
+      const bar = el('i');
+      bar.style.width = `${Math.max(2, (step.ms / longest) * 100)}%`;
+      return [el('dt', { textContent: REPORT_STEPS[step.id] ?? capital(step.id) }), el('dd', {}, el('span', { className: 'track' }, bar), el('span', { textContent: took(step.ms) }))];
+    })),
+    el('p', { className: 'quiet', textContent: facts.join(' · ') }));
+  $('report').hidden = false;
 }
 /** A short's script and settings, back on the first page to change and make again. */
 async function startOver(slug) {
@@ -1894,6 +2007,8 @@ async function startOver(slug) {
   format = 'short';
   tab = 'script';
   drafts.script = sheet.script.fullText;
+  drafts.heading = sheet.meta.title ?? '';
+  if (LOOKS.some(([id]) => id === sheet.meta.mode)) keepShort(sheet.meta.mode, { ...shortOptions(sheet.meta.mode), ...optionsOf(sheet.meta) });
   const track = (sheet.music?.trackPath ?? '').split('/').pop();
   apply({
     look: sheet.meta.mode, voice: sheet.voice?.character, art: sheet.meta.artStyle,
@@ -2197,6 +2312,39 @@ async function showSpending(data) {
 
 /* -------------------------------------------------------------- animation */
 let demo = null;
+/** Everything a copy of the app needs, and what to do about whatever is not there. */
+const HEALTH = {
+  groups: {
+    needed: ['Needed to make videos', 'Without one of these a video cannot be finished.'],
+    downloads: ['Downloaded by the app', 'These arrive by themselves the first time a video needs them, so the first one takes longer.'],
+    optional: ['Optional', 'Videos work without these. Each one adds something.'],
+  },
+  states: { ok: ['Ready', 'M5 12.5l4.5 4.5L19 7.5'], missing: ['Missing', 'M7 7l10 10M17 7L7 17'], later: ['Not yet', 'M12 5v10M7.5 11L12 15.5 16.5 11M6 19h12'], off: ['Not set up', 'M6 12h12'] },
+};
+async function showHealth() {
+  show('settings', 'system');
+  if (!$('health').firstChild) $('health').replaceChildren(el('p', { className: 'quiet', textContent: 'Checking this computer' }));
+  const { ready, groups } = await api('/api/health');
+  const again = el('button', { type: 'button', className: 'btn', textContent: 'Check again' });
+  again.addEventListener('click', guard(async () => { again.disabled = true; again.textContent = 'Checking'; try { await showHealth(); } finally { again.disabled = false; again.textContent = 'Check again'; } }));
+  const line = (item) => {
+    const [word, path] = HEALTH.states[item.state];
+    const state = el('span', { className: `health-state ${item.state}` });
+    state.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+    state.append(word);
+    const words = el('div', {}, el('b', { textContent: item.label }), el('p', { className: 'quiet', textContent: item.detail }));
+    if (item.fix) {
+      const fix = el('p', { className: 'health-fix', textContent: `${item.fix} ` });
+      if (item.link) fix.append(el('a', item.link.startsWith('#') ? { href: item.link, textContent: 'Open' } : { href: item.link, target: '_blank', rel: 'noopener', textContent: 'Get it' }));
+      words.append(fix);
+    }
+    return el('div', { className: 'key-line' }, words, state);
+  };
+  const missing = groups.find((group) => group.id === 'needed').items.filter((item) => item.state !== 'ok').length;
+  $('health').replaceChildren(
+    el('div', { className: 'health-top' }, el('div', {}, el('b', { textContent: ready ? 'Everything needed is here' : `${missing} thing${missing === 1 ? '' : 's'} to fix` }), el('span', { className: 'quiet', textContent: ready ? 'This computer can make videos.' : 'Fix what is marked Missing, then check again.' })), again),
+    ...groups.flatMap((group) => [el('h2', { textContent: HEALTH.groups[group.id][0] }), el('p', { className: 'quiet', textContent: HEALTH.groups[group.id][1] }), el('div', { className: 'key-group' }, ...group.items.map(line))]));
+}
 async function showAnimation() {
   show('settings', 'animation');
   demo?.stop();

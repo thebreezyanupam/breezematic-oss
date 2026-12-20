@@ -22,6 +22,7 @@ import {
   type ImageSource,
   type StyleName,
   type SubtitleMode,
+  type SfxAmount,
   type ArtStyle,
   type SfxCue,
   type TemplateName,
@@ -313,6 +314,13 @@ export type ProduceOptions = {
   panelTexture?: boolean;
   /** Which sound-effect cues are audible. The sheet records the rest anyway. */
   sfxCues?: readonly SfxCue[];
+  /** For the looks that make their own sounds, and how loud any short's sounds are. */
+  sfxAmount?: SfxAmount;
+  sfxDb?: number;
+  /** How much of the effect shows, 0 to 1. */
+  effectStrength?: number;
+  /** Shown in the video. */
+  title?: string;
   /** Which cloned voice reads it, when the engine is 'clone'. */
   cloneVoice?: string;
   /**
@@ -511,6 +519,10 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     artStyle: options.artStyle ?? 'auto',
     panelTexture: options.panelTexture ?? false,
     sfxCues: options.sfxCues ?? DEFAULT_SFX_CUES,
+    ...(options.sfxAmount === undefined ? {} : { sfxAmount: options.sfxAmount }),
+    ...(options.sfxDb === undefined ? {} : { sfxDb: options.sfxDb }),
+    ...(options.effectStrength === undefined ? {} : { effectStrength: options.effectStrength }),
+    ...(options.title === undefined ? {} : { title: options.title.slice(0, 80) }),
     series: options.series ?? null,
     mode,
     boardTexture: options.boardTexture ?? false,

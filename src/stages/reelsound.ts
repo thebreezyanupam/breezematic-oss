@@ -28,6 +28,8 @@ const VOICE_LUFS = -14.5;
 const STORY_DB = -6;
 const TURN_DB = -1.5;
 const SFX_LUFS = -27;
+/** What counts as a big moment: the hits. The ticks, whooshes and paper all sit below this. */
+const BIG_DB = -20;
 /** Transition sounds start this long before the cut they belong to. */
 const CUT_LEAD_MS = 80;
 const PANS = [-0.65, 0.5, -0.3, 0.7, -0.55, 0.25, 0.6, -0.7, 0.35, -0.15] as const;
@@ -247,7 +249,7 @@ async function decode(file: string, length: number, before: string[] = []): Prom
   }
 }
 
-function writeStereo(file: string, [left, right]: Stereo): void {
+export function writeStereo(file: string, [left, right]: Stereo): void {
   const bytes = Buffer.alloc(44 + left.length * 4);
   bytes.write('RIFF', 0, 'ascii');
   bytes.writeUInt32LE(36 + left.length * 4, 4);
@@ -308,15 +310,20 @@ export async function mixReel(
     addTo(await decode(track, length, ['-stream_loop', '-1', '-ss', (sheet.music.startOffsetMs / 1000).toFixed(3)]), (i) => base * level((i / RATE) * 1000));
   }
 
-  const sounds = options.sounds ?? reelSounds(sheet);
+  const { sfxAmount, sfxDb } = sheet.meta;
+  const made = sfxAmount === 'off' ? [] : (options.sounds ?? reelSounds(sheet));
+  const sounds = sfxAmount === 'big' ? made.filter((sound) => sound.db >= BIG_DB) : made;
   const sfxLufs = options.sfxLufs ?? SFX_LUFS;
   const sfx = path.join(options.dir, 'reel-sfx.wav');
   const effects = effectsStem(sounds, length);
   writeStereo(sfx, effects);
   // Measured with the gate in mind: mostly silence, so the lift is kept within reason.
-  const measured = await measureLoudness(sfx, target(sfxLufs));
-  const sfxGain = dbToLinear(Math.max(-12, Math.min(12, sfxLufs - measured.integratedLufs))) * headroom;
-  addTo(effects, () => sfxGain);
+  // Silence has no loudness to measure.
+  if (sounds.length > 0) {
+    const measured = await measureLoudness(sfx, target(sfxLufs));
+    const sfxGain = dbToLinear(Math.max(-12, Math.min(12, sfxLufs - measured.integratedLufs)) + sfxDb) * headroom;
+    addTo(effects, () => sfxGain);
+  }
 
   const summed = path.join(options.dir, 'reel-mix.wav');
   writeStereo(summed, sum);

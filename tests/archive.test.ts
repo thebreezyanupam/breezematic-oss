@@ -56,6 +56,12 @@ describe('the archive sound', () => {
     expect(sounds.every((sound) => sound.atMs >= 0 && sound.samples.length > 0)).toBe(true);
     expect(archiveSounds(sheet)[0]!.samples).toEqual(sounds[0]!.samples);
   });
+  it('keeps its hits well apart when only the big moments are wanted', () => {
+    const big = archiveSounds({ ...sheet, meta: { ...sheet.meta, sfxAmount: 'big' } } as BeatSheet);
+    const booms = (sounds: typeof big) => sounds.filter((sound) => sound.db === -6).map((sound) => sound.atMs);
+    expect(booms(archiveSounds(sheet))).toEqual([400, 5_000, 7_000]);
+    expect(booms(big)).toEqual([400]);
+  });
   it('holds the music down in the gap and lets it back on the hit', () => {
     const gain = archiveMusicGain(sheet, 9_000);
     expect(gain(5_000 - GAP_MS / 2)).toBeLessThan(gain(5_000) * 0.3);

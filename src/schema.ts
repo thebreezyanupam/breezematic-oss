@@ -170,6 +170,10 @@ const slug = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be lowercase kebab-case');
 
+export const SFX_AMOUNTS = ['full', 'big', 'off'] as const;
+export type SfxAmount = (typeof SFX_AMOUNTS)[number];
+const sfxAmount = z.enum(SFX_AMOUNTS);
+
 export const metaSchema = z
   .object({
     topic: z.string().min(1),
@@ -228,6 +232,14 @@ export const metaSchema = z
     sfxCues: z.array(sfxCue).default(['whoosh', 'riser']),
     /** The war channel's sound effects, all together, up or down from where they sit, in dB. */
     warSfxDb: z.number().min(-24).max(12).default(0),
+    /** The looks that make their own sounds: all of them, only the big moments, or none. */
+    sfxAmount: sfxAmount.default('full'),
+    /** A short's sound effects, all together, up or down from where they sit, in dB. */
+    sfxDb: z.number().min(-18).max(12).default(0),
+    /** How much of the effect shows. 0 leaves a look as it was made, which every older sheet was. */
+    effectStrength: z.number().min(0).max(1).default(0),
+    /** Shown in the video when there is one. Not the topic, which names the folder. */
+    title: z.string().max(80).default(''),
     /**
      * Which series this was made in, by id, or null for a one-off. Recorded on
      * the sheet rather than kept in a side list so a video cannot be separated

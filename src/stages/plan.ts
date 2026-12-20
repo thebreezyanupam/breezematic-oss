@@ -25,6 +25,7 @@ import {
   type ImageryMode,
   type ImageSource,
   type SubtitleMode,
+  type SfxAmount,
   type ArtStyle,
   type Line,
   type StyleName,
@@ -76,6 +77,10 @@ export type PlanInput = {
   panelTexture: boolean;
   /** Which cues are audible. The sheet still records the rest. */
   sfxCues: readonly SfxCue[];
+  sfxAmount?: SfxAmount;
+  sfxDb?: number;
+  effectStrength?: number;
+  title?: string;
   series: string | null;
   captionScale: number;
   mode: RenderMode;
@@ -730,6 +735,10 @@ export function buildBeatSheet(input: PlanInput): PlanResult {
       artStyle: input.artStyle,
       panelTexture: input.panelTexture,
       sfxCues: input.sfxCues,
+      sfxAmount: input.sfxAmount ?? 'full',
+      sfxDb: input.sfxDb ?? 0,
+      effectStrength: input.effectStrength ?? 0,
+      title: input.title ?? '',
       series: input.series,
       captionScale: input.captionScale,
       mode: input.mode,

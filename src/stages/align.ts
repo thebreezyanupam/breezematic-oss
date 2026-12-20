@@ -64,7 +64,7 @@ export async function ensureWhisper(): Promise<string> {
 }
 
 // Where @remotion/install-whisper-cpp looks for the binary (whisper.cpp >= 1.7.4).
-function whisperExecutable(): string {
+export function whisperExecutable(): string {
   const name = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
   return path.join(path.resolve(whisperDirs.install), 'build', 'bin', name);
 }

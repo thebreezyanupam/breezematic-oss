@@ -61,6 +61,8 @@ import {
   type BoardTheme,
   type RenderMode,
   type SubtitleMode,
+  type SfxAmount,
+  SFX_AMOUNTS,
   type SfxCue,
   type ArtStyle,
 } from '../schema.js';
@@ -156,6 +158,8 @@ import {
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
 import { deleteSeries, idFor, listSeries, putSeries } from './series.js';
 import { isConfigured as supabaseConfigured, resetSupabase, SupabaseNotConfiguredError } from '../supabase/client.js';
+import { checkHealth } from './health.js';
+import { readReport } from './report.js';
 import { KeyError, exportKeys, isKeyName, keyLabel, keyStates, parseKeysFile, recogniseKey, saveKeys } from '../keys.js';
 import { forgetRests } from '../providers/model.js';
 import { turnedDown } from '../providers/keycheck.js';
@@ -725,6 +729,17 @@ function requireLocal(req: http.IncomingMessage): void {
     throw new HttpError(403, 'keys can only be changed from the computer the app runs on');
   }
 }
+
+/** How long a finished video took, and what is in it. Null for one made before this was kept. */
+route('GET', /^\/api\/report\/[a-z0-9-]+$/, async (_req, res, url) => {
+  sendJson(res, 200, { report: readReport(requireSlug(url.pathname.split('/')[3] ?? '')) });
+});
+
+/** What this copy of the app has, and what it still needs. */
+route('GET', /^\/api\/health$/, async (req, res) => {
+  requireLocal(req);
+  sendJson(res, 200, await checkHealth());
+});
 
 route('GET', /^\/api\/keys$/, async (req, res) => {
   requireLocal(req);
@@ -1681,6 +1696,8 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
     ...(ttsProvider !== undefined ? { ttsProvider: ttsProvider as string } : {}),
     ...(subtitles !== undefined ? { subtitles: subtitles as SubtitleMode } : {}),
     ...(sfxCuesIn !== undefined ? { sfxCues: [...new Set(sfxCuesIn as SfxCue[])] } : {}),
+    ...((SFX_AMOUNTS as readonly unknown[]).includes(body['sfxAmount']) ? { sfxAmount: body['sfxAmount'] as SfxAmount } : {}),
+    ...(typeof body['sfxDb'] === 'number' && Number.isFinite(body['sfxDb']) ? { sfxDb: Math.max(-18, Math.min(12, Math.round(body['sfxDb']))) } : {}),
     ...(typeof panelTexture === 'boolean' ? { panelTexture } : {}),
     ...(typeof cloneVoice === 'string' && cloneVoice !== '' ? { cloneVoice } : {}),
     ...(typeof elevenVoice === 'string' && elevenVoice !== '' ? { elevenVoice } : {}),

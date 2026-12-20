@@ -116,6 +116,11 @@ export function spentOn(slug: string, kind: SpendKind): boolean {
   return read().entries.some((entry) => entry.slug === slug && entry.kind === kind);
 }
 
+/** What a video has cost since a moment, in dollars. */
+export function spentSince(slug: string, sinceMs: number): number {
+  return sum(read().entries.filter((entry) => entry.slug === slug && Date.parse(entry.at) >= sinceMs));
+}
+
 export function setSpendContext(slug: string): void {
   currentSlug = slug;
 }

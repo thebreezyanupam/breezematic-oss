@@ -71,6 +71,8 @@ export const seriesSchema = z
         panelTexture: z.boolean().optional(),
         tone: z.string().max(40).optional(),
         music: z.string().max(200).optional(),
+        /** The look's own settings on the Create page: its effect, its sounds, its captions. */
+        options: z.record(z.string().max(40), z.union([z.string().max(40), z.number()])).optional(),
       })
       .strict()
       .default({}),

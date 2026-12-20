@@ -3,7 +3,9 @@ import { REEL_FADE_MS, type ReelShot } from '../../reel.js';
 import type { Beat, BeatSheet } from '../../schema.js';
 import { EX, msToFrame } from '../explainer/theme.js';
 import { FONT_FAMILY } from '../font.js';
+import { Atmosphere } from '../Atmosphere.js';
 import { Grain } from '../Grain.js';
+import { TitleCard } from '../TitleCard.js';
 import { DarkSet } from './DarkSet.js';
 import { Hang, visibleRows, type Look } from './Hang.js';
 import { Clipping, Copy, Slab } from './Paper.js';
@@ -105,6 +107,8 @@ export const ArchiveVideo: React.FC<{ sheet: BeatSheet; fontFamily: string }> = 
         <Grain opacity={0.12} />
         {fade > 0 ? <AbsoluteFill style={{ backgroundColor: '#000000', opacity: fade }} /> : null}
       </div>
+      <Atmosphere sheet={sheet} />
+      <TitleCard sheet={sheet} fontFamily={fontFamily} />
     </AbsoluteFill>
   );
 };

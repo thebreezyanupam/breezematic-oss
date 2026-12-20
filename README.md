@@ -9,11 +9,9 @@ publish it.
 
 **Website:** https://breezematic-oss.vercel.app
 
-| Kinetic documentary | Motion graphics | Kinetic | Painted |
+| Dark Archive | Kinetic documentary | Whiteboard | Painted |
 |---|---|---|---|
-| ![Kinetic documentary](src/app/assets/look-documentary.jpg) | ![Motion graphics](src/app/assets/look-explainer.jpg) | ![Kinetic](src/app/assets/look-kinetic.jpg) | ![Painted](src/app/assets/look-painted.jpg) |
-| **Dark Archive** | **Cinematic** | **Stick figure** | **Whiteboard** |
-| ![Dark Archive](src/app/assets/look-archive.jpg) | ![Cinematic](src/app/assets/look-cinema.jpg) | ![Stick figure](src/app/assets/look-stickman.jpg) | ![Whiteboard](src/app/assets/look-whiteboard.jpg) |
+| ![Dark Archive](src/app/assets/look-archive.jpg) | ![Kinetic documentary](src/app/assets/look-documentary.jpg) | ![Whiteboard](src/app/assets/look-whiteboard.jpg) | ![Painted](src/app/assets/look-painted.jpg) |
 
 ## Start
 
@@ -27,7 +25,8 @@ pnpm cli app
 ```
 
 Open http://localhost:4747/app, paste a script, pick a look and press **Create**. No account
-or key is needed. `pnpm cli doctor` checks that everything is in place.
+or key is needed. **Settings, System** lists everything the app needs and says how to add what is
+missing. `pnpm cli doctor` does the same in the terminal.
 
 The first video takes longer, because the voice, the speech timing model and the picture
 checker are downloaded once and then kept.
@@ -36,19 +35,18 @@ With Docker: `docker compose build`, then `docker compose up app`.
 
 ## What you can make
 
-**Short** videos are vertical, 1080 × 1920. There are nine looks:
+**Short** videos are vertical, 1080 × 1920. There are five looks:
 
 | look | what it is |
 |---|---|
-| **Kinetic documentary** | fast cuts on the words, cut-outs, big numbers and archive pictures, made for reels |
 | **Dark Archive** | photocopied case files and dark 3D sets in turn, huge words behind the subject, captions hung on strings |
-| **Motion graphics** | real pictures with charts, counters and maps |
-| **Kinetic** | big type that moves with the voice |
-| **Illustrations** | a drawn scene for every line (needs a Cloudflare or fal.ai key) |
-| **Painted** | watercolour, painted live |
-| **Cinematic** | film cuts, zooms and grade |
-| **Stick figure** | a character acts it out |
+| **Kinetic documentary** | fast cuts on the words, cut-outs, big numbers and archive pictures, made for reels |
 | **Whiteboard** | handwriting and drawings |
+| **Painted** | watercolour, painted live |
+| **Illustrations** | a drawn scene for every line (needs a Cloudflare or fal.ai key) |
+
+Each look has its own **Style settings**: a background effect (gradient, clouds, fluid, aurora or
+static) and its strength, captions, sound effects and their volume. A title on the video is optional.
 
 **Long** videos are widescreen, with three looks: Cinematic, Storybook and Stick figure. Long
 also makes sleep stories.
@@ -57,7 +55,8 @@ also makes sleep stories.
 
 - **Create** takes your script, or writes one from an idea if you have added an AI key. Choose
   the look, voice, background music and caption size. While a video is made you see the time
-  left, and its progress stays in the sidebar. If the app is closed part way, it carries on
+  left, and its progress stays in the sidebar. When it is done, a short report says how long each
+  step took. If the app is closed part way, it carries on
   with the video when you start it again.
 - **Videos** holds everything you have made. Download a video, post it to YouTube or a Facebook
   Page, or open it in the **editor** to change it and make it again.

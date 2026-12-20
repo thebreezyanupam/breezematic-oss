@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { beatSheetPath, dirs } from '../config.js';
+import { writeReport } from './report.js';
 import { Eta, Pace } from './eta.js';
 import { onProgress } from '../progress.js';
 import { readJson, writeJsonAtomic } from '../json.js';
@@ -19,6 +20,7 @@ import {
   type ImageSource,
   type StyleName,
   type SubtitleMode,
+  type SfxAmount,
   type SfxCue,
   type ArtStyle,
   type RenderMode,
@@ -104,6 +106,8 @@ export type StartOptions = {
   captionScale?: number;
   subtitles?: SubtitleMode;
   sfxCues?: SfxCue[];
+  sfxAmount?: SfxAmount;
+  sfxDb?: number;
   /** The war sounds' level against where they sit under the voice, in dB. */
   warSfxDb?: number;
   /** Whether the war channel's sounds are mixed in at all. */
@@ -389,6 +393,10 @@ const PRESENTATION = [
   // every cue either way, so switching the clicks on is a re-produce rather
   // than a rebuild of the beats.
   'sfxCues',
+  'sfxAmount',
+  'sfxDb',
+  'effectStrength',
+  'title',
   // A mix decision too: the level is applied when the sound is placed, at produce.
   'warSfxDb',
   // Purely how the panels are drawn, so it applies on a re-render like the
@@ -471,6 +479,10 @@ async function executePlan(run: RunRecord, options: StartOptions): Promise<unkno
     ...(options.captionScale !== undefined ? { captionScale: options.captionScale } : {}),
     ...(options.subtitles !== undefined ? { subtitles: options.subtitles } : {}),
     ...(options.sfxCues !== undefined ? { sfxCues: options.sfxCues } : {}),
+    ...(options.sfxAmount !== undefined ? { sfxAmount: options.sfxAmount } : {}),
+    ...(options.sfxDb !== undefined ? { sfxDb: options.sfxDb } : {}),
+    ...(options.effectStrength !== undefined ? { effectStrength: options.effectStrength } : {}),
+    ...(options.title !== undefined ? { title: options.title } : {}),
     ...(options.cloneVoice !== undefined ? { cloneVoice: options.cloneVoice } : {}),
     ...(options.elevenVoice !== undefined ? { elevenVoice: options.elevenVoice } : {}),
     ...(options.panelTexture !== undefined ? { panelTexture: options.panelTexture } : {}),
@@ -760,6 +772,7 @@ function pump(): void {
 
   active = next;
   next.status = 'running';
+  const startedMs = Date.now();
   // Everything a provider charges for from here on belongs to this video.
   setSpendContext(next.slug);
 
@@ -789,7 +802,8 @@ function pump(): void {
                 ? await executeBook(next, next.options)
               : await executeStills(next, next.options);
       next.status = 'done';
-      next.eta?.finish();
+      const steps = next.eta?.finish() ?? {};
+      if (next.kind !== 'plan' && next.kind !== 'stills') writeReport({ slug: next.slug, kind: next.kind, startedMs, steps });
       emit(next, { type: 'done', kind: next.kind, result });
     } catch (error) {
       if (error instanceof CancelledError) {

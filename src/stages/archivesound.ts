@@ -44,6 +44,9 @@ const boom = (force: number): Float32Array => {
 const iron = (pitch: number): Float32Array =>
   make(1_300, (t) => [1, 1.58, 2.41, 3.37, 4.72, 6.15].reduce((sum, ratio, i) => sum + (Math.sin(2 * Math.PI * pitch * ratio * t + i) * Math.exp(-t * (3.2 + i * 2.6))) / (i + 1.6), 0) * Math.min(1, t * 1_500) * 0.5);
 
+/** With only the big moments wanted, the least time between two hits. */
+const BIG_APART_MS = 7_000;
+
 export function archiveSounds(sheet: BeatSheet): ReelSound[] {
   const rng = rngFor(sheet.meta.seed, 'archive-sound');
   const sounds: ReelSound[] = [];
@@ -53,7 +56,11 @@ export function archiveSounds(sheet: BeatSheet): ReelSound[] {
     sounds.push({ atMs: Math.max(0, atMs), samples: samples.subarray(early), db, pan, wide: pan !== 0 });
   };
 
+  let last = -Infinity;
   for (const { atMs, force } of archiveHits(sheet)) {
+    // This look hits every few seconds. Asked for only the big moments, it lets most of them pass.
+    if (sheet.meta.sfxAmount === 'big' && atMs - last < BIG_APART_MS) continue;
+    last = atMs;
     const pull = atMs - GAP_MS - PULL_MS;
     add(pull, hiss(PULL_MS, rng, (p) => 240 + 500 * p, (p) => 900 + 6_500 * p * p, (p) => p ** 2.4), -19 + 3 * force, -0.25);
     add(pull, make(PULL_MS, (t, p) => Math.sin(2 * Math.PI * (48 * t + 26 * t * t)) * p ** 2), -21 + 3 * force);

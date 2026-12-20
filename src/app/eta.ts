@@ -136,8 +136,8 @@ export class Eta {
     return later + Math.max(should - spent, spent * 0.15);
   }
 
-  /** Remembers how long everything took. Never throws: this is a nicety. */
-  finish(now = Date.now()): void {
+  /** Remembers how long everything took, and says so. Never throws: this is a nicety. */
+  finish(now = Date.now()): Record<string, number> {
     this.close(now);
     this.step = null;
     try {
@@ -145,6 +145,7 @@ export class Eta {
     } catch {
       // The next estimate is a little worse, and the video is fine.
     }
+    return { ...this.steps };
   }
 
   private close(now: number): void {

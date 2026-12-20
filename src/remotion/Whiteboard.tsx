@@ -31,6 +31,8 @@ type Props = {
   effect: EffectName;
   seed: number;
   textured: boolean;
+  /** How much of the field comes through the paper, 0 to 1. 0 is the faint grain it always was. */
+  strength: number;
   theme: BoardTheme;
   content: BoardContent;
   imagery: BoardImagery;
@@ -363,6 +365,7 @@ export const Whiteboard: React.FC<Props> = ({
   effect,
   seed,
   textured,
+  strength,
   theme,
   content,
   imagery,
@@ -439,7 +442,7 @@ export const Whiteboard: React.FC<Props> = ({
               inset: 0,
               zIndex: 0,
               backgroundColor: skin.paper,
-              opacity: WHITEBOARD.veilOpacity,
+              opacity: strength === 0 ? WHITEBOARD.veilOpacity : 1 - 0.55 * strength,
             }}
           />
         </>
