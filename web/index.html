@@ -4,10 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>BreezeMatic — Documentation</title>
-<meta name="description" content="BreezeMatic turns a topic into a finished vertical video — written, voiced, timed, painted or typeset, and mixed — on your own computer. Free and open source." />
+<meta name="description" content="BreezeMatic turns a script or an idea into a finished video, read aloud, timed to the word, illustrated and mixed, on your own computer. Free and open source." />
 <meta property="og:title" content="BreezeMatic" />
-<meta property="og:description" content="A sentence in, a finished short out. Free, open source, local-first." />
-<meta property="og:image" content="frame.jpg" />
+<meta property="og:description" content="A script in, a finished video out. Free, open source, on your own computer." />
+<meta property="og:image" content="https://breezematic-oss.vercel.app/app.jpg" />
 <meta name="theme-color" content="#ffffff" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='10' y='5' width='12' height='22' rx='3' fill='none' stroke='%2318181b' stroke-width='2.5'/%3E%3C/svg%3E" />
 <style>
@@ -91,36 +91,14 @@
   .btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
   .btn.dark:hover { background: #2b2b30; }
   .btn:not(.dark):hover { background: var(--bg-2); }
-  /* the picture, shown open in an editor */
-  .editor { margin: 0; border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 32px -12px rgba(0,0,0,.12); }
-  .ed-bar { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--bg-2); font: 12px var(--mono); color: var(--ink-3); }
-  .ed-bar .dots { display: flex; gap: 6px; }
-  .ed-bar .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); }
-  .ed-file { color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ed-meta { margin-left: auto; white-space: nowrap; }
-  .ed-body { display: grid; grid-template-columns: minmax(0, 1fr) 200px; align-items: stretch; }
-  .ed-player { position: relative; background: #111; min-height: 190px; }
-  .ed-player img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .ed-controls { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(20,20,22,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font: 11px var(--mono); }
-  .ed-controls svg { width: 11px; height: 11px; flex: none; }
-  .ed-controls b { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); }
-  .ed-controls b i { display: block; width: 26.3%; height: 100%; border-radius: inherit; background: #fff; }
-  .ed-panel { margin: 0; padding: 6px 14px; border-left: 1px solid var(--line); font-size: 12.5px; display: flex; flex-direction: column; justify-content: center; }
-  .ed-panel div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
-  .ed-panel div:last-child { border-bottom: 0; }
-  .ed-panel dt { font: 500 10.5px var(--mono); color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
-  .ed-panel dd { margin: 0; color: var(--ink); font-weight: 500; white-space: nowrap; }
-  .ed-panel mark { background: #f6d548; color: var(--ink); padding: 0 3px; border-radius: 2px; }
-  .ed-time { position: relative; padding: 8px 12px 10px; border-top: 1px solid var(--line); background: var(--bg-2); display: grid; gap: 5px; }
-  .trk { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; font: 10.5px var(--mono); color: var(--ink-3); }
-  .lane { height: 16px; border-radius: 4px; }
-  .clips { display: flex; gap: 3px; }
-  .clips i { border-radius: 4px; background: #d9dde6; }
-  .clips i.on { background: #9fb3c8; }
-  .wave { background: repeating-linear-gradient(90deg, #e3a998 0 2px, transparent 2px 4px); -webkit-mask: radial-gradient(60% 120% at 30% 50%, #000 40%, rgba(0,0,0,.45) 100%); mask: radial-gradient(60% 120% at 30% 50%, #000 40%, rgba(0,0,0,.45) 100%); background-color: #f8e7e2; }
-  .music { background: linear-gradient(90deg, #e6e1f2, #d9d2ee 40%, #e6e1f2); }
-  .head { position: absolute; top: 4px; bottom: 4px; width: 2px; margin-left: 12px; background: var(--accent); border-radius: 1px; }
-  .head::before { content: ''; position: absolute; top: -2px; left: -4px; width: 10px; height: 6px; border-radius: 2px; background: var(--accent); }
+  /* real videos, one for each look */
+  .reel { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .reel figure { margin: 0; min-width: 0; }
+  .reel video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 12px; background: #111; box-shadow: 0 0 0 1px var(--line-2); }
+  .reel figcaption { margin-top: 8px; font-size: 12.5px; line-height: 1.35; font-weight: 500; color: var(--ink-2); text-align: center; }
+  .credit { margin-top: 14px; font-size: 12.5px; color: var(--ink-3); }
+  .shot { margin: 16px 0 20px; }
+  .shot img { width: 100%; height: auto; border: 1px solid var(--line-2); border-radius: 12px; box-shadow: 0 12px 32px -12px rgba(0,0,0,.2); }
 
   /* ---------- prose ---------- */
   section { padding-top: 36px; }
@@ -182,11 +160,9 @@
     }
     body.nav-open aside { transform: none; }
     main { padding: 28px 16px 64px; }
-    .ed-body { grid-template-columns: minmax(0, 1fr); }
-    .ed-player { min-height: 0; aspect-ratio: 1310 / 549; }
-    .ed-panel { border-left: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
-    .ed-panel div:nth-last-child(2) { border-bottom: 0; }
-    .ed-meta { display: none; }
+    .reel { display: flex; margin: 0 -16px; padding: 0 16px 6px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 16px; }
+    .reel figure { flex: 0 0 42vw; max-width: 190px; scroll-snap-align: start; }
+    td:first-child { white-space: normal; min-width: 84px; }
     h1 { font-size: 28px; }
     .lead { font-size: 16px; }
   }
@@ -223,6 +199,7 @@
   <nav aria-label="Site">
     <a class="hide-sm" href="#quick-start">Quick start</a>
     <a class="hide-sm" href="#looks">Looks</a>
+    <a class="hide-sm" href="#store">Store</a>
     <a class="gh" href="https://github.com/thebreezyanupam/breezematic-oss">
       <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>
       GitHub
@@ -239,9 +216,10 @@
     <a href="#keys">Keys</a>
     <h4>Making videos</h4>
     <a href="#looks">Looks</a>
-    <a href="#how-it-works">How it works</a>
+    <a href="#store">Store and new styles</a>
     <a href="#the-app">The app</a>
-    <a href="#your-own-script">Your own script</a>
+    <a href="#scripts-and-ideas">Scripts and ideas</a>
+    <a href="#how-it-works">How it works</a>
     <a href="#command-line">Command line</a>
     <h4>Reference</h4>
     <a href="#data">Data &amp; privacy</a>
@@ -254,41 +232,18 @@
       <div class="intro" id="introduction">
         <div class="eyebrow">Introduction</div>
         <h1>BreezeMatic</h1>
-        <p class="lead">A sentence in, a finished short out. BreezeMatic turns a topic into a vertical video — written, voiced, timed to the word, painted or typeset, and mixed — on your own computer. Free and open source.</p>
+        <p class="lead">A script in, a finished video out. BreezeMatic reads it aloud, times every word, finds or draws the pictures, and mixes the sound, on your own computer. Free and open source.</p>
         <div class="actions">
           <a class="btn dark" href="#quick-start">Get started →</a>
           <a class="btn" href="https://github.com/thebreezyanupam/breezematic-oss">View on GitHub</a>
         </div>
-        <figure class="editor" aria-label="A video open in BreezeMatic">
-          <div class="ed-bar">
-            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="ed-file">the-oldest-story.mp4</span>
-            <span class="ed-meta">1920 × 1080 · 30 fps · 2:36</span>
-          </div>
-          <div class="ed-body">
-            <div class="ed-player">
-              <img src="frame.jpg" width="1310" height="549" alt="A watercolour boy in round glasses holding a wand, with the caption: The same story humans have been telling for thousands of years." />
-              <div class="ed-controls" aria-hidden="true">
-                <svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>
-                <span>0:41</span><b><i></i></b><span>2:36</span>
-              </div>
-            </div>
-            <dl class="ed-panel">
-              <div><dt>Look</dt><dd>Explainer</dd></div>
-              <div><dt>Art style</dt><dd>Watercolour</dd></div>
-              <div><dt>Pictures</dt><dd>Generated</dd></div>
-              <div><dt>Voice</dt><dd>Local</dd></div>
-              <div><dt>Captions</dt><dd><mark>Word</mark> highlight</dd></div>
-              <div><dt>Music</dt><dd>Ambient</dd></div>
-            </dl>
-          </div>
-          <div class="ed-time" aria-hidden="true">
-            <div class="trk"><span>Pictures</span><div class="lane clips"><i style="flex:3"></i><i style="flex:2"></i><i class="on" style="flex:4"></i><i style="flex:2"></i><i style="flex:3"></i><i style="flex:5"></i></div></div>
-            <div class="trk"><span>Voice</span><div class="lane wave"></div></div>
-            <div class="trk"><span>Music</span><div class="lane music"></div></div>
-            <div class="head" style="left:calc(64px + (100% - 64px) * 0.263)"></div>
-          </div>
-        </figure>
+        <div class="reel">
+          <figure><video src="look-archive.mp4" poster="look-archive.jpg" width="450" height="800" muted loop playsinline preload="none" aria-label="A video made in the Dark Archive look"></video><figcaption>Dark Archive</figcaption></figure>
+          <figure><video src="look-documentary.mp4" poster="look-documentary.jpg" width="450" height="800" muted loop playsinline preload="none" aria-label="A video made in the Kinetic documentary look"></video><figcaption>Kinetic documentary</figcaption></figure>
+          <figure><video src="look-whiteboard.mp4" poster="look-whiteboard.jpg" width="450" height="800" muted loop playsinline preload="none" aria-label="A video made in the Whiteboard look"></video><figcaption>Whiteboard</figcaption></figure>
+          <figure><video src="look-painted.mp4" poster="look-painted.jpg" width="450" height="800" muted loop playsinline preload="none" aria-label="A video made in the Painted look"></video><figcaption>Painted</figcaption></figure>
+          <figure><video src="look-storybook.mp4" poster="look-storybook.jpg" width="450" height="800" muted loop playsinline preload="none" aria-label="A video made in the Illustrations look"></video><figcaption>Illustrations</figcaption></figure>
+        </div>
       </div>
 
       <section id="quick-start">
@@ -296,6 +251,7 @@
         <p>Clone the repository, install, check the machine, and open the app.</p>
         <div class="pre"><div class="bar"><span>terminal</span><button type="button" data-copy>Copy</button></div>
 <pre><span class="c"># clone and install</span>
+corepack enable
 git clone https://github.com/thebreezyanupam/breezematic-oss.git
 cd breezematic-oss
 pnpm install
@@ -306,9 +262,9 @@ pnpm cli doctor
 <span class="c"># open the app at http://localhost:4747/app</span>
 pnpm cli app</pre></div>
         <ol class="steps">
-          <li><b>Add keys if you want them.</b> Open <strong>Settings → Keys</strong>. Every key is optional; without any, BreezeMatic still renders, narrates with a local voice, and mixes.</li>
-          <li><b>Make a video.</b> On <strong>Create</strong>, type a topic, pick a look and a voice, and press <strong>Generate video</strong>.</li>
-          <li><b>Find it.</b> The finished MP4 lands in <code>out/</code> and in the <strong>Library</strong>.</li>
+          <li><b>Check your computer.</b> <strong>Settings → System</strong> lists what the app needs and how to add anything missing.</li>
+          <li><b>Make a video.</b> On <strong>Create</strong>, click a look, paste a script, and press <strong>Create</strong>. No account or key is needed.</li>
+          <li><b>Find it.</b> The finished MP4 is on the <strong>Videos</strong> page and in the <code>out/</code> folder.</li>
         </ol>
       </section>
 
@@ -323,43 +279,81 @@ pnpm cli app</pre></div>
             <tr><td>Chrome or Chromium</td><td>Remotion draws every frame in it.</td></tr>
           </tbody>
         </table></div>
-        <p>No GPU is needed. Models (the local voice, word timing, depth and pose) download on first use and are kept in the project folder.</p>
+        <p>No graphics card is needed. The voice, the word timing and the picture checker download on first use and are kept in the project folder.</p>
       </section>
 
       <section id="keys">
         <h2>Keys<a class="anchor" href="#keys" aria-label="Link to this section">#</a></h2>
-        <p>Each key switches one feature on. Add them in <strong>Settings → Keys</strong> — every row links to where you get it — or in <code>.env</code>. They are stored in <code>.local/keys.json</code> and take effect without a restart.</p>
+        <p>Every key is optional. Paste one into <strong>Settings → Keys</strong> and the app works out which company it belongs to. Keys stay on your computer, in <code>.local/keys.json</code>.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>Service</th><th>Turns on</th><th>Cost</th></tr></thead>
           <tbody>
-            <tr><td>Gemini</td><td>Script writing, art direction, the Gemini voices</td><td><span class="tag free">free tier</span></td></tr>
+            <tr><td>Gemini</td><td>Writes scripts, picks pictures and film, and adds the Gemini voices</td><td><span class="tag free">free tier</span></td></tr>
+            <tr><td>Claude or OpenAI</td><td>Writes scripts, and picks pictures and film</td><td><span class="tag paid">paid</span></td></tr>
+            <tr><td>Cloudflare</td><td>Draws the Illustrations look, and fills in where the free archives have no picture</td><td><span class="tag free">free plan</span></td></tr>
+            <tr><td>fal.ai</td><td>Pictures made for the video, about a third of a cent each</td><td><span class="tag paid">paid</span></td></tr>
             <tr><td>Pexels</td><td>Stock video clips</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Freesound</td><td>The sound-effect library</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Cloudflare</td><td>Generated pictures, about 130 a day</td><td><span class="tag free">free plan</span></td></tr>
-            <tr><td>fal.ai</td><td>Generated pictures and your cloned voice</td><td><span class="tag paid">paid</span></td></tr>
-            <tr><td>ElevenLabs</td><td>The most expressive voices</td><td><span class="tag paid">paid</span></td></tr>
-            <tr><td>Supabase</td><td>Optional sign-in and history synced between computers</td><td><span class="tag free">free tier</span></td></tr>
+            <tr><td>Freesound</td><td>More sound effects</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>ElevenLabs</td><td>More voices</td><td><span class="tag paid">paid</span></td></tr>
+            <tr><td>Supabase</td><td>Optional sign-in, and history synced between computers</td><td><span class="tag free">free tier</span></td></tr>
           </tbody>
         </table></div>
-        <div class="note"><span>↗</span><span><b>Moving computers?</b> <strong>Export keys</strong> in Settings saves them all as one <code>.env</code> file; <strong>Import keys</strong> puts them back.</span></div>
+        <p>For each short you choose who finds, draws and checks the pictures: your AI key, or your own computer for free. <strong>Settings → Spending</strong> shows what each part has cost, by the app's own estimate.</p>
+        <div class="note"><span>↗</span><span><b>Moving computers?</b> <code>pnpm cli keys export</code> saves every key as one file, and <code>pnpm cli keys import</code> puts them back.</span></div>
       </section>
 
       <section id="looks">
         <h2>Looks<a class="anchor" href="#looks" aria-label="Link to this section">#</a></h2>
-        <p>The look decides how a video is drawn. The topic, voice and timing work the same in all of them.</p>
+        <p>The look decides how a video is drawn. Short videos are vertical, 1080 × 1920, and come with five.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>Look</th><th>What it does</th><th>Cost</th></tr></thead>
           <tbody>
-            <tr><td>Painted</td><td>Every beat painted live in watercolour and ink while it is read, words handwritten underneath.</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Explainer</td><td>Pictures with camera moves; counters, charts, maps and definitions on the facts. Has an art style.</td><td><span class="tag">free or paid</span></td></tr>
-            <tr><td>Kinetic type</td><td>Large animated words over a photograph or clip, cut to the beat.</td><td><span class="tag">free or paid</span></td></tr>
-            <tr><td>Cinematic</td><td>Snap zooms, recuts, slow motion on the line that matters, a film grade.</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Stick figure</td><td>A character acts out each beat in a drawn world.</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Whiteboard</td><td>Writing and drawings appear under the pen.</td><td><span class="tag">free or paid</span></td></tr>
-            <tr><td>Storybook</td><td>An illustrated panel per beat, one character throughout.</td><td><span class="tag paid">paid</span></td></tr>
+            <tr><td>Dark Archive</td><td>Photocopied case files and dark 3D sets in turn, huge words behind the subject, captions hung on strings.</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>Kinetic documentary</td><td>Fast cuts on the words, cut-outs, big numbers and archive pictures. Made for reels.</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>Whiteboard</td><td>Handwriting and drawings appear under the pen.</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>Painted</td><td>Watercolour, painted live while it is read.</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>Illustrations</td><td>A drawn scene for every line. Needs a Cloudflare, Gemini or fal.ai key.</td><td><span class="tag">free or paid</span></td></tr>
           </tbody>
         </table></div>
-        <p>Long videos (16:9 essays and ambient readings) are under <strong>Create → Long video</strong>.</p>
+        <p>Each look has its own settings: a background effect (gradient, clouds, fluid, aurora or static), captions, sound effects, and an optional title on the video.</p>
+        <p><strong>Long</strong> videos are widescreen, in three looks: Cinematic, Storybook and Stick figure. Long also makes sleep stories.</p>
+      </section>
+
+      <section id="store">
+        <h2>Store and new styles<a class="anchor" href="#store" aria-label="Link to this section">#</a></h2>
+        <p>The <strong>Store</strong> lists every style. Choose which ones are on your home screen, and add your own in two ways.</p>
+        <ol class="steps">
+          <li><b>From a GitHub link.</b> A BreezeMatic style is added as it is, for free. Any other project is read by your AI key and matched to the closest look. Only settings are brought in, never code.</li>
+          <li><b>With Claude.</b> Describe the style or add a sample video, and press <strong>Open Claude Code</strong>. The Claude app opens on your project with the request already written. Press send, and the finished style shows up in the Store.</li>
+        </ol>
+        <p>Every added style is one folder in <code>styles/</code>, so your copy of the project can have new styles without any other file changing. <a href="https://github.com/thebreezyanupam/breezematic-oss/blob/main/styles/README.md">How a style is made</a>.</p>
+      </section>
+
+      <section id="the-app">
+        <h2>The app<a class="anchor" href="#the-app" aria-label="Link to this section">#</a></h2>
+        <figure class="shot"><img src="app.jpg" width="1600" height="1000" loading="lazy" alt="The Create page: the looks in a row with Kinetic documentary in front, and a box for the script underneath." /></figure>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Screen</th><th>What it is for</th></tr></thead>
+          <tbody>
+            <tr><td>Create</td><td>Choose a look, a voice, music and captions, and paste a script. You see the time left while a video is made, and a short report when it is done.</td></tr>
+            <tr><td>Videos</td><td>Everything you have made. Download it, change it in the editor, or post it to YouTube or a Facebook Page and see how it performs.</td></tr>
+            <tr><td>Store</td><td>Every style, and which ones are on your home screen.</td></tr>
+            <tr><td>Voices</td><td>Hear every voice, and copy your own from a short recording. It is free, reads English, and the recording stays on your computer.</td></tr>
+            <tr><td>Settings</td><td>Channels, keys, spending, the animation shown while a video is made, and a check of what the app needs.</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section id="scripts-and-ideas">
+        <h2>Scripts and ideas<a class="anchor" href="#scripts-and-ideas" aria-label="Link to this section">#</a></h2>
+        <p><strong>My script</strong> reads what you paste and keeps every word. <strong>Write it for me</strong> writes one from an idea, with an AI key.</p>
+        <p>If you have no idea yet, the app suggests topics and shows how many people are reading about each one on Wikipedia right now:</p>
+        <ul>
+          <li><strong>Rising now</strong> has topics getting more readers than usual.</li>
+          <li><strong>Good any time</strong> has strong topics that do not depend on the news.</li>
+          <li><strong>Anniversaries</strong> has events with a date coming up.</li>
+          <li><strong>Brainstorm with AI</strong> comes up with new ones from whatever you have in mind.</li>
+        </ul>
       </section>
 
       <section id="how-it-works">
@@ -367,40 +361,14 @@ pnpm cli app</pre></div>
         <p>Every video passes through the same stages, and every stage reads one file — the beat sheet — that you can open and edit.</p>
         <ol class="steps">
           <li><b>Script.</b> Written from your topic, or your own text split into beats.</li>
-          <li><b>Voice.</b> Local and free, or Gemini, ElevenLabs, or your own cloned voice.</li>
+          <li><b>Voice.</b> Free on your computer, your own copied voice included, or from Gemini or ElevenLabs.</li>
           <li><b>Timing.</b> whisper.cpp pins every word to the moment it is said.</li>
           <li><b>Plan.</b> Cuts, emphasis and layout written to <code>work/&lt;slug&gt;/beatsheet.json</code>.</li>
-          <li><b>Pictures.</b> Openly licensed photos and clips, generated stills, or painted scenes.</li>
+          <li><b>Pictures.</b> Photos and film from free archives, checked against each line, or pictures drawn for it.</li>
           <li><b>Render.</b> Remotion draws 1080 × 1920 at 30 fps; type is measured so it never clips.</li>
           <li><b>Mix.</b> Music ducked under the voice, sound on the cuts, mastered to −14 LUFS.</li>
           <li><b>Publish.</b> Optional, to YouTube or a Facebook Page, with a drafted description.</li>
         </ol>
-      </section>
-
-      <section id="the-app">
-        <h2>The app<a class="anchor" href="#the-app" aria-label="Link to this section">#</a></h2>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Screen</th><th>What it is for</th></tr></thead>
-          <tbody>
-            <tr><td>Create</td><td>Short video (9:16) or long video (16:9): topic, look, voice and reader.</td></tr>
-            <tr><td>Library</td><td>Everything you have made, filtered by short or long form and where it was posted.</td></tr>
-            <tr><td>Presets</td><td>Saved settings — look, pictures, voice, captions, music — to reuse. Never a topic or script.</td></tr>
-            <tr><td>Voices</td><td>Record a clip to clone your own voice.</td></tr>
-            <tr><td>Performance</td><td>Views, likes and comments of what you posted, in charts.</td></tr>
-            <tr><td>Spending</td><td>What paid services cost, by week and by kind, and your limits.</td></tr>
-            <tr><td>Settings</td><td>Keys, connected channels, and delete everything.</td></tr>
-          </tbody>
-        </table></div>
-      </section>
-
-      <section id="your-own-script">
-        <h2>Your own script<a class="anchor" href="#your-own-script" aria-label="Link to this section">#</a></h2>
-        <p>Paste a script under <strong>Create → Advanced</strong>. <strong>Make video-ready</strong> splits it into beats without changing a word.</p>
-        <ul>
-          <li><strong>Trim to under a minute</strong> drops whole sentences from the middle if it runs long.</li>
-          <li><strong>Keep every word</strong> splits it into beats and drops nothing, however long it runs.</li>
-        </ul>
-        <p>Script tone is switched off while your own script is pasted — it is read as written.</p>
       </section>
 
       <section id="command-line">
@@ -435,10 +403,11 @@ pnpm cli mix --topic "How honeybees make honey"</pre></div>
             <tr><td><code>work/</code></td><td>Projects: scripts, beat sheets, narration, pictures, credits.</td></tr>
             <tr><td><code>out/</code></td><td>Finished MP4s.</td></tr>
             <tr><td><code>.local/</code></td><td>Your keys and the local database of history and preferences.</td></tr>
+            <tr><td><code>styles/</code></td><td>The styles you have added.</td></tr>
             <tr><td><code>.cache/</code></td><td>Saved stage results and channel connections.</td></tr>
           </tbody>
         </table></div>
-        <p>The app listens on <code>localhost</code> only and refuses requests from other websites. <strong>Settings → Delete everything</strong> removes what you choose, for good.</p>
+        <p>The app listens on <code>localhost</code> only and refuses requests from other websites. Pictures are searched for online, and a key you add sends what it needs to that company.</p>
       </section>
 
       <section id="license">
@@ -446,6 +415,7 @@ pnpm cli mix --topic "How honeybees make honey"</pre></div>
         <p>BreezeMatic is free software under the <strong>GNU AGPL v3</strong>, with an additional permission for use with Remotion.</p>
         <div class="note"><span>!</span><span><b>Remotion has its own licence.</b> It is free for individuals, non-profits and companies of up to three people; larger companies need a <a href="https://www.remotion.dev/license">company licence</a>.</span></div>
         <p>Fonts, icons and every dependency's licence are listed in <code>THIRD_PARTY_NOTICES.md</code>. Pictures, footage, music and sounds fetched for a video keep their own licences; credits are written next to each video.</p>
+        <p class="credit">Photos in the sample videos on this page: <a href="https://commons.wikimedia.org/wiki/File:Boston_Back_Bay_reflection.jpg">Boston Back Bay reflection</a> by Robbie Shade and <a href="https://commons.wikimedia.org/wiki/File:Monotrilho_de_SP_(2).jpg">Monotrilho de SP (2)</a> by Governo de São Paulo, both <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped and recoloured. Drawings in Painted are based on icons from <a href="https://game-icons.net">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The others are in the public domain or drawn by AI.</p>
       </section>
 
       <div class="foot">
@@ -475,6 +445,14 @@ pnpm cli mix --topic "How honeybees make honey"</pre></div>
   };
   addEventListener('scroll', mark, { passive: true });
   mark();
+
+  // A sample plays only while it can be seen, and not for anyone who has asked for less movement.
+  const clips = document.querySelectorAll('.reel video');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) clips.forEach((clip) => { clip.controls = true; });
+  else {
+    const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => { if (isIntersecting) target.play().catch(() => {}); else target.pause(); }), { threshold: 0.25 });
+    clips.forEach((clip) => seen.observe(clip));
+  }
 
   // On small screens the sidebar is a drawer.
   const menu = document.getElementById('menu');

@@ -17,7 +17,7 @@ someone else, and under what terms.
 | JetBrains Mono | `src/remotion/fonts/jetbrains-mono-*.woff2` | SIL OFL 1.1 | The JetBrains Mono Project Authors — [licence](licenses/OFL-1.1-jetbrains-mono.txt) |
 | Noto Sans Devanagari | `src/remotion/fonts/noto-sans-devanagari-*.woff2` | SIL OFL 1.1 | The Noto Project Authors — [licence](licenses/OFL-1.1-noto-sans-devanagari.txt) |
 | War icons (silhouettes) | `src/remotion/war/icons.ts` | CC BY 3.0 (a few CC0) | game-icons.net — icons by Lorc, Delapouite and the other artists named on each icon in the file. https://game-icons.net |
-| Website picture | `web/frame.jpg`, `src/web/frame.jpg` | — | A frame from a video made with BreezeMatic. |
+| Website pictures | `web/app.jpg`, `src/web/app.jpg`, `web/look-*` | — | The app, and the sample videos from `src/app/assets`, credited below. |
 
 ## Used at run time (installed from npm or downloaded, not contained here)
 
@@ -38,7 +38,8 @@ someone else, and under what terms.
 | "Boston 1919 molasses disaster - el train structure", unknown author, photocopied in `src/app/assets/look-archive.*` | public domain | https://commons.wikimedia.org/wiki/File:Boston_1919_molasses_disaster_-_el_train_structure.jpg |
 | "Monotrilho de SP (2)", Governo de São Paulo, cut out and toned in `src/app/assets/look-archive.*` | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Monotrilho_de_SP_(2).jpg |
 | "Forest Hills El 1910", unknown author, cut out and photocopied in `src/app/assets/look-archive.*` | public domain | https://commons.wikimedia.org/wiki/File:Forest_Hills_El_1910.jpg |
-| "Boston Back Bay reflection", Robbie Shade, toned in `src/app/assets/look-archive.*` | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Boston_Back_Bay_reflection.jpg |
+| "Boston Back Bay reflection", Robbie Shade, cropped and toned in `src/app/assets/look-archive.*` and `look-documentary.*` | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Boston_Back_Bay_reflection.jpg |
+| Pictures in `src/app/assets/look-storybook.*` | — | drawn by AI for the video (FLUX.1 [schnell]) |
 | Octopus drawing in `src/app/assets/look-painted.jpg` | CC BY 3.0 | game-icons.net |
 | whisper.cpp | MIT | built on first use |
 | game-icons.net (full set, painted mode) | CC BY 3.0 | downloaded on first use; each video's credits are written next to it |

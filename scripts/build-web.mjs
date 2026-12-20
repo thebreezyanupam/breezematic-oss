@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
  * patched -- the app's local page signs people in, and this one never does.
  *
  *   src/web/index.html   the page
- *   src/web/frame.jpg    a frame from a BreezeMatic video, shown in the editor
+ *   src/web/app.jpg      the Create page
+ *   look-*.mp4, .jpg     the app's own samples, one for each look
  *   font.woff2           Inter, the one typeface
  */
 
@@ -22,7 +23,10 @@ const OUT = path.join(ROOT, 'web');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 fs.copyFileSync(path.join(SRC, 'index.html'), path.join(OUT, 'index.html'));
-fs.copyFileSync(path.join(SRC, 'frame.jpg'), path.join(OUT, 'frame.jpg'));
+fs.copyFileSync(path.join(SRC, 'app.jpg'), path.join(OUT, 'app.jpg'));
+for (const look of ['archive', 'documentary', 'whiteboard', 'painted', 'storybook']) {
+  for (const type of ['mp4', 'jpg']) fs.copyFileSync(path.join(ROOT, 'src', 'app', 'assets', `look-${look}.${type}`), path.join(OUT, `look-${look}.${type}`));
+}
 fs.copyFileSync(FONT, path.join(OUT, 'font.woff2'));
 
 for (const name of fs.readdirSync(OUT)) {
