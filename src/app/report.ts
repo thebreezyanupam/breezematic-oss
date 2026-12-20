@@ -4,7 +4,8 @@ import { beatSheetPath, dirs, workDir } from '../config.js';
 import { readJson, writeJsonAtomic } from '../json.js';
 import { log } from '../log.js';
 import { beatWords, parseBeatSheet } from '../schema.js';
-import { spentSince } from '../spend.js';
+import { takeNotes } from '../engines.js';
+import { spendingSince, spentSince } from '../spend.js';
 
 /**
  * What making a video came to: how long it took and where the time went, and
@@ -22,6 +23,10 @@ export type Report = {
   clips: number | null;
   bytes: number | null;
   usd: number;
+  /** Where the money went. Missing from reports made before this was kept. */
+  spending?: { purpose: string; usd: number; calls: number }[];
+  /** Anything about the video worth knowing. */
+  notes?: string[];
 };
 
 const FILE = (slug: string): string => path.join(workDir(slug), 'report.json');
@@ -45,6 +50,8 @@ export function writeReport(run: { slug: string; kind: string; startedMs: number
       clips: sheet === null ? null : clips,
       bytes: short && fs.existsSync(video) ? fs.statSync(video).size : null,
       usd: spentSince(run.slug, run.startedMs),
+      spending: spendingSince(run.slug, run.startedMs),
+      notes: takeNotes(),
     };
     writeJsonAtomic(FILE(run.slug), report);
   } catch (error) {

@@ -51,7 +51,8 @@ import { directStickman } from './action.js';
 import { phrasesOf, timedWar } from './stickworld.js';
 
 import { paintSettings, type StickBeat, type StickWorld } from './stickworld.js';
-import { ART_DIRECTION as STORY_ART, canDrawPanels, generatePanels } from './storybook.js';
+import { addNote, engines } from '../engines.js';
+import { ART_DIRECTION as STORY_ART, canDrawPanels, drawers, generatePanels, type Drawer } from './storybook.js';
 import { directGraphics } from './graphics.js';
 import { directPainting, writePaintCredits } from './paintdirect.js';
 import { readConnection } from '../providers/youtube.js';
@@ -205,6 +206,70 @@ export function pictureChoicesPath(slug: string): string {
  * search: when the check could not run, or found no subject and there is a
  * model to ask instead.
  */
+type Lines = { topic: string; script: string; beatTexts: readonly string[]; seed: number; force: boolean };
+
+/** What a drawn picture is made of, where it has to sit among photographs and film. */
+const FILM_STILL: Record<string, string> = {
+  archive: 'Cinematic film still: photographic, one hard light in deep shadow, muted cold colour with a little warm light, fine film grain',
+  documentary: 'Cinematic documentary photograph: natural directional light, rich real texture, restrained colour, shallow depth of field',
+};
+
+/** Who was asked to draw, if they can. A choice that cannot be carried out is said, not swapped for another bill. */
+function chosenDrawer(): Drawer | undefined {
+  const { maker } = engines();
+  if (maker === 'auto' || maker === 'archives') return undefined;
+  if (!drawers().includes(maker)) throw new Error(`Pictures cannot be drawn with ${DRAWER_NAMES[maker]}: its key is missing or not right. Check it in Settings, or choose another way to get pictures.`);
+  return maker;
+}
+const DRAWER_NAMES: Record<Drawer, string> = { cloudflare: 'Cloudflare', gemini: 'Gemini', fal: 'fal.ai' };
+
+/** A video that is meant to be pictures does not get finished without them. */
+function enoughDrawn(images: readonly (BeatImage | null)[], texts: readonly string[], problem: string | undefined): void {
+  const wanted = texts.filter((text) => text.trim() !== '').length;
+  const drawn = images.filter((image) => image !== null).length;
+  if (drawn * 2 < wanted) {
+    throw new Error(`only ${drawn} of ${wanted} pictures could be drawn, so it was stopped${problem === undefined ? '' : `. The reason: ${problem}`}`);
+  }
+  if (drawn < wanted) addNote(`${wanted - drawn} of ${wanted} pictures could not be drawn.`);
+}
+
+async function drawnPictures(options: Lines & { mode: string }, drawer: Drawer): Promise<{ images: (BeatImage | null)[]; problem?: string }> {
+  return generatePanels({
+    topic: options.topic, script: options.script, beatTexts: options.beatTexts, seed: options.seed, force: options.force, drawer,
+    ...(drawer === 'gemini' ? { memory: options.topic, memoryVariant: options.mode } : {}),
+    // The archive shows its pictures in a wide frame, where a tall drawing loses its head.
+    frame: { ...(options.mode === 'archive' ? { width: 1472, height: 832, orientation: 'landscape' as const } : { width: 832, height: 1472, orientation: 'portrait' as const }), kind: 'short', medium: FILM_STILL[options.mode] ?? FILM_STILL['documentary']! },
+  });
+}
+
+/**
+ * The pictures of a documentary: real ones, drawn ones, or real ones with the
+ * gaps drawn. A subject somebody made up has no photographs, and is drawn
+ * whole rather than illustrated with whatever shares a word with it.
+ */
+async function reelPictures(options: Lines & { mode: string; beatMs: readonly number[]; slug: string }): Promise<(BeatImage | null)[] | null> {
+  const chosen = chosenDrawer();
+  if (chosen !== undefined) {
+    const { images, problem } = await drawnPictures(options, chosen);
+    enoughDrawn(images, options.beatTexts, problem);
+    return images;
+  }
+  const free = engines().maker === 'auto' && drawers().includes('cloudflare');
+  let madeUp = false;
+  const found = await stockPictures({ ...options, invented: () => { madeUp = true; return free; } });
+  if (madeUp && !free) {
+    addNote('This subject is made up, so free archives have few real pictures of it. For pictures that match, choose drawn pictures and make it again.');
+  }
+  if (!free) return found;
+  const images = found ?? options.beatTexts.map(() => null);
+  const gaps = options.beatTexts.map((text, index) => (images[index] == null ? text : ''));
+  if (gaps.every((text) => text.trim() === '')) return images;
+  const { images: drawn, problem } = await drawnPictures({ ...options, beatTexts: gaps }, 'cloudflare');
+  if (problem !== undefined) addNote(`Some pictures could not be drawn: ${problem}`);
+  const all = images.map((image, index) => image ?? drawn[index] ?? null);
+  return all.some((image) => image !== null) ? all : null;
+}
+
 async function stockPictures(options: {
   topic: string;
   script: string;
@@ -212,9 +277,11 @@ async function stockPictures(options: {
   beatMs: readonly number[];
   force: boolean;
   slug: string;
+  invented?: () => boolean;
 }): Promise<(BeatImage | null)[] | null> {
   const matched = await matchedImages(options);
   if (matched === null) return null;
+  if (matched.stopped === true) return matched.images;
   if (matched.choices.length === 0 && hasModel()) return null;
   writeJsonAtomic(pictureChoicesPath(options.slug), matched.choices);
   const empty = matched.images.filter((image) => image === null).length;
@@ -401,7 +468,10 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   // Nothing below is cheap, and a missing key for the pictures is the operator's
   // to fix. Fail before a minute of narration has been synthesised for a video
   // that would come out with no images in it.
+  const drawer = mode === 'storybook' || isReel(mode) ? chosenDrawer() : undefined;
   if (imagery !== 'off' && (mode === 'storybook' ? !canDrawPanels() : imageSource === 'ai')) assertImageProvider();
+  // Gemini charges for every picture, so it only ever draws when it was chosen.
+  if (mode === 'storybook' && drawer === undefined && drawers()[0] === 'gemini') throw new Error('Choose who draws the pictures first. Gemini can, for about 4 cents each, or a Cloudflare key draws them free.');
   if (imagery !== 'off' && imageSource === 'ai-free') assertFreeImageProvider();
 
   // A cut into a photograph is still a cut, so this is a warning rather than a
@@ -570,7 +640,8 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     const supplied = chooseOwn(slug, panelTexts.length);
     const found = supplied;
 
-    const { images: drawn } = await generatePanels({
+    const { images: drawn, problem } = await generatePanels({
+      ...(drawer === undefined ? {} : { drawer, ...(drawer === 'gemini' ? { memory: subject, memoryVariant: options.artStyle ?? 'auto' } : {}) }),
       topic: subject,
       script: script.fullText,
       // A beat that already has a picture is not drawn, and not paid for.
@@ -581,6 +652,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     });
 
     const panels = panelTexts.map((_, index) => found[index] ?? drawn[index] ?? null);
+    enoughDrawn(panels, panelTexts, problem);
     writeCredits(slug, panels);
     return {
       ...planned,
@@ -709,7 +781,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
               force: options.force,
               longestBeatMs: longestBeat(planned.sheet),
             })
-          : await stockPictures({ topic: subject, script: script.fullText, beatTexts, beatMs: planned.sheet.beats.map((beat) => beat.endMs - beat.startMs), force: options.force, slug }) ??
+          : await (reel === null ? stockPictures : reelPictures)({ topic: subject, script: script.fullText, beatTexts, beatMs: planned.sheet.beats.map((beat) => beat.endMs - beat.startMs), force: options.force, slug, seed, mode }) ??
             await chooseImages({
               topic: subject,
               seed,

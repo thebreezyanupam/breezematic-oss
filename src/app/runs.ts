@@ -38,6 +38,7 @@ import type { Vertical } from '../stages/essay.js';
 import type { AmbienceName } from '../stages/ambience.js';
 import { generateSketches } from '../stages/sketch.js';
 import { recordProject, recordRender } from '../supabase/account.js';
+import { clearNotes, setEngines, type Engines } from '../engines.js';
 import { setSpendContext } from '../spend.js';
 
 /** 'make' is plan then produce in one go: what the app's one button does. */
@@ -185,6 +186,8 @@ export type StartOptions = {
   tone?: string;
   imagery?: ImageryMode;
   imageSource?: ImageSource;
+  /** Who finds, checks and draws the pictures. */
+  engines?: Partial<Engines>;
   imageCount?: number;
   style?: StyleName;
 };
@@ -775,6 +778,8 @@ function pump(): void {
   const startedMs = Date.now();
   // Everything a provider charges for from here on belongs to this video.
   setSpendContext(next.slug);
+  setEngines(next.options.engines ?? {});
+  clearNotes();
 
   next.eta = new Eta({
     kind: next.kind, look: next.options.mode ?? next.options.look ?? '', engine: next.options.ttsProvider ?? 'kokoro',

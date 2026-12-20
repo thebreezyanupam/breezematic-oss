@@ -28,12 +28,16 @@ const RETRY_DELAYS_MS = [2_000, 6_000];
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** An account ID is 32 letters and digits. Anything else saved as one is another secret, pasted in the wrong box. */
+export const isAccountId = (value: string | undefined): value is string => value !== undefined && /^[0-9a-f]{32}$/i.test(value);
+
 export function isConfigured(): boolean {
-  return env.CLOUDFLARE_ACCOUNT_ID !== undefined && env.CLOUDFLARE_API_TOKEN !== undefined;
+  return isAccountId(env.CLOUDFLARE_ACCOUNT_ID) && env.CLOUDFLARE_API_TOKEN !== undefined;
 }
 
 export function assertConfigured(): void {
   if (env.CLOUDFLARE_ACCOUNT_ID === undefined) throw new MissingApiKeyError('CLOUDFLARE_ACCOUNT_ID');
+  if (!isAccountId(env.CLOUDFLARE_ACCOUNT_ID)) throw new Error('The Cloudflare account ID saved in Settings is not an account ID. Copy the 32-character one from the Workers AI page');
   if (env.CLOUDFLARE_API_TOKEN === undefined) throw new MissingApiKeyError('CLOUDFLARE_API_TOKEN');
 }
 
@@ -41,7 +45,8 @@ export async function generateImage(request: FluxRequest): Promise<FluxResult> {
   assertConfigured();
   const url = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${CLOUDFLARE_IMAGE_MODEL}`;
   // The prompt limit is 2,048 characters; the prompt writer stays well under it.
-  const body = JSON.stringify({ prompt: request.prompt.slice(0, 2048), steps: STEPS, seed: request.seed % 4_294_967_296 });
+  // No seed: the service stopped taking one, and refuses the whole request over it.
+  const body = JSON.stringify({ prompt: request.prompt.slice(0, 2048), steps: STEPS });
 
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(url, {
@@ -61,7 +66,7 @@ export async function generateImage(request: FluxRequest): Promise<FluxResult> {
       }
       if (response.status === 429) throw new Error('Cloudflare free allowance used up for today (it resets at 00:00 UTC)');
       if (response.status === 401 || response.status === 403) throw new Error('Cloudflare refused the token: it needs the "Workers AI" permission');
-      throw new Error(`Cloudflare Workers AI ${response.status}: ${text}`);
+      throw new Error(`Cloudflare Workers AI ${response.status}: ${text.replaceAll(env.CLOUDFLARE_ACCOUNT_ID!, 'your account')}`);
     }
     const json = (await response.json()) as { result?: { image?: string }; success?: boolean; errors?: { message?: string }[] };
     const b64 = json.result?.image;

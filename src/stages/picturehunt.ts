@@ -24,7 +24,7 @@ export type Wanted = { see: string; search: string[]; old: boolean };
 export type Seen = { candidate: Candidate; score: number };
 type Want = { clips: boolean; old: boolean; first: boolean };
 
-const VERSION = 8;
+const VERSION = 9;
 /** Lines read in one question. A short is always one; a long video is a few. */
 const PLAN_LINES = 40;
 const LOOK_LINES = 16;
@@ -40,17 +40,22 @@ const PER_SEARCH = 24;
 export const PER_LINE = 6;
 const GOOD = 6;
 /** Below this the picture is not of what the line says. */
-export const USABLE = 5;
+export const USABLE = 6;
+/** The bar for a subject no archive can have: only a picture that plainly works is better than none. */
+const INVENTED_USABLE = 7.5;
 
 const quoted = (text: string): string => `"""\n${text.slice(0, 14_000)}\n"""`;
 
 /** Candidates are known by their thumbnail's address; ones without never get this far. */
 export const idOf = (candidate: Candidate): string => candidate.thumb ?? candidate.title;
 
-async function planPart(topic: string, script: string, lines: readonly string[]): Promise<Wanted[]> {
+type Plan = { wanted: Wanted[]; invented: boolean };
+
+async function planPart(topic: string, script: string, lines: readonly string[]): Promise<Plan> {
   const count = Math.min(SEARCHES, Math.max(3, Math.ceil(lines.length / 2)));
-  const { value } = await cache.json<Wanted[]>('picture-plan', { v: VERSION, model: MODELS.llm.script, topic, script, lines }, async () => {
+  const { value } = await cache.json<Plan>('picture-plan', { v: VERSION, model: MODELS.llm.script, topic, script, lines }, async () => {
     const response = await generate({
+      purpose: 'Choosing what to search for',
       model: MODELS.llm.script,
       systemInstruction: 'You are the picture editor of a documentary channel. You decide what is on screen while each line is spoken, using photographs and film clips from free archives. You return JSON only.',
       prompt: `A video titled "${topic}". The whole narration:
@@ -59,7 +64,9 @@ ${quoted(script)}
 The lines that each need a picture:
 ${lines.map((line, i) => `${i + 1}. ${line.trim() === '' ? '(none)' : line}`).join('\n')}
 
-First choose searches: exactly ${count} of them, one to three words each, all different. Each names a thing an encyclopedia has an article on: the real person, species, place, machine or event when the line is about one ("spiral galaxy", "Hubble telescope", "toy balloon"), never a description of a scene. The first is the video's own subject, by the name an encyclopedia gives it. Together they should cover every line.
+First say whether the video is about something invented: true when its subject is a character, power, place or event from a story, a film, a game, anime or comics, which no archive has photographs of. False for real people, places, science and history.
+
+Then choose searches: exactly ${count} of them, one to three words each, all different. Each names a thing an encyclopedia has an article on: the real person, species, place, machine or event when the line is about one ("spiral galaxy", "Hubble telescope", "toy balloon"), never a description of a scene. The first is the video's own subject, by the name an encyclopedia gives it. Together they should cover every line.
 
 Then for every line, in order, return:
 - line: its number.
@@ -81,6 +88,7 @@ Rules:
       responseSchema: {
         type: 'object',
         properties: {
+          invented: { type: 'boolean' },
           searches: { type: 'array', items: { type: 'string' } },
           lines: {
             type: 'array',
@@ -96,15 +104,15 @@ Rules:
             },
           },
         },
-        required: ['searches', 'lines'],
+        required: ['invented', 'searches', 'lines'],
       },
     });
     type Answer = { line?: number; see?: string; search?: unknown[]; old?: boolean };
-    const plan = JSON.parse(response.text) as { searches?: unknown[]; lines?: Answer[] };
+    const plan = JSON.parse(response.text) as { invented?: boolean; searches?: unknown[]; lines?: Answer[] };
     const answered = plan.lines ?? [];
     const searches = (plan.searches ?? []).map((query) => (typeof query === 'string' ? query.replace(/["']/g, '').trim().slice(0, 60) : '')).slice(0, count);
     const byLine = new Map(answered.map((each) => [each.line, each]));
-    return lines.map((line, i) => {
+    const wanted = lines.map((line, i) => {
       const each = byLine.get(i + 1);
       const search = (each?.search ?? [])
         .map((number) => searches[Number(number) - 1] ?? '')
@@ -112,6 +120,7 @@ Rules:
         .slice(0, 2);
       return { see: each?.see?.trim() || line, search: search.length === 0 ? [searches[0] || topic.slice(0, 60)] : search, old: each?.old === true };
     });
+    return { wanted, invented: plan.invented === true };
   });
   return value;
 }
@@ -177,6 +186,7 @@ async function look(topic: string, rows: readonly Row[]): Promise<Look[]> {
       );
     }
     const response = await generate({
+      purpose: 'Checking the pictures',
       model: MODELS.llm.script,
       systemInstruction: 'You are the picture editor of a documentary channel, choosing from contact sheets. You judge what is actually visible in each picture. You return JSON only.',
       prompt: `The video is "${topic}". Each row of the sheets holds the pictures found for one line. Every picture has its number in a yellow box; "film" marks a frame from a moving clip.
@@ -290,12 +300,25 @@ export async function huntPictures(options: {
   thumbnail: (candidate: Candidate) => Promise<Buffer>;
   /** How a picture looks to the local model, remembered between videos. */
   vector: (candidate: Candidate) => Promise<number[]>;
-}): Promise<{ lines: Seen[][]; all: Candidate[] }> {
+  /** Read the script here instead: what each line should show and be searched for. */
+  plan?: () => Promise<Wanted[]>;
+  /** Judge the pictures on this computer instead of asking the model. */
+  judgeHere?: boolean;
+  /** Told that the subject is invented. True stops the search: somebody else will draw it. */
+  invented?: () => boolean;
+}): Promise<{ lines: Seen[][]; all: Candidate[]; stopped: boolean }> {
   const { topic, script, beatTexts, clips } = options;
   const wanted: Wanted[] = [];
-  for (let from = 0; from < beatTexts.length; from += PLAN_LINES) {
-    wanted.push(...(await planPart(topic, script, beatTexts.slice(from, from + PLAN_LINES))));
+  let invented = false;
+  if (options.plan !== undefined) wanted.push(...(await options.plan()));
+  else {
+    for (let from = 0; from < beatTexts.length; from += PLAN_LINES) {
+      const part = await planPart(topic, script, beatTexts.slice(from, from + PLAN_LINES));
+      wanted.push(...part.wanted);
+      invented ||= part.invented;
+    }
   }
+  if (invented && options.invented?.() === true) return { lines: beatTexts.map(() => []), all: [], stopped: true };
   const live = beatTexts.flatMap((text, index) => (text.trim() === '' ? [] : [index]));
 
   const model = await clip();
@@ -386,7 +409,17 @@ export async function huntPictures(options: {
     reportProgress(0.75);
     const unsure: { index: number; again: string }[] = [];
     const parts = Array.from({ length: Math.ceil(rows.length / LOOK_LINES) }, (_, i) => rows.slice(i * LOOK_LINES, (i + 1) * LOOK_LINES));
-    const answers = await Promise.all(parts.map((part) => look(topic, part)));
+    const judge = async (part: Row[]): Promise<Look[]> => part.map((row) => ({
+      best: row.tiles
+        .map(({ number: at, candidate }) => {
+          const fit = similarity(vectors.get(idOf(candidate))!, sees[row.index]!);
+          return { number: at, score: fit >= 0.28 ? 8 : fit >= 0.255 ? 6.5 : 3 };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 3),
+      again: '',
+    }));
+    const answers = await Promise.all(parts.map((part) => (options.judgeHere === true ? judge(part) : look(topic, part))));
     for (const [n, part] of parts.entries()) {
       const looked = answers[n]!;
       for (const [i, row] of part.entries()) {
@@ -412,8 +445,9 @@ export async function huntPictures(options: {
     await round(retry.map((line) => ({ index: line.index, queries: [line.again] })));
   }
 
+  if (invented) results.forEach((each, index) => { results[index] = each.filter((pick) => pick.score >= INVENTED_USABLE); });
   const good = new Map<string, Candidate>();
   for (const { candidate } of results.flat().sort((a, b) => b.score - a.score)) good.set(idOf(candidate), candidate);
   log.info(`pictures: looked at ${vectors.size}, chose for ${results.filter((each) => (each[0]?.score ?? 0) >= USABLE).length} of ${live.length} lines`);
-  return { lines: results, all: [...good.values()] };
+  return { lines: results, all: [...good.values()], stopped: false };
 }

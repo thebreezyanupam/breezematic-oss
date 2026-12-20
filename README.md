@@ -43,7 +43,7 @@ With Docker: `docker compose build`, then `docker compose up app`.
 | **Kinetic documentary** | fast cuts on the words, cut-outs, big numbers and archive pictures, made for reels |
 | **Whiteboard** | handwriting and drawings |
 | **Painted** | watercolour, painted live |
-| **Illustrations** | a drawn scene for every line (needs a Cloudflare or fal.ai key) |
+| **Illustrations** | a drawn scene for every line (needs a Cloudflare, Gemini or fal.ai key) |
 
 Each look has its own **Style settings**: a background effect (gradient, clouds, fluid, aurora or
 static) and its strength, captions, sound effects and their volume. A title on the video is optional.
@@ -78,7 +78,7 @@ company it belongs to.
 |---|---|
 | **Gemini**, **Claude** or **OpenAI** | writes scripts from an idea and picks the pictures and film; any one is enough |
 | **fal.ai** | pictures made for the video instead of found, about 2¢ for a short |
-| **Cloudflare** | draws the Illustrations look |
+| **Cloudflare** | draws the Illustrations look, and fills in where the free archives have no picture |
 | **Pexels**, **ElevenLabs**, **Freesound** | stock footage, more voices, more sound effects |
 
 With more than one AI key, Gemini is asked first, then Claude, then OpenAI, and the next one

@@ -46,6 +46,9 @@ const GUARDS = [
   'no watermark, no signature, no logo, no borders, no panel frames.',
 ].join(' ');
 
+/** The free model draws hands with six fingers and signs in no language, so it is kept away from both. */
+const PLAIN_GUARDS = 'Hands out of frame or in pockets. The whole head is in the picture. No signs, no shop fronts, no posters.';
+
 /**
  * What each named style asks the image model for.
  *
@@ -352,6 +355,7 @@ async function writePanels(options: {
       },
       async () => {
         const response = await generate({
+          purpose: 'Describing the drawings',
           model: MODELS.llm.script,
           systemInstruction:
             'You art-direct illustrated short videos. You return JSON and nothing else. ' +
@@ -400,8 +404,14 @@ async function writePanels(options: {
   }
 }
 
-/** Panels are drawn by the paid model when there is a key for it, or on Cloudflare's free plan. */
-export const canDrawPanels = (): boolean => paidConfigured() || freeConfigured();
+export type Drawer = 'cloudflare' | 'gemini' | 'fal';
+/** Who can draw with the keys there are, the one to use without being asked first. */
+export const drawers = (): Drawer[] => [
+  ...(paidConfigured() ? ['fal' as const] : []),
+  ...(freeConfigured() ? ['cloudflare' as const] : []),
+  ...(canDrawWithReferences() ? ['gemini' as const] : []),
+];
+export const canDrawPanels = (): boolean => drawers().length > 0;
 
 /**
  * One illustration per beat. Never throws into the pipeline: a panel that fails
@@ -431,6 +441,8 @@ export async function generatePanels(options: {
   memoryVariant?: string;
   /** Which model draws. Defaults to gemini when there is a memory, flux without. */
   engine?: ImageEngine;
+  /** Who draws, when somebody chose. Only this one is asked, so nothing is paid for that was not agreed to. */
+  drawer?: Drawer;
   /**
    * The passage of the book each beat is about, in the same order as the
    * beats, with null where the beat is about no particular scene. Given
@@ -445,6 +457,8 @@ export async function generatePanels(options: {
   usd: number;
   cast: CastMember[];
   sheets: Sheet[];
+  /** Why the last picture that failed did. */
+  problem?: string;
 }> {
   const none = options.beatTexts.map(() => null);
   if (!canDrawPanels()) {
@@ -454,9 +468,15 @@ export async function generatePanels(options: {
   const width = options.frame?.width ?? WIDTH;
   const height = options.frame?.height ?? HEIGHT;
 
-  const paid = paidConfigured();
+  const { drawer } = options;
+  const paid = drawer === undefined ? paidConfigured() : drawer === 'fal';
   const model = paid ? env.FLUX_MODEL : CLOUDFLARE_IMAGE_MODEL;
-  const generateImage = paid ? generatePaid : generateFree;
+  const generateImage = drawer === 'gemini'
+    ? (): never => { throw new Error(refused || 'Gemini could not draw it'); }
+    : paid ? generatePaid : generateFree;
+  let refused = '';
+  let problem = '';
+  let failures = 0;
 
   cache.setForce(options.force);
   fs.mkdirSync(IMAGE_DIR, { recursive: true });
@@ -487,9 +507,9 @@ export async function generatePanels(options: {
    * drawn at all, and memoised, so forty panels of Gregor cost one sheet.
    */
   const sheets = new Map<string, Sheet | null>();
-  const medium = options.frame?.medium.replace(/[.\s]+$/, '') ?? '';
+  const medium = (options.frame?.medium ?? (drawer === 'gemini' ? (ART_DIRECTION[options.art ?? 'auto'] ?? look) : '')).replace(/[.\s]+$/, '');
   const engine: ImageEngine = options.engine ?? (options.memory !== undefined ? 'gemini' : 'flux');
-  const canReference = options.frame !== undefined && canDrawWithReferences();
+  const canReference = drawer === undefined ? options.frame !== undefined && canDrawWithReferences() : drawer === 'gemini';
   const useMemory = options.memory !== undefined && canReference && engine !== 'flux';
   let byGemini = 0;
   let byFlux = 0;
@@ -571,7 +591,7 @@ export async function generatePanels(options: {
       member === undefined ? '' : `${member.name.trim()}: ${member.look.trim()} `;
     // Medium first where the caller fixed one: said last, it loses to the scene.
     const lead = medium === '' ? '' : `${medium}. `;
-    const prompt = `${lead}${scene} ${who}${look} ${GUARDS}`;
+    const prompt = `${lead}${scene} ${who}${look} ${drawer === 'cloudflare' ? `${PLAIN_GUARDS} ` : ''}${GUARDS}`;
     // Per beat, so one failure costs one panel rather than the whole set.
     const seed = options.seed + index * 1013;
     /**
@@ -655,9 +675,10 @@ export async function generatePanels(options: {
           source: referenced,
         });
       } catch (error) {
+        refused = (error as Error).message;
         log.warn(
-          `storybook: panel ${index + 1} could not be drawn by the reference model ` +
-            `(${(error as Error).message}); drawing it with flux`,
+          `storybook: panel ${index + 1} could not be drawn by the reference model (${refused})` +
+            (drawer === 'gemini' ? '' : '; drawing it with flux'),
         );
       }
     }
@@ -699,7 +720,9 @@ export async function generatePanels(options: {
         source: prompt,
       });
     } catch (error) {
-      log.warn(`storybook: panel ${index + 1} failed (${(error as Error).message})`);
+      problem = (error as Error).message;
+      failures += 1;
+      log.warn(`storybook: panel ${index + 1} failed (${problem})`);
       return null;
     }
 
@@ -721,6 +744,8 @@ export async function generatePanels(options: {
       for (;;) {
         const index = next++;
         if (index >= options.beatTexts.length) return;
+        // Nothing has worked yet and the first few all failed: the rest would too.
+        if (failures >= PANELS_AT_ONCE && byGemini + byFlux === 0) return;
         results[index] = await drawPanel(index, options.beatTexts[index] ?? '');
       }
     }),
@@ -736,5 +761,5 @@ export async function generatePanels(options: {
   if (kept.length > 0) {
     log.info(`storybook: ${kept.length} character(s) drawn from memory — ${kept.map((sheet) => sheet.name).join(', ')}`);
   }
-  return { images: out, usd: spent, cast: [...cast.values()], sheets: kept };
+  return { images: out, usd: spent, cast: [...cast.values()], sheets: kept, ...(problem === '' ? {} : { problem }) };
 }

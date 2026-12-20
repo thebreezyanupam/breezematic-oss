@@ -385,6 +385,7 @@ export async function generateScript(options: {
     },
     async () => {
       const response = await generate({
+        purpose: 'Writing the script',
         careful: true,
         model,
         systemInstruction: systemInstruction(tone, spoken, format),

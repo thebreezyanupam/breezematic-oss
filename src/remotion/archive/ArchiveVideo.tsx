@@ -65,7 +65,9 @@ const Scene: React.FC<{ beat: Beat; shot: ReelShot; seed: number; captions: bool
   const paper = shot.move === 'copy' || shot.move === 'clipping';
   const look: Look = paper ? 'ink' : shot.move === 'slab' ? 'red' : 'set';
   // Words said after the huge one hang under it, so the line still reads downwards.
-  const split = !paper && shot.text !== '' && shot.atMs !== null ? shot.atMs : Infinity;
+  // Split at the word itself: its letters may land a little before it is said.
+  const huge = shot.lines.flatMap((line) => line.words).find((word) => word.hidden);
+  const split = !paper && shot.text !== '' && shot.atMs !== null ? (huge?.startMs ?? shot.atMs) : Infinity;
   const before = visibleRows(shot.lines, (word) => word.startMs < split);
   const after = visibleRows(shot.lines, (word) => word.startMs >= split);
   return (

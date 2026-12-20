@@ -321,6 +321,7 @@ export async function adaptScript(options: {
       { promptVersion: ADAPT_PROMPT_VERSION, model: MODELS.llm.script, text: bare, keepAll },
       async () => {
         const response = await generate({
+          purpose: 'Shaping the script',
           model: MODELS.llm.script,
           systemInstruction: SYSTEM_INSTRUCTION,
           prompt: buildPrompt(bare, words, keepAll),

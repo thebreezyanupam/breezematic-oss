@@ -103,7 +103,8 @@ import { mixVideo } from '../stages/mix.js';
 import { behind } from '../stages/stamp.js';
 import { chooseTrack, listTracks } from '../stages/music.js';
 import { MOOD_NAMES, generateScore, isMood } from '../stages/score.js';
-import { canDrawPanels } from '../stages/storybook.js';
+import { PICTURE_BRAINS, PICTURE_MAKERS, type Engines } from '../engines.js';
+import { canDrawPanels, drawers } from '../stages/storybook.js';
 import { AMBIENCE_LABELS, AMBIENCE_NAMES } from '../stages/ambience.js';
 import { SAGA_WORDS_PER_MINUTE } from '../stages/saga.js';
 import { loadSfxLibrary, resolveCue } from '../sfx.js';
@@ -156,6 +157,7 @@ import {
   useAsMain,
 } from '../stages/speedcopy.js';
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
+import { StyleError, addStyleFromRepo } from './addstyle.js';
 import { deleteSeries, idFor, listSeries, putSeries } from './series.js';
 import { isConfigured as supabaseConfigured, resetSupabase, SupabaseNotConfiguredError } from '../supabase/client.js';
 import { checkHealth } from './health.js';
@@ -539,6 +541,9 @@ route('GET', /^\/api\/status$/, async (_req, res) => {
     tracks: listTracks().map((track) => track.name),
     moods: MOOD_NAMES,
     canIllustrate: canDrawPanels(),
+    /** Who can draw pictures with the keys there are. */
+    drawers: drawers(),
+    folder: dirs.root,
     tones: TONES.map((tone) => ({ id: tone.id, label: tone.label, blurb: tone.blurb })),
     defaultTone: DEFAULT_TONE,
     musicFades: { in: MUSIC_FADE_IN_MS, out: MUSIC_FADE_OUT_MS, max: MUSIC_FADE_MAX_MS },
@@ -1213,6 +1218,20 @@ route('POST', /^\/api\/series$/, async (req, res) => {
   }
 });
 
+/** A style out of a GitHub repository: its own style file, or what the AI key makes of it. */
+route('POST', /^\/api\/styles\/repo$/, async (req, res) => {
+  const body = (await readBody(req)) as Record<string, unknown>;
+  if (typeof body['link'] !== 'string' || body['link'].length > 400) throw new HttpError(400, 'paste a link to a GitHub repository');
+  // The spending record keeps one name at a time, and a video being made has it.
+  if (activeRun() !== undefined) throw new HttpError(409, 'a video is being made. Add the style when it is done');
+  try {
+    sendJson(res, 200, await addStyleFromRepo(body['link']));
+  } catch (error) {
+    if (error instanceof StyleError) throw new HttpError(400, error.message);
+    throw error;
+  }
+});
+
 route('DELETE', /^\/api\/series\/[a-z0-9-]+$/, async (_req, res, url) => {
   const id = url.pathname.split('/')[3] ?? '';
   if (!deleteSeries(id)) throw new HttpError(404, `no preset "${id}"`);
@@ -1621,8 +1640,19 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
    * anyway. It is only honoured when the limit is set to ask; a limit set to
    * stop is a limit.
    */
+  const one = <T extends string>(name: string, all: readonly T[]): T | undefined => {
+    const value = body[name];
+    if (value !== undefined && !(all as readonly unknown[]).includes(value)) throw new HttpError(400, `${name} must be one of ${all.join(' | ')}`);
+    return value as T | undefined;
+  };
+  const maker = one('pictureMaker', PICTURE_MAKERS);
+  const finder = one('pictureFinder', PICTURE_BRAINS);
+  const checker = one('pictureChecker', PICTURE_BRAINS);
+  const engines: Partial<Engines> = { ...(maker ? { maker } : {}), ...(finder ? { finder } : {}), ...(checker ? { checker } : {}) };
   const estimate = estimateRun({
     kind: kind as string,
+    ...(maker === undefined ? {} : { maker }),
+    ...(typeof script === 'string' && script.trim() !== '' ? { beats: Math.ceil(script.split(/\s+/).filter(Boolean).length / 6) } : {}),
     ...(typeof minutes === 'number' ? { minutes } : {}),
     ...(generatedStill === true ? { generatedStill: true } : {}),
     ...(mode !== undefined ? { mode: mode as string } : {}),
@@ -1731,6 +1761,7 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
     ...(imagery !== undefined ? { imagery: imagery as ImageryMode } : {}),
     ...(imageSource !== undefined ? { imageSource: imageSource as ImageSource } : {}),
     ...(imageCount !== undefined ? { imageCount: imageCount as number } : {}),
+    engines,
     ...(style !== undefined ? { style: style as StyleName } : {}),
     variant: (variant as number | undefined) ?? 0,
     force: body['force'] === true,

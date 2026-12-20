@@ -88,6 +88,38 @@ export function reelTiming(audioPath: string, fullText: string, aligned: readonl
   };
 }
 
+/** How long a wall of letters stays after it lands: the hit, the settle, and time to read it. */
+const HERO_HOLD_MS = 1_100;
+/** It may land this much before its word, and the next picture may come this much after its own first word. */
+const HERO_EARLY_MS = 350;
+const HERO_LATE_MS = 500;
+
+/**
+ * Gives every huge word its time on screen.
+ *
+ * A line often ends on the word it is built round, and the cut came with the
+ * next line: the letters were gone in a third of a second. They land a touch
+ * early and the cut comes a touch late, which the ear forgives and the eye needs.
+ */
+export function holdHeroes(
+  beats: { startMs: number; endMs: number }[],
+  shots: { move: string; text: string; atMs: number | null }[],
+): void {
+  shots.forEach((shot, i) => {
+    const beat = beats[i]!;
+    if (shot.move !== 'set' || shot.text === '' || shot.atMs === null) return;
+    const short = (): number => HERO_HOLD_MS - (beat.endMs - shot.atMs!);
+    if (short() <= 0) return;
+    shot.atMs -= Math.max(0, Math.min(HERO_EARLY_MS, short(), shot.atMs - beat.startMs - 200));
+    const next = beats[i + 1];
+    if (next === undefined) return;
+    const room = Math.min(next.endMs - 900, (shots[i + 1]!.atMs ?? Infinity) - 150) - next.startMs;
+    const late = Math.max(0, Math.min(HERO_LATE_MS, short(), room));
+    beat.endMs += late;
+    next.startMs += late;
+  });
+}
+
 export async function reelSheet(options: {
   sheet: BeatSheet;
   images: readonly (BeatImage | null)[];
@@ -130,6 +162,7 @@ export async function reelSheet(options: {
     beats[i]!.endMs += hold;
     next.startMs += hold;
   });
+  if (sheet.meta.mode === 'archive') holdHeroes(beats, shots);
   return {
     credits,
     sheet: parseBeatSheet({

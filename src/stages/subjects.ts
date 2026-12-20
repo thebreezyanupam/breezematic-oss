@@ -205,6 +205,7 @@ export async function writePhotoQueries(options: {
       },
       async () => {
         const response = await generate({
+          purpose: 'Choosing what to search for',
           model: MODELS.llm.script,
           systemInstruction:
             'You find openly licensed photographs for short videos. You return JSON and ' +

@@ -3,8 +3,9 @@ import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MODELS, ROOT, assetDirs, dirs, env, hasModel, whisperDirs } from '../config.js';
+import { isAccountId } from '../providers/cloudflare.js';
 import { whisperExecutable } from '../stages/align.js';
-import { canDrawPanels } from '../stages/storybook.js';
+import { canDrawPanels, drawers } from '../stages/storybook.js';
 
 /**
  * Whether a copy of the app has what it needs to make a video.
@@ -103,11 +104,12 @@ export async function checkHealth(): Promise<Health> {
     download('cutouts', 'Subject cut-outs', holds(path.join(models, 'onnx-community', 'BiRefNet_lite-ONNX'), 20 * MB), 'about 210 MB'),
   ];
 
+  const wrongId = env.CLOUDFLARE_ACCOUNT_ID !== undefined && !isAccountId(env.CLOUDFLARE_ACCOUNT_ID);
   const tracks = fs.existsSync(assetDirs.music) ? fs.readdirSync(assetDirs.music).filter((name) => /\.(mp3|wav|m4a|flac|ogg)$/i.test(name)).length : 0;
   const optional: HealthItem[] = [
     { id: 'internet', label: 'Internet', state: online ? 'ok' : 'off', detail: online ? 'Connected' : 'Not connected, so no pictures can be found', ...(online ? {} : { fix: 'Connect to the internet before making a video that uses real pictures.' }) },
     { id: 'ai', label: 'AI key', state: hasModel() ? 'ok' : 'off', detail: hasModel() ? 'Set up' : 'Writes scripts and picks better pictures', ...(hasModel() ? {} : { fix: 'Add a Gemini, Claude or OpenAI key. Gemini has a free allowance.', link: '#/settings/keys' }) },
-    { id: 'drawing', label: 'Illustrations', state: canDrawPanels() ? 'ok' : 'off', detail: canDrawPanels() ? 'Set up' : 'The Illustrations style is locked without a key', ...(canDrawPanels() ? {} : { fix: 'Add a free Cloudflare key or a fal.ai key.', link: '#/settings/keys' }) },
+    { id: 'drawing', label: 'Illustrations', state: canDrawPanels() && !wrongId ? 'ok' : 'off', detail: canDrawPanels() && !wrongId ? (drawers().includes('cloudflare') ? 'Set up, free' : 'Set up, each picture costs a little') : wrongId ? 'The saved Cloudflare account ID is not an account ID' : 'The Illustrations style is locked without a key', ...(canDrawPanels() && !wrongId ? {} : { fix: wrongId ? 'Copy the 32-character account ID from the Workers AI page in Cloudflare and save it again.' : 'Add a free Cloudflare key, a Gemini key or a fal.ai key.', link: '#/settings/keys' }) },
     { id: 'music', label: 'Your own music', state: tracks > 0 ? 'ok' : 'off', detail: tracks > 0 ? `${tracks} track${tracks === 1 ? '' : 's'}` : 'None added, so the built-in moods are used' },
     { id: 'contact', label: 'Faster picture search', state: env.CONTACT_URL !== undefined ? 'ok' : 'off', detail: env.CONTACT_URL !== undefined ? 'Set up' : 'Wikimedia answers more quickly when an app says who runs it', ...(env.CONTACT_URL !== undefined ? {} : { fix: 'Put CONTACT_URL= and a public web page of yours in the .env file. The picture archives will see that address.' }) },
   ];

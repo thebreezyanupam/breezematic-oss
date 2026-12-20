@@ -38,6 +38,8 @@ const entrySchema = z
     /** Human-readable: "15 panels", "2.1k in / 900 out". */
     detail: z.string(),
     usd: z.number().nonnegative(),
+    /** What it was for, as a person would say it. */
+    purpose: z.string().optional(),
   })
   .strict();
 
@@ -121,6 +123,22 @@ export function spentSince(slug: string, sinceMs: number): number {
   return sum(read().entries.filter((entry) => entry.slug === slug && Date.parse(entry.at) >= sinceMs));
 }
 
+/** What Gemini charges to draw one; the same figure as in providers/geminiimage.ts, which reads this file. */
+const GEMINI_USD_PER_IMAGE = 0.039;
+
+const PURPOSES: Record<SpendKind, string> = { script: 'Other AI help', voice: 'Voice', pictures: 'Drawing pictures' };
+/** The same money by what it was for, the most first. */
+export function spendingSince(slug: string, sinceMs: number): { purpose: string; usd: number; calls: number }[] {
+  const by = new Map<string, { usd: number; calls: number }>();
+  for (const entry of read().entries) {
+    if (entry.slug !== slug || Date.parse(entry.at) < sinceMs) continue;
+    const purpose = entry.purpose ?? PURPOSES[entry.kind];
+    const have = by.get(purpose) ?? { usd: 0, calls: 0 };
+    by.set(purpose, { usd: have.usd + entry.usd, calls: have.calls + 1 });
+  }
+  return [...by].map(([purpose, each]) => ({ purpose, ...each })).sort((a, b) => b.usd - a.usd);
+}
+
 export function setSpendContext(slug: string): void {
   currentSlug = slug;
 }
@@ -131,6 +149,7 @@ export function recordSpend(entry: {
   model: string;
   detail: string;
   usd: number;
+  purpose?: string | undefined;
 }): void {
   if (!Number.isFinite(entry.usd) || entry.usd <= 0) return;
   try {
@@ -142,6 +161,7 @@ export function recordSpend(entry: {
       model: entry.model,
       detail: entry.detail,
       usd: entry.usd,
+      ...(entry.purpose === undefined ? {} : { purpose: entry.purpose }),
     });
     write(file);
   } catch (error) {
@@ -335,6 +355,8 @@ export function estimateRun(options: {
   /** Beats in the sheet, when there is one. Storybook draws one picture each. */
   beats?: number | undefined;
   usdPerImage: number;
+  /** Who draws the pictures, when somebody chose. */
+  maker?: string | undefined;
   defaultImages: number;
 }): { usd: number; parts: { kind: SpendKind; usd: number; note: string }[] } {
   const parts: { kind: SpendKind; usd: number; note: string }[] = [];
@@ -372,9 +394,10 @@ export function estimateRun(options: {
     return { usd: parts.reduce((total, part) => total + part.usd, 0), parts };
   }
 
-  const drawsEveryBeat = options.mode === 'storybook';
+  const drawn = options.maker === 'cloudflare' || options.maker === 'gemini' || options.maker === 'fal';
+  const drawsEveryBeat = options.mode === 'storybook' || (drawn && (options.mode === 'documentary' || options.mode === 'archive'));
   // Panels go to the free plan when that is the only key there is.
-  const freePanels = drawsEveryBeat && env.FLUX_API_KEY === undefined;
+  const freePanels = drawsEveryBeat && options.maker !== 'gemini' && (options.maker === 'cloudflare' || env.FLUX_API_KEY === undefined);
   const generates = (drawsEveryBeat && !freePanels) || options.imageSource === 'ai';
   if (generates) {
     const count = drawsEveryBeat
@@ -382,7 +405,7 @@ export function estimateRun(options: {
       : (options.imageCount ?? options.defaultImages);
     parts.push({
       kind: 'pictures',
-      usd: count * options.usdPerImage,
+      usd: count * (drawsEveryBeat && options.maker === 'gemini' ? GEMINI_USD_PER_IMAGE : options.usdPerImage),
       note: `${count} generated ${count === 1 ? 'picture' : 'pictures'}`,
     });
   }

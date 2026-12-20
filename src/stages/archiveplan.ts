@@ -22,7 +22,7 @@ export type Hero = { text: string; from: number; to: number };
  * The one word a set is built round: a number if the phrase has one, else the
  * word that carries it, leaning towards the end, where the voice lands.
  */
-export function heroOf(texts: readonly string[], weight: ReadonlyMap<string, number>): Hero | null {
+export function heroOf(texts: readonly string[], weight: ReadonlyMap<string, number>, leftMs?: (at: number) => number): Hero | null {
   const number = numberIn(texts);
   if (number !== null) {
     return { text: `${number.prefix}${number.value.toLocaleString('en-US')}${number.suffix}`, from: number.from, to: number.to };
@@ -33,7 +33,9 @@ export function heroOf(texts: readonly string[], weight: ReadonlyMap<string, num
     const word = text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}]+$/gu, '');
     if (!carriesMeaning(text) || word.length < 3 || word.length > HERO_CHARS) return;
     const said = Math.min(3, (weight.get(bare(text)) ?? 1) - 1) * 1.2;
-    const each = Math.min(word.length, 8) + said + (at === texts.length - 1 ? 3 : 0) + at / texts.length;
+    // Letters this big need time to land and be read, so a word said just before the cut loses to one with room after it.
+    const room = leftMs === undefined || leftMs(at) >= 900 ? 0 : leftMs(at) >= 500 ? -3 : -6;
+    const each = Math.min(word.length, 8) + said + (at === texts.length - 1 ? 3 : 0) + at / texts.length + room;
     if (each > score) {
       score = each;
       best = { text: word.toUpperCase(), from: at, to: at };
@@ -123,7 +125,7 @@ export async function directArchive(options: {
 
     const date = dateIn(texts);
     const denied = slabs < MAX_SLABS && previous?.move !== 'slab' ? deniedIn(texts) : null;
-    const hero = heroOf(texts, weight);
+    const hero = heroOf(texts, weight, (word) => beat.endMs - beat.words[word]!.startMs);
     const counted = date === null && numberIn(texts) !== null;
     const wantsSet = hero !== null && (counted || index === 0 || paperBefore || file === null);
 

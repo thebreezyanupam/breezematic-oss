@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { MODELS, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
+import { engines } from '../engines.js';
 import { generate } from '../providers/model.js';
 
 /**
@@ -50,7 +51,7 @@ const mimeOf = (file: string): string =>
   /\.jpe?g$/i.test(file) ? 'image/jpeg' : /\.webp$/i.test(file) ? 'image/webp' : 'image/png';
 
 export function canCheck(): boolean {
-  return hasModel();
+  return hasModel() && engines().checker === 'ai';
 }
 
 /**
@@ -102,6 +103,7 @@ export async function checkPicture(options: CheckInput): Promise<Verdict> {
     const bytes = fs.readFileSync(options.file);
     const { value } = await cache.json<Verdict>('picture-check', verdictKey(options, bytes), async () => {
       const response = await generate({
+        purpose: 'Checking the pictures',
         model: MODELS.llm.script,
         systemInstruction:
           'You are the picture editor for a documentary channel. You look at one generated ' +
