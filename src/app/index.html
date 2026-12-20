@@ -344,19 +344,40 @@
   .shelf > h2 { margin-bottom: 16px; }
   .videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 30px 20px; }
   .videos.wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-  .video a { text-decoration: none; display: block; }
+  .video { position: relative; }
+  .video .name { text-decoration: none; display: block; }
   .video .frame { position: relative; aspect-ratio: 9/16; border-radius: 20px; margin-bottom: 12px; overflow: hidden; background: var(--panel); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16); transition: transform 0.6s var(--ease), box-shadow 0.6s; }
   .video.wide .frame { aspect-ratio: 16/9; }
   .video .frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .video .time { position: absolute; right: 9px; bottom: 9px; padding: 3px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(16px); }
-  .video a:hover .frame, .video a:focus-visible .frame { transform: scale(1.035); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 30px 60px -20px #000; }
+  .video .frame:hover, .video .frame:focus-within { transform: scale(1.035); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 30px 60px -20px #000; }
   .video b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; line-height: 1.35; }
   .video .quiet { font-size: 13px; }
-  .video .link { font-size: 13px; }
-  .video .foot { display: flex; justify-content: space-between; gap: 10px; }
+  .video .cover { position: absolute; inset: 0; }
+  .video .acts { position: absolute; inset: auto 0 0; padding: 56px 12px 12px; display: grid; gap: 7px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.62)); pointer-events: none; }
+  .video.wide .acts { grid-template-columns: 1fr 1fr; }
+  .acts > * { position: relative; pointer-events: auto; display: block; height: 36px; border: 0; border-radius: 99px; font-size: 13.5px; font-weight: 600; line-height: 36px; padding: 0; text-align: center; text-decoration: none; overflow: hidden; transition: background 0.2s, transform 0.3s var(--ease); }
+  .acts > a { background: #fff; color: #000; }
+  .acts > a:hover { background: #e6e6ea; }
+  .acts > .hold { background: rgba(22, 22, 26, 0.78); color: #fff; backdrop-filter: blur(18px) saturate(1.6); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .acts > .hold:hover { background: rgba(58, 58, 64, 0.84); }
+  .acts > .hold:active { transform: scale(0.97); }
+  .hold::before { content: ''; position: absolute; inset: 0; background: #ff453a; transform-origin: left; transform: scaleX(var(--gone, 0)); }
+  .hold span { position: relative; }
+  .video .ash { position: absolute; pointer-events: none; max-width: none; }
+  .video.going { z-index: 5; }
+  .video.going .frame { z-index: 1; background: none; box-shadow: none; transition: none; }
+  .video.going .frame > :not(.acts) { visibility: hidden; }
+  .video.going .acts { background: none; opacity: calc(1.6 - 1.7 * var(--gone, 0)); }
+  .video.going .acts > a { opacity: 0; }
+  .video.going > :is(.name, .quiet) { opacity: calc(1 - var(--gone, 0)); }
+  .video.going.plain .frame > * { visibility: visible; opacity: calc(1 - var(--gone, 0)); }
   @media (hover: hover) {
-    .video .link { opacity: 0; transition: opacity 0.2s; }
-    .video:hover .link, .video:focus-within .link { opacity: 1; }
+    .video .acts { opacity: 0; transform: translateY(10px); transition: opacity 0.22s, transform 0.4s var(--ease); }
+    .video .frame:hover .acts, .video .frame:focus-within .acts, .video.going .acts { transform: none; }
+    .video:not(.going) .frame:hover .acts, .video:not(.going) .frame:focus-within .acts { opacity: 1; }
+    .video .time { transition: opacity 0.2s; }
+    .video .frame:hover .time, .video .frame:focus-within .time { opacity: 0; }
   }
   .unfinished { display: grid; place-items: center; height: 100%; color: var(--ink-2); font-size: 14px; }
 
@@ -1237,11 +1258,12 @@ const deck = {
 }
 
 const MOTIONS = [
+  ['particles', 'Particles', 'Dust on an empty canvas, building your pictures up as the video is made'],
   ['ascii', 'ASCII', 'Your pictures, typed out in characters as the video is drawn'],
   ['fluid', 'Fluid', 'The original: colour drifting under glass'],
   ['gallery', 'Gallery', 'Your pictures, one after another'],
 ];
-const motionKind = () => MOTIONS.some(([id]) => id === store.get('motion')) ? store.get('motion') : 'ascii';
+const motionKind = () => MOTIONS.some(([id]) => id === store.get('making')) ? store.get('making') : 'particles';
 const FLUIDS = { kinetic: ['#38f0b0', '#4f7dff', '#c05cff'], cinematic: ['#4f7dff', '#c05cff', '#1f9c8a'], other: ['#ff7a59', '#7c5cff', '#1fb6a6'] };
 
 /**
@@ -1290,17 +1312,35 @@ function animate(host, text, tag = '') {
     engine.to({ reveal: images.length ? Math.max(0.12, done) : 1 }, { reveal: 0.5 });
     timer = setInterval(next, images.length ? 5200 : 1900);
   };
+  const particles = () => {
+    const canvas = el('canvas'), tints = FLUIDS[tag] ?? FLUIDS.other;
+    face.replaceChildren(canvas);
+    engine = Motion.particles(canvas, { after: glow, tints });
+    if (!engine) return gallery();
+    const next = () => {
+      if (images.length) engine.picture(images[at % images.length]);
+      else engine.say(Motion.words(lines[at % lines.length], shape(host), ['#ffffff', '#c9ccff']));
+      at += 1;
+    };
+    next();
+    if (images.length) engine.to(Math.max(0.12, done), 0.22);
+    timer = setInterval(next, images.length ? 6000 : 4200);
+  };
   const fluid = () => {
     const canvas = el('canvas', { className: 'dye', width: 256, height: 256 });
     face.replaceChildren(canvas, el('div', { className: 'glass' }));
     engine = Motion.fluid(canvas, FLUIDS[tag] ?? FLUIDS.other, glow);
     if (!engine) gallery();
   };
-  const play = (name) => { halt(); kind = name; at = 0; ({ ascii, fluid, gallery })[name](); };
+  const play = (name) => { halt(); kind = name; at = 0; ({ particles, ascii, fluid, gallery })[name](); };
   return {
     play,
     pictures(list) { images = list; if (kind !== 'fluid') play(kind); },
-    progress(value) { done = value; if (kind === 'ascii' && images.length) engine?.to({ reveal: Math.max(0.12, value) }, { reveal: 0.25 }); },
+    progress(value) {
+      done = value;
+      if (kind === 'particles' && images.length) engine?.to?.(Math.max(0.12, value), 0.22);
+      if (kind === 'ascii' && images.length) engine?.to({ reveal: Math.max(0.12, value) }, { reveal: 0.25 });
+    },
     stop: halt,
   };
 }
@@ -1968,7 +2008,7 @@ let making = null;
 for (const [id, name] of MOTIONS) {
   const choose = el('button', { type: 'button', role: 'tab', textContent: name });
   choose.dataset.motion = id;
-  choose.addEventListener('click', () => { store.set('motion', id); playMaking(); });
+  choose.addEventListener('click', () => { store.set('making', id); playMaking(); });
   $('motions').append(choose);
 }
 function playMaking() {
@@ -2168,29 +2208,104 @@ $('finish').addEventListener('click', remake);
 
 /* ----------------------------------------------------------------- videos */
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`;
+const HOLD_MS = 1500;
+/**
+ * Held down, the video breaks into particles from where it is pressed. Let go
+ * early and they come back together. Holding is the confirmation.
+ */
+function holdToDelete(box, frame, remove, work) {
+  let ash = null, canvas = null, raf = 0, last = 0, gone = 0, held = false, sent = false;
+  const label = remove.querySelector('span');
+  const say = (text) => { label.textContent = text; };
+  const clear = () => { cancelAnimationFrame(raf); raf = 0; ash?.stop(); ash = null; canvas?.remove(); canvas = null; gone = 0; sent = false; box.classList.remove('going'); box.style.removeProperty('--gone'); say('Hold to delete'); };
+  const begin = (event) => {
+    const at = frame.getBoundingClientRect(), outer = box.getBoundingClientRect(), ratio = Math.min(devicePixelRatio || 1, 2);
+    const shot = el('canvas', { width: Math.round(at.width * ratio), height: Math.round(at.height * ratio) });
+    const pen = shot.getContext('2d');
+    pen.beginPath(); pen.roundRect(0, 0, shot.width, shot.height, 20 * ratio); pen.clip();
+    pen.fillStyle = '#1c1c1f'; pen.fillRect(0, 0, shot.width, shot.height);
+    const video = frame.querySelector('video');
+    if (video?.readyState > 1) {
+      video.pause();
+      const fit = Math.max(shot.width / video.videoWidth, shot.height / video.videoHeight), w = video.videoWidth * fit, h = video.videoHeight * fit;
+      pen.drawImage(video, (shot.width - w) / 2, (shot.height - h) / 2, w, h);
+    }
+    // Room for them to fly, but never past the edge of the page, which would make it scroll sideways.
+    const room = { left: Math.min(110, at.left), top: 190, right: Math.max(0, Math.min(150, document.documentElement.clientWidth - at.right)), bottom: 50 };
+    canvas = el('canvas', { className: 'ash', width: Math.round((at.width + room.left + room.right) * ratio), height: Math.round((at.height + room.top + room.bottom) * ratio) });
+    Object.assign(canvas.style, { left: `${at.left - outer.left - room.left}px`, top: `${at.top - outer.top - room.top}px`, width: `${at.width + room.left + room.right}px`, height: `${at.height + room.top + room.bottom}px` });
+    box.append(canvas);
+    const from = event?.clientX ? { x: (event.clientX - at.left) / at.width, y: (event.clientY - at.top) / at.height } : { x: 0.5, y: 0.85 };
+    ash = Motion.still.matches ? null : Motion.vanish(canvas, shot, { x: room.left, y: room.top }, from);
+    if (!ash) { canvas.remove(); canvas = null; }
+    else ash.draw(0);
+    box.classList.toggle('plain', !ash);
+    box.classList.add('going');
+    last = performance.now();
+    raf = requestAnimationFrame(step);
+  };
+  const step = (now) => {
+    const passed = Math.min(60, now - last);
+    last = now;
+    gone = Math.max(0, Math.min(1, gone + (held || sent ? passed / HOLD_MS : -passed / (HOLD_MS * 0.5))));
+    ash?.draw(gone);
+    box.style.setProperty('--gone', gone);
+    if (gone === 1) { raf = 0; sent = true; return void finish(); }
+    if (gone === 0 && !held) return clear();
+    raf = requestAnimationFrame(step);
+  };
+  const finish = guard(async () => {
+    try {
+      const { failed } = await api('/api/works/delete', { method: 'POST', json: { slugs: [work.slug] } });
+      if (failed.length > 0) throw new Error(`Could not delete it: ${failed[0].reason}`);
+    } catch (error) {
+      // Still there, so it comes back together.
+      held = sent = false; last = performance.now(); raf = requestAnimationFrame(step);
+      throw error;
+    }
+    closeGap(box, clear);
+    await Promise.all([refreshLatest(), drawRecent()]);
+  });
+  const press = (event) => { if (held || sent) return; held = true; say('Keep holding'); if (!raf) begin(event); };
+  const release = () => { if (!held) return; held = false; if (!sent) say('Hold to delete'); };
+  remove.addEventListener('pointerdown', (event) => { if (event.button !== 0) return; remove.setPointerCapture(event.pointerId); press(event); });
+  for (const each of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) remove.addEventListener(each, release);
+  remove.addEventListener('keydown', (event) => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); if (!event.repeat) press(); } });
+  remove.addEventListener('keyup', (event) => { if (event.key === ' ' || event.key === 'Enter') release(); });
+  remove.addEventListener('contextmenu', (event) => event.preventDefault());
+}
+/** The others glide into the place it left. */
+function closeGap(box, clear) {
+  const shelf = box.closest('.shelf'), others = [...document.querySelectorAll('#list .video, #list h2')].filter((each) => each !== box);
+  const before = new Map(others.map((each) => [each, each.getBoundingClientRect()]));
+  clear();
+  box.remove();
+  if (shelf && !shelf.querySelector('.video')) shelf.remove();
+  if (Motion.still.matches) return;
+  for (const [each, was] of before) {
+    const now = each.getBoundingClientRect(), x = was.left - now.left, y = was.top - now.top;
+    if (each.isConnected && (x || y)) each.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  }
+}
 function card(work) {
-  const title = plain(work.topic);
+  const title = plain(work.topic), href = `#/v/${work.slug}`;
   const frame = el('div', { className: 'frame' });
-  const link = el('a', { href: `#/v/${work.slug}` }, frame, el('b', { textContent: title }));
-  if (work.hasVideo && work.durationMs) frame.append(el('span', { className: 'time', textContent: clock(work.durationMs) }));
+  const box = el('div', { className: isLong(work) ? 'video wide' : 'video' }, frame);
   if (work.hasVideo) {
     const video = el('video', { src: videoUrl(work), preload: 'metadata', muted: true, loop: true, playsInline: true, tabIndex: -1 });
     // A still from the middle: openings are often a blank page or half a title.
     const still = () => { video.currentTime = video.duration * 0.42; };
     video.addEventListener('loadedmetadata', still);
-    link.addEventListener('mouseenter', () => { video.currentTime = 0; video.play().catch(() => {}); });
-    link.addEventListener('mouseleave', () => { video.pause(); still(); });
-    frame.prepend(video);
+    frame.addEventListener('mouseenter', () => { if (box.classList.contains('going')) return; video.currentTime = 0; video.play().catch(() => {}); });
+    frame.addEventListener('mouseleave', () => { if (box.classList.contains('going')) return; video.pause(); still(); });
+    frame.append(video);
+    if (work.durationMs) frame.append(el('span', { className: 'time', textContent: clock(work.durationMs) }));
   } else frame.append(el('div', { className: 'unfinished', textContent: 'Not finished' }));
-  const box = el('div', { className: isLong(work) ? 'video wide' : 'video' }, link);
-  const remove = el('button', { type: 'button', className: 'link', textContent: 'Delete', ariaLabel: `Delete ${title}` });
-  remove.addEventListener('click', guard(async () => {
-    if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
-    const { failed } = await api('/api/works/delete', { method: 'POST', json: { slugs: [work.slug] } });
-    if (failed.length > 0) throw new Error(`Could not delete it: ${failed[0].reason}`);
-    await Promise.all([showVideos(), drawRecent()]);
-  }));
-  box.append(el('div', { className: 'foot' }, el('span', { className: 'quiet', textContent: lookName(work.kind) }), remove));
+  const remove = el('button', { type: 'button', className: 'hold', ariaLabel: `Hold to delete ${title}` }, el('span', { textContent: 'Hold to delete' }));
+  // The whole picture opens it too; only the buttons are in the keyboard's way.
+  frame.append(el('a', { className: 'cover', href, tabIndex: -1, ariaHidden: 'true' }), el('div', { className: 'acts' }, el('a', { href, textContent: 'Open', ariaLabel: `Open ${title}` }), remove));
+  box.append(el('a', { className: 'name', href }, el('b', { textContent: title })), el('span', { className: 'quiet', textContent: lookName(work.kind) }));
+  holdToDelete(box, frame, remove, work);
   return box;
 }
 async function showVideos() {
@@ -2200,6 +2315,15 @@ async function showVideos() {
   const shelf = (name, list, wide) => list.length === 0 ? [] : [el('section', { className: 'shelf' }, el('h2', { textContent: name }), el('div', { className: wide ? 'videos wide' : 'videos' }, ...list.map(card)))];
   $('list').replaceChildren(...shelf('Short', works.filter((work) => !isLong(work)), false), ...shelf('Long', works.filter(isLong), true));
   show('videos', 'library');
+  drawLatest(newest);
+}
+async function refreshLatest() {
+  const { works } = await api('/api/works');
+  $('empty').hidden = works.length > 0;
+  const newest = works.find((work) => work.hasVideo);
+  if (!newest || $('latest').getAttribute('href') !== `#/v/${newest.slug}`) drawLatest(newest);
+}
+function drawLatest(newest) {
   $('latest').hidden = !newest;
   if (!newest) return;
   const video = el('video', { src: videoUrl(newest), muted: true, loop: true, playsInline: true, autoplay: !Motion.still.matches, tabIndex: -1 });
@@ -2498,7 +2622,7 @@ async function showAnimation() {
     $('kinds').replaceChildren(...MOTIONS.map(([id, name, about]) => el('label', {}, el('input', { type: 'radio', name: 'motion', value: id, checked: id === motionKind() }), el('b', { textContent: name }), about)));
   };
   draw();
-  $('kinds').oninput = () => { store.set('motion', document.querySelector('input[name="motion"]:checked').value); demo.play(motionKind()); };
+  $('kinds').oninput = () => { store.set('making', document.querySelector('input[name="motion"]:checked').value); demo.play(motionKind()); };
   const here = demo;
   const images = await Promise.all(['explainer', 'painted', 'stickman'].map((id) => picture(`/app/assets/look-${id}.jpg`)));
   // A pretend render, going round, so the choice can be seen without making a video.

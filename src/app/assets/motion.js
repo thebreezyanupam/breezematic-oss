@@ -2,6 +2,8 @@
  * What moves on the screen while a video is being made.
  *
  * glyphs  pictures and words drawn in characters, which resolve into the real picture
+ * particles  dust over an empty canvas, which builds the picture up
+ * vanish  the opposite: a picture that breaks into particles and blows away
  * fluid   the original animation: coloured dye carried by a small fluid solver
  * light   the glow the screen throws on the room behind it
  *
@@ -192,8 +194,264 @@ function glyphs(canvas, { scan = 0, after = () => {} } = {}) {
   };
 }
 
-/** Words, big enough to be read once they are drawn in characters. */
-function words(text, ratio) {
+/* ---------------------------------------------------------------- particles */
+/** Every particle carries its own small square of the picture, so once they have landed it is the picture itself. */
+const GRAIN = `#version 300 es
+precision highp float;
+float hash(vec2 v) { v = fract(v * vec2(123.34, 456.21)); v += dot(v, v + 45.32); return fract(v.x * v.y); }
+float noise(vec2 v) {
+  vec2 i = floor(v), f = fract(v); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+`;
+function shaders(gl, vert, frag) {
+  const p = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, GRAIN + source); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+  const u = {};
+  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const { name } = gl.getActiveUniform(p, i); u[name] = gl.getUniformLocation(p, name); }
+  return { p, u };
+}
+function surface(gl) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([8, 8, 10, 255]));
+  return t;
+}
+
+const ROOM_VERT = 'void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }';
+/** The empty canvas: near black, two slow lights, and a fine lattice that shows where the light passes. */
+const ROOM_FRAG = `
+uniform vec2 uRes; uniform float uTime, uRatio, uLine; uniform vec3 uTintA, uTintB; out vec4 o;
+void main() {
+  vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y), uv = f / uRes, q = (uv - 0.5) * uRes / min(uRes.x, uRes.y);
+  vec2 a = vec2(0.34 * sin(uTime * 0.11), -0.42 + 0.22 * cos(uTime * 0.09)), b = vec2(-0.36 * cos(uTime * 0.08), 0.5 + 0.2 * sin(uTime * 0.13));
+  float la = exp(-dot(q - a, q - a) * 2.6), lb = exp(-dot(q - b, q - b) * 2.2);
+  vec3 c = vec3(0.022, 0.022, 0.028) + uTintA * la * 0.2 + uTintB * lb * 0.17;
+  float gap = 15.0 * uRatio;
+  vec2 g = (fract(f / gap) - 0.5) * gap;
+  float dot_ = 1.0 - smoothstep(0.55 * uRatio, 1.15 * uRatio, length(g));
+  float sweep = exp(-pow((fract(uTime * 0.07) * 2.6 - 0.8 - (uv.x * 0.35 + uv.y)) * 4.5, 2.0));
+  c += dot_ * (0.045 + 0.1 * (la + lb) + 0.34 * sweep) * mix(vec3(1.0), uTintA + 0.35, 0.4);
+  c += (uTintA * 0.5 + 0.2) * exp(-pow((uv.y - uLine) * 9.0, 2.0)) * 0.16 * step(0.001, uLine) * step(uLine, 0.999);
+  c *= 1.0 - 0.35 * smoothstep(0.35, 1.05, length(uv - 0.5) * 1.5);
+  o = vec4(c + (hash(f + fract(uTime)) - 0.5) / 160.0, 1.0);
+}`;
+const DUST_VERT = `
+in float aLanded;
+uniform vec2 uRes, uPointer; uniform float uCell, uTime, uMix, uRatio; uniform int uCols, uCount;
+out vec2 vUv; out float vT, vSoft, vMix;
+void main() {
+  int i = gl_VertexID; bool loose = i >= uCount;
+  vec2 g = vec2(i % uCols, i / uCols);
+  float h = hash(g + 1.7), k = hash(g.yx + 8.3), r = hash(g + 31.1);
+  vec2 home = (g + 0.5) * uCell;
+  vec2 dust = vec2(h + 0.06 * sin(uTime * (0.15 + 0.2 * k) + r * 6.3), fract(k - uTime * (0.008 + 0.03 * r)) * 1.1 - 0.05) * uRes;
+  float t = loose ? 0.0 : aLanded, e = t * t * (3.0 - 2.0 * t); e = 1.0 - pow(1.0 - e, 1.6);
+  float m = smoothstep(h * 0.6, h * 0.6 + 0.4, uMix), puff = sin(m * 3.14159) * step(0.999, t);
+  float turn = noise(home * 0.006 / uRatio + uTime * 0.12) * 12.6;
+  vec2 way = vec2(cos(turn), sin(turn));
+  vec2 pos = mix(dust, home, e) + way * (sin(e * 3.14159) * (40.0 + 70.0 * r) + puff * 9.0) * uRatio;
+  vec2 off = pos - uPointer; float far = length(off) / (62.0 * uRatio), push = exp(-far * far) * step(0.0, uPointer.x);
+  pos += off / max(1.0, length(off)) * push * (14.0 + 26.0 * h) * uRatio;
+  float big = pow(r, 14.0);
+  float flying = (1.4 + 2.2 * r) * uRatio;
+  gl_PointSize = loose ? (1.2 + 1.6 * h * h + 15.0 * big) * uRatio : mix(flying, uCell, smoothstep(0.72, 1.0, t)) * (1.0 - 0.45 * max(puff, push));
+  vSoft = loose ? (big > 0.2 ? 0.1 : 0.22 + 0.5 * k * (0.6 + 0.4 * sin(uTime * (1.0 + r) + h * 6.3))) : -1.0;
+  vT = t * (1.0 - max(puff, push) * 0.2); vMix = m; vUv = home / uRes;
+  gl_Position = vec4(pos / uRes * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+}`;
+const DUST_FRAG = `
+in vec2 vUv; in float vT, vSoft, vMix;
+uniform vec2 uRes, uSizeA, uSizeB; uniform float uCell, uWords; uniform vec3 uTintA; uniform sampler2D uA, uB; out vec4 o;
+vec2 cover(vec2 uv, vec2 size) { float s = uRes.x / uRes.y, i = size.x / size.y; return (uv - 0.5) * (s > i ? vec2(1.0, i / s) : vec2(s / i, 1.0)) + 0.5; }
+void main() {
+  vec2 at = gl_PointCoord - 0.5; float round_ = 1.0 - smoothstep(0.28, 0.5, length(at));
+  if (vSoft >= 0.0) { o = vec4(mix(vec3(1.0), uTintA, 0.45) * round_ * vSoft, 0.0); return; }
+  vec2 uv = vUv + at * uCell / uRes;
+  vec3 c = mix(texture(uA, cover(uv, uSizeA)).rgb, texture(uB, cover(uv, uSizeB)).rgb, vMix);
+  float key = mix(1.0, smoothstep(0.1, 0.3, max(c.r, max(c.g, c.b))), uWords);
+  float a = mix(round_, 1.0, smoothstep(0.8, 1.0, vT)) * smoothstep(0.0, 0.22, vT) * key;
+  float air = 1.0 - smoothstep(0.55, 1.0, vT);
+  c = mix(c, c * 1.25 + uTintA * 0.28 + 0.1, air);
+  o = vec4(c * a, a * (1.0 - 0.55 * air));
+}`;
+
+/** Particles drift over an empty canvas and build the picture up from the floor. Null when this machine cannot draw it. */
+function particles(canvas, { after = () => {}, tints = ['#7c5cff', '#38c0f0'] } = {}) {
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
+  if (gl === null) return null;
+  const behind = shaders(gl, ROOM_VERT, ROOM_FRAG), dust = shaders(gl, DUST_VERT, DUST_FRAG);
+  if (!behind || !dust) return null;
+  const [tintA, tintB] = tints.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
+  const LOOSE = 320;
+  const buffer = gl.createBuffer(), slot = gl.getAttribLocation(dust.p, 'aLanded');
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  let a = { t: surface(gl), w: 1, h: 1 }, b = { t: surface(gl), w: 1, h: 1 };
+  let cols = 0, count = 0, cell = 1, ratio = 1, landed = new Float32Array(LOOSE), order = new Float32Array(0), speed = new Float32Array(0);
+  let time = Math.random() * 60, mix = 1, reveal = 0, want = 0, rate = 0.5, spelling = false, pending = null, any = false;
+  const pointer = { x: -999, y: -999 }, seen = { x: -999, y: -999 };
+
+  /** When each particle's turn comes: up from the floor for a picture, across for words. */
+  const plan = () => {
+    const rows = Math.ceil(canvas.height / cell);
+    for (let i = 0; i < count; i++) {
+      const x = (i % cols) / cols, y = Math.floor(i / cols) / rows;
+      const drift = 0.5 + 0.25 * Math.sin(x * 9 + 1.3) + 0.25 * Math.sin(x * 21 + y * 5);
+      order[i] = spelling ? x * 0.6 + speed[i] * 0.38 : (1 - y) * 0.78 + drift * 0.12 + speed[i] * 0.09;
+    }
+  };
+  const size = () => {
+    const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
+    if (w === 0 || (canvas.width === w && canvas.height === h && count > 0)) return;
+    canvas.width = w; canvas.height = h; ratio = r;
+    cell = Math.max(2, Math.round(Math.max(3.4, Math.sqrt(canvas.clientWidth * canvas.clientHeight / 26000)) * r));
+    cols = Math.ceil(w / cell); count = cols * Math.ceil(h / cell);
+    landed = new Float32Array(count + LOOSE); order = new Float32Array(count);
+    speed = Float32Array.from({ length: count }, Math.random);
+    plan();
+    gl.bufferData(gl.ARRAY_BUFFER, landed, gl.DYNAMIC_DRAW);
+  };
+  const draw = () => {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.disable(gl.BLEND);
+    gl.useProgram(behind.p);
+    gl.disableVertexAttribArray(slot);
+    gl.uniform2f(behind.u.uRes, canvas.width, canvas.height);
+    gl.uniform1f(behind.u.uTime, time); gl.uniform1f(behind.u.uRatio, ratio); gl.uniform1f(behind.u.uLine, spelling ? 0 : 1 - reveal);
+    gl.uniform3fv(behind.u.uTintA, tintA); gl.uniform3fv(behind.u.uTintB, tintB);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(dust.p);
+    gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, 1, gl.FLOAT, false, 0, 0);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, landed);
+    [a.t, b.t].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+    const { u } = dust;
+    gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 1); gl.uniform1i(u.uCols, cols); gl.uniform1i(u.uCount, count);
+    gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform2f(u.uPointer, seen.x * ratio, seen.y * ratio);
+    gl.uniform2f(u.uSizeA, a.w, a.h); gl.uniform2f(u.uSizeB, b.w, b.h);
+    gl.uniform1f(u.uCell, cell); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uRatio, ratio); gl.uniform1f(u.uWords, spelling ? 1 : 0);
+    gl.uniform3fv(u.uTintA, tintA);
+    gl.drawArrays(gl.POINTS, 0, count + (still.matches ? 0 : LOOSE));
+    after(canvas);
+  };
+  const load = (source) => {
+    [a, b] = [b, a];
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, b.t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    b.w = source.naturalWidth || source.width; b.h = source.naturalHeight || source.height;
+  };
+  const settle = () => {
+    if (!still.matches) return;
+    size();
+    if (count === 0) return;
+    if (pending) { load(pending); pending = null; }
+    mix = 1; reveal = want;
+    for (let i = 0; i < count; i++) landed[i] = order[i] <= reveal ? 1 : 0;
+    draw();
+  };
+  const move = (event) => { const box = canvas.getBoundingClientRect(); pointer.x = event.clientX - box.left; pointer.y = event.clientY - box.top; if (seen.x < 0) Object.assign(seen, pointer); };
+  const leave = () => { pointer.x = pointer.y = seen.x = seen.y = -999; };
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerleave', leave);
+  const stop = ticker((dt) => {
+    if (still.matches || canvas.clientWidth === 0) return;
+    size();
+    time += dt; mix = Math.min(1, mix + dt * 0.8);
+    seen.x += (pointer.x - seen.x) * 0.25; seen.y += (pointer.y - seen.y) * 0.25;
+    // Words let go before the next ones gather.
+    if (pending && !any) { load(pending); pending = null; mix = 1; reveal = 0; }
+    const aim = pending ? 0 : want;
+    reveal += Math.sign(aim - reveal) * Math.min(Math.abs(aim - reveal), dt * (pending ? 4 : rate));
+    any = false;
+    for (let i = 0; i < count; i++) {
+      const on = !pending && order[i] <= reveal;
+      landed[i] = on ? Math.min(1, landed[i] + dt / (0.8 + speed[i] * 0.9)) : Math.max(0, landed[i] - dt / (0.3 + speed[i] * 0.4));
+      if (landed[i] > 0) any = true;
+    }
+    draw();
+  });
+  const watcher = new ResizeObserver(settle);
+  watcher.observe(canvas);
+  return {
+    /** The next picture takes over from this one, particle by particle. */
+    picture(source) { if (spelling) { spelling = false; plan(); } load(source); mix = 0; settle(); },
+    /** Words on a dark canvas: the last ones scatter, then these gather. */
+    say(source) { if (!spelling) { spelling = true; plan(); } pending = source; want = 1; rate = 1.1; settle(); },
+    to(value, pace = 0.3) { want = value; rate = pace; settle(); },
+    stop() { stop(); watcher.disconnect(); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerleave', leave); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+  };
+}
+
+/* ------------------------------------------------------------------- vanish */
+const ASH_VERT = `
+uniform vec2 uRes, uOrigin, uSize, uFrom; uniform float uCell, uGone, uTime, uRatio; uniform int uCols;
+out vec2 vUv; out float vT;
+void main() {
+  vec2 g = vec2(gl_VertexID % uCols, gl_VertexID / uCols), home = (g + 0.5) * uCell;
+  float h = hash(g + 1.7), r = hash(g.yx + 4.1);
+  // It starts under the finger and spreads.
+  float turn_ = clamp(length(home - uFrom * uSize) / length(uSize) * 0.74 + noise(g * 0.08) * 0.2 + h * 0.06, 0.0, 1.0);
+  float t = clamp((uGone * 1.55 - turn_) / 0.55, 0.0, 1.0), e = t * t;
+  float turn = noise(home * 0.013 / uRatio + uTime * 0.35) * 12.6;
+  vec2 pos = uOrigin + home + (vec2(cos(turn), sin(turn)) * e * (16.0 + 34.0 * r) + vec2(0.3 + 0.3 * r, -1.0) * e * t * (45.0 + 95.0 * h)) * uRatio;
+  gl_PointSize = t == 0.0 ? uCell : uCell * mix(1.15, 0.35, t);
+  vT = t; vUv = home / uSize;
+  gl_Position = vec4(pos / uRes * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+}`;
+const ASH_FRAG = `
+in vec2 vUv; in float vT; uniform vec2 uSize; uniform float uCell; uniform sampler2D uPicture; out vec4 o;
+void main() {
+  vec2 at = gl_PointCoord - 0.5, uv = vUv + at * uCell / uSize;
+  if (uv.x > 1.0 || uv.y > 1.0) discard;
+  vec4 c = texture(uPicture, uv);
+  float a = c.a * mix(1.0, 1.0 - smoothstep(0.3, 0.5, length(at)), smoothstep(0.0, 0.1, vT)) * (1.0 - smoothstep(0.66, 1.0, vT));
+  // Lit as they let go, so a dark picture is seen to break up too.
+  float lit = sin(min(1.0, vT * 1.3) * 3.14159);
+  o = vec4((c.rgb * (1.0 + 0.5 * lit) + vec3(0.2, 0.19, 0.24) * lit) * a, a);
+}`;
+/**
+ * Turns the picture of something into particles and lets them blow away.
+ * place: where it sits on the canvas, in CSS pixels. gone: 0 whole, 1 nothing left,
+ * so it can be run backwards. Null when this machine cannot draw it.
+ */
+function vanish(canvas, picture, place, from) {
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
+  const ash = gl && shaders(gl, ASH_VERT, ASH_FRAG);
+  if (!ash) return null;
+  const ratio = canvas.width / canvas.clientWidth, cell = Math.max(2, Math.round(2.4 * ratio)), started = performance.now();
+  const cols = Math.ceil(picture.width / cell), count = cols * Math.ceil(picture.height / cell);
+  surface(gl);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(ash.p);
+  gl.uniform2f(ash.u.uRes, canvas.width, canvas.height);
+  gl.uniform2f(ash.u.uOrigin, Math.round(place.x * ratio), Math.round(place.y * ratio));
+  gl.uniform2f(ash.u.uSize, picture.width, picture.height);
+  gl.uniform2f(ash.u.uFrom, from.x, from.y);
+  gl.uniform1f(ash.u.uCell, cell); gl.uniform1f(ash.u.uRatio, ratio); gl.uniform1i(ash.u.uCols, cols);
+  return {
+    draw(gone) {
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform1f(ash.u.uGone, gone); gl.uniform1f(ash.u.uTime, (performance.now() - started) / 1000);
+      gl.drawArrays(gl.POINTS, 0, count);
+    },
+    stop() { gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+  };
+}
+
+/** Words, big enough to be read once they are drawn in characters or particles. */
+function words(text, ratio, colours = ['#fff1dc', '#ffb454']) {
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(900 * Math.sqrt(ratio)), height: Math.round(900 / Math.sqrt(ratio)) });
   const pen = canvas.getContext('2d');
   pen.fillStyle = '#05090a'; pen.fillRect(0, 0, canvas.width, canvas.height);
@@ -204,7 +462,7 @@ function words(text, ratio) {
   const size = Math.min(canvas.height * 0.5, canvas.height * 0.8 / lines.length, 100 * canvas.width * 0.86 / widest);
   font(size);
   const paint = pen.createLinearGradient(0, canvas.height * 0.3, canvas.width, canvas.height * 0.7);
-  paint.addColorStop(0, '#fff1dc'); paint.addColorStop(1, '#ffb454');
+  paint.addColorStop(0, colours[0]); paint.addColorStop(1, colours[1]);
   pen.fillStyle = paint; pen.textAlign = 'center'; pen.textBaseline = 'middle';
   lines.forEach((each, i) => pen.fillText(each, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * size * 1.02));
   return canvas;
@@ -666,5 +924,5 @@ return {
 };
 }
 
-return { glyphs, fluid, light, words, still };
+return { glyphs, particles, vanish, fluid, light, words, still };
 })();
