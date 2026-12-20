@@ -4,7 +4,9 @@ import { workSlug } from '../workslug.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { beatSheetPath } from '../config.js';
+import { beatSheetPath, dirs } from '../config.js';
+import { Eta, Pace } from './eta.js';
+import { onProgress } from '../progress.js';
 import { readJson, writeJsonAtomic } from '../json.js';
 import { lintBeatSheet, type LintFinding } from '../lint.js';
 import { log, onLog } from '../log.js';
@@ -36,7 +38,8 @@ import { generateSketches } from '../stages/sketch.js';
 import { recordProject, recordRender } from '../supabase/account.js';
 import { setSpendContext } from '../spend.js';
 
-export type RunKind = 'plan' | 'produce' | 'stills' | 'lore' | 'book';
+/** 'make' is plan then produce in one go: what the app's one button does. */
+export type RunKind = 'make' | 'plan' | 'produce' | 'stills' | 'lore' | 'book';
 
 export type RunStage =
   | 'script'
@@ -63,6 +66,10 @@ export type RunStage =
 export type RunEvent =
   | { type: 'log'; level: string; line: string }
   | { type: 'stage'; stage: RunStage }
+  /** How far through drawing the frames, 0 to 1. */
+  | { type: 'progress'; value: number }
+  /** How long is left, how much of the whole is done, and whether it is running well over. */
+  | { type: 'eta'; leftMs: number; done: number; late: boolean }
   | { type: 'done'; kind: RunKind; result: unknown }
   | { type: 'error'; message: string };
 
@@ -179,6 +186,10 @@ export type StartOptions = {
 };
 
 type RunRecord = RunSnapshot & {
+  eta?: Eta;
+  pace: Pace;
+  /** Times the app has closed on it. */
+  tries: number;
   events: RunEvent[];
   listeners: Set<(event: RunEvent) => void>;
   options: StartOptions;
@@ -235,10 +246,43 @@ function checkpoint(run: RunRecord): void {
   if (run.cancelled) throw new CancelledError();
 }
 
+/** How many words will be read: the script's own, or about what the length asked for comes to. */
+function wordsOf(slug: string, options: StartOptions): number {
+  if (options.script !== undefined) return options.script.split(/\s+/).filter(Boolean).length;
+  if (options.kind === 'produce') {
+    try {
+      return parseBeatSheet(readJson(beatSheetPath(slug))).beats.flatMap((beat) => beatWords(beat.lines)).length;
+    } catch {
+      return 90;
+    }
+  }
+  return options.kind === 'make' ? 90 : (options.minutes ?? 20) * 145;
+}
+
+/** Sent, not stored: only the latest is ever true. */
+function tellTime(run: RunRecord): void {
+  if (run.eta === undefined) return;
+  const event: RunEvent = { type: 'eta', ...run.pace.tick(run.eta.leftMs()) };
+  for (const listener of run.listeners) listener(event);
+}
+
+function follow(run: RunRecord, event: RunEvent): void {
+  if (event.type === 'stage') run.eta?.stage(event.stage);
+  else if (event.type === 'progress') run.eta?.progress(event.value);
+  else if (event.type === 'log') {
+    // A long reading, and a long render, say how far they are only in the log.
+    const read = /^(?:kokoro|chatterbox) (\d+)\/(\d+)/.exec(event.line);
+    const drawn = /^render (\d+)%/.exec(event.line);
+    if (read !== null) run.eta?.progress((Number(read[1]) - 1) / Number(read[2]));
+    if (drawn !== null) run.eta?.progress(Number(drawn[1]) / 100);
+  }
+}
+
 function emit(run: RunRecord, event: RunEvent): void {
   run.events.push(event);
   if (run.events.length > MAX_EVENTS) run.events.splice(0, run.events.length - MAX_EVENTS);
   for (const listener of run.listeners) listener(event);
+  follow(run, event);
 }
 
 export function snapshot(run: RunRecord): RunSnapshot {
@@ -275,6 +319,7 @@ export function resumeRun(id: string): RunSnapshot | null {
   queue.push(run);
   emit(run, { type: 'log', level: 'info', line: 'resuming where it stopped' });
   pump();
+  remember();
   return snapshot(run);
 }
 
@@ -294,6 +339,7 @@ export function cancelRun(id: string, requeue = false): RunSnapshot | null {
     const [run] = queue.splice(waiting, 1);
     if (run === undefined) return null;
     run.status = 'cancelled';
+    remember();
     emit(run, { type: 'error', message: 'stopped before it started' });
     return snapshot(run);
   }
@@ -304,6 +350,7 @@ export function cancelRun(id: string, requeue = false): RunSnapshot | null {
     // stop the resumed run too.
     if (active.cancelled) return snapshot(active);
     active.cancelled = true;
+    remember();
     active.requeue = requeue;
     log.info(`run: stopping "${active.topic}"${requeue ? ' and holding it' : ''}`);
     return snapshot(active);
@@ -320,6 +367,7 @@ export function subscribe(
   if (run === undefined) return undefined;
   for (const event of run.events) listener(event);
   run.listeners.add(listener);
+  if (run.eta !== undefined) listener({ type: 'eta', ...run.pace.tick(run.eta.leftMs()) });
   return () => run.listeners.delete(listener);
 }
 
@@ -456,10 +504,18 @@ async function executePlan(run: RunRecord, options: StartOptions): Promise<unkno
   };
 }
 
+/** Script to finished video without stopping in between. */
+async function executeMake(run: RunRecord, options: StartOptions): Promise<unknown> {
+  await executePlan(run, options);
+  checkpoint(run);
+  return executeProduce(run, options);
+}
+
 async function executeProduce(run: RunRecord, options: StartOptions): Promise<unknown> {
   const sheet = await fillDrawings(sheetFromDisk(run.slug, options), options);
   emit(run, { type: 'stage', stage: 'render' });
-  await renderPicture(sheet);
+  await renderPicture(sheet, (value) => emit(run, { type: 'progress', value }));
+  checkpoint(run);
   emit(run, { type: 'stage', stage: 'mix' });
   const mix = await mixVideo(sheet, { force: options.force });
   await recordRender(run.slug);
@@ -639,7 +695,7 @@ async function executeStills(run: RunRecord, options: StartOptions): Promise<unk
  * able to so much as describe the next one. Nothing about the machine required
  * that -- only the bookkeeping did.
  */
-export function startRun(options: StartOptions): RunSnapshot {
+export function startRun(options: StartOptions, tries = 0): RunSnapshot {
   const run: RunRecord = {
     id: crypto.randomUUID(),
     kind: options.kind,
@@ -649,13 +705,51 @@ export function startRun(options: StartOptions): RunSnapshot {
     status: 'queued',
     events: [],
     listeners: new Set(),
+    pace: new Pace(),
     options,
     cancelled: false,
+    tries,
   };
   runs.set(run.id, run);
   queue.push(run);
   pump();
+  remember();
   return snapshot(run);
+}
+
+/**
+ * What is being made and what is waiting, on disk, so closing the app or a
+ * power cut does not lose a video. Everything already finished is in the
+ * cache, so starting it again costs only the step it was in.
+ */
+const WAITING = (): string => path.join(dirs.work, 'queue.json');
+
+function remember(): void {
+  const open = [...(active === undefined || active.cancelled ? [] : [active]), ...queue];
+  try {
+    writeJsonAtomic(WAITING(), open.map(({ options, tries }) => ({ options, tries })));
+  } catch (error) {
+    log.debug(`queue: not saved (${(error as Error).message})`);
+  }
+}
+
+/** Carries on with whatever was being made when the app last closed. */
+export function resumeSaved(): void {
+  let saved: { options: StartOptions; tries: number }[] = [];
+  try {
+    saved = readJson(WAITING()) as typeof saved;
+  } catch {
+    return;
+  }
+  for (const [index, { options, tries }] of saved.entries()) {
+    // Only the first was being made. If the app has closed on it three times, it may be why.
+    if (index === 0 && tries >= 2) {
+      log.warn(`"${options.topic}" was not started again: the app closed three times while making it`);
+      continue;
+    }
+    log.info(`carrying on with "${options.topic}"`);
+    startRun(options, index === 0 ? tries + 1 : tries);
+  }
 }
 
 /** Starts the next run if nothing is going. Safe to call whenever. */
@@ -669,12 +763,23 @@ function pump(): void {
   // Everything a provider charges for from here on belongs to this video.
   setSpendContext(next.slug);
 
+  next.eta = new Eta({
+    kind: next.kind, look: next.options.mode ?? next.options.look ?? '', engine: next.options.ttsProvider ?? 'kokoro',
+    words: wordsOf(next.slug, next.options), writes: next.options.script === undefined,
+  });
+  next.pace = new Pace();
+  tellTime(next);
+  const clock = setInterval(() => tellTime(next), 1_000);
+  const offProgress = onProgress((value) => next.eta?.progress(value));
+
   const offLog = onLog((level, line) => emit(next, { type: 'log', level, line }));
 
   void (async () => {
     try {
       const result =
-        next.kind === 'plan'
+        next.kind === 'make'
+          ? await executeMake(next, next.options)
+          : next.kind === 'plan'
           ? await executePlan(next, next.options)
           : next.kind === 'produce'
             ? await executeProduce(next, next.options)
@@ -684,6 +789,7 @@ function pump(): void {
                 ? await executeBook(next, next.options)
               : await executeStills(next, next.options);
       next.status = 'done';
+      next.eta?.finish();
       emit(next, { type: 'done', kind: next.kind, result });
     } catch (error) {
       if (error instanceof CancelledError) {
@@ -703,6 +809,7 @@ function pump(): void {
         }
       } else {
         next.status = 'error';
+        log.error(`${next.slug}: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
         emit(next, {
           type: 'error',
           message: error instanceof Error ? error.message : String(error),
@@ -710,9 +817,13 @@ function pump(): void {
       }
     } finally {
       offLog();
+      clearInterval(clock);
+      offProgress();
+      delete next.eta;
       active = undefined;
       // Whatever happened, something else may be waiting.
       pump();
+      remember();
     }
   })();
 }

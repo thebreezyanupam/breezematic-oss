@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { MODELS, env } from '../config.js';
+import { MODELS, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { ffmpeg, probeDurationMs } from '../ffmpeg.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import { CHAPTER_PAUSE_MS, type ChapterCard } from './compose.js';
 import type { Word } from '../schema.js';
 
@@ -144,7 +144,7 @@ async function nameChapters(options: {
   seed: number;
 }): Promise<string[]> {
   const plain = options.texts.map((_, i) => (i === 0 ? 'Opening' : `Part ${i + 1}`));
-  if (env.GEMINI_API_KEY === undefined) return plain;
+  if (!hasModel()) return plain;
 
   try {
     const { value } = await cache.json<{ titles: string[] }>(

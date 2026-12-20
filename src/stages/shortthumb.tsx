@@ -3,10 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MODELS, env, workDir } from '../config.js';
+import { MODELS, workDir, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import { beatWords, type BeatSheet } from '../schema.js';
 import { IMAGE_DIR } from './images.js';
 import type { StickBeat } from './stickworld.js';
@@ -69,8 +69,12 @@ const SCHEMA = {
   required: ['beat', 'line1', 'line2', 'heroLabel', 'otherLabel'],
 };
 
+/** Cut to length between words, never through one. */
+export const fit = (line: string, max: number): string =>
+  line.length <= max ? line : line.slice(0, max + 1).replace(/\s+\S*$/, '').slice(0, max);
+
 export const caps = (text: unknown, max: number): string =>
-  (typeof text === 'string' ? text : '').replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, max);
+  fit((typeof text === 'string' ? text : '').replace(/[<>"]/g, '').replace(/\s+/g, ' ').trim().toUpperCase(), max);
 
 /** The moments of a Short, from its beat sheet. */
 export function momentsOfSheet(sheet: BeatSheet): Moment[] {
@@ -111,7 +115,7 @@ async function choose(topic: string, moments: readonly Moment[], seed: number, l
   const strong = moments.findIndex((m, i) => usable(i) && (m.stage?.creature !== undefined || (m.stage?.war?.gag ?? 'none') !== 'none'));
   const fallbackBeat = strong >= 0 ? strong : Math.max(0, moments.findIndex((_, i) => usable(i)));
   const fallback: Pick = { beat: fallbackBeat, line1: caps(topic.replace(/\(.*?\)/g, ''), 22), line2: '', heroLabel: '', otherLabel: '' };
-  if (env.GEMINI_API_KEY === undefined) return fallback;
+  if (!hasModel()) return fallback;
 
   try {
     const { value } = await cache.json<Pick>(

@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { MODELS, env, imageSteps } from '../config.js';
+import { MODELS, env, imageSteps, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
 import { priceOf } from '../cost.js';
-import { generate } from '../providers/gemini.js';
+import { generate } from '../providers/model.js';
 import { assertConfigured, generateImage, isConfigured } from '../providers/flux.js';
 import {
   CLOUDFLARE_IMAGE_MODEL,
@@ -232,7 +232,7 @@ async function writePrompts(options: {
   const { topic, parts } = options;
   const plain = fallbackPrompts(topic, parts.length);
 
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.warn('images: no key for prompt writing; using plain prompts built from the topic');
     return { prompts: plain, look: '', usd: 0 };
   }

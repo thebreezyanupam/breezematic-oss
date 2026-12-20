@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 
-import { MODELS, env } from '../config.js';
+import { MODELS, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate } from '../providers/gemini.js';
+import { generate } from '../providers/model.js';
 
 /**
  * Does the picture show what was asked for?
@@ -50,7 +50,7 @@ const mimeOf = (file: string): string =>
   /\.jpe?g$/i.test(file) ? 'image/jpeg' : /\.webp$/i.test(file) ? 'image/webp' : 'image/png';
 
 export function canCheck(): boolean {
-  return env.GEMINI_API_KEY !== undefined;
+  return hasModel();
 }
 
 /**

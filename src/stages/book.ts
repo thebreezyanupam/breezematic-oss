@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { describeLong } from './longform.js';
 import { workSlug } from '../workslug.js';
 import path from 'node:path';
-import { AUDIO, ROOT, assetDirs, dirs, workDir } from '../config.js';
+import { AUDIO, ROOT, assetDirs, dirs, env, workDir } from '../config.js';
 import { ffmpeg, probeDurationMs } from '../ffmpeg.js';
 import { log } from '../log.js';
 import { slugify } from '../text.js';
@@ -33,7 +33,7 @@ import { plainSpeech } from './plaintext.js';
 import { loadThumbnails, makeThumbnails } from './thumbnail.js';
 import { stageLongStickman, type StickWorld } from './stickworld.js';
 import { planWarSound, writeWarCredits } from './warsound.js';
-import { IMAGE_DIR } from './images.js';
+import { IMAGE_DIR, matchedImages, writeCredits, type CommonsImage } from './images.js';
 import { canGoBehind, depthMapFor, depthMatte } from '../providers/localvision.js';
 import { planCutSound, planSound, planTitleTyping } from './essaysound.js';
 import { findMusic } from '../providers/freesound.js';
@@ -732,6 +732,22 @@ export async function produceBookEssay(options: BookOptions): Promise<BookResult
         pictures = made.images
           .filter((image): image is NonNullable<typeof image> => image !== null)
           .map((image) => image.file);
+      } else if (env.PEXELS_API_KEY === undefined || env.PEXELS_API_KEY === '') {
+        /**
+         * No key, so the pictures the shorts use: openly licensed, and looked
+         * at before they are chosen. Without this a long video made for free
+         * was white words on black from end to end.
+         */
+        const beatTexts = splitInto(prose, wanted).map((p) => p.slice(0, 400));
+        const found = await matchedImages({ topic: essay.title, script: prose, beatTexts, force: options.force ?? false, wide: true });
+        const images: (CommonsImage | null)[] = found?.images ?? [];
+        // A stretch with nothing of its own keeps the picture before it, so the rest stay on their words.
+        let held = images.find((image) => image !== null) ?? null;
+        for (const image of images) {
+          held = image ?? held;
+          if (held !== null) pictures.push(held.file);
+        }
+        writeCredits(slug, images);
       } else {
         const clips = await chooseFootage({
           topic: [essay.title, options.direction ?? ''].filter(Boolean).join(' '),

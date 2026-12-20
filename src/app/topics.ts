@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { MODELS } from '../config.js';
 import { priceOf } from '../cost.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 
 export type TopicSuggestions = {
   topics: string[];

@@ -3,7 +3,7 @@ import { cache } from '../cache.js';
 import { CostLedger } from '../cost.js';
 import { log } from '../log.js';
 import { language, type Language } from '../languages.js';
-import { generate } from '../providers/gemini.js';
+import { generate } from '../providers/model.js';
 import { expandTokens, spokenTextOf } from '../pronounce.js';
 import {
   TEMPLATE_NAMES,
@@ -359,7 +359,7 @@ export async function generateScript(options: {
   language?: string;
   format?: ScriptFormat;
 }): Promise<ScriptVariant> {
-  const model = MODELS.llm.script;
+  const model = MODELS.llm.writer;
   const seed = options.seed + options.index;
   const tone = toneFor(options.tone);
   const spoken = language(options.language);
@@ -385,6 +385,7 @@ export async function generateScript(options: {
     },
     async () => {
       const response = await generate({
+        careful: true,
         model,
         systemInstruction: systemInstruction(tone, spoken, format),
         prompt:

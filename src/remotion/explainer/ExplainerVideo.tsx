@@ -51,6 +51,9 @@ function spreadLines(beat: Beat, spoken: readonly TimedWord[]): TimedWord[] {
   }));
 }
 
+/** Stressed when spoken, but says nothing on its own in letters this size. */
+const EMPTY_WORDS = /^(every|never|always|all|only|most|more|just|even|ever|each|none|nothing|everything|no|not)$/i;
+
 const ExplainerBeat: React.FC<{
   beat: Beat;
   index: number;
@@ -61,9 +64,8 @@ const ExplainerBeat: React.FC<{
   words: readonly TimedWord[];
   durationInFrames: number;
   fontFamily: string;
-  kicker: string;
   art: ArtStyle;
-}> = ({ beat, index, into, outOf, direction, outDirection, words, durationInFrames, fontFamily, kicker, art }) => {
+}> = ({ beat, index, into, outOf, direction, outDirection, words, durationInFrames, fontFamily, art }) => {
   const frame = useCurrentFrame();
   const graphic = beat.graphic ?? (index === 0 ? { ...NO_GRAPHIC, kind: 'headline' as const } : NO_GRAPHIC);
   const move = moveAt(frame, durationInFrames, into, outOf, direction, outDirection);
@@ -105,9 +107,8 @@ const ExplainerBeat: React.FC<{
           durationInFrames={durationInFrames}
           fontFamily={fontFamily}
           emphasis={emphasis}
-          kicker={kicker}
         />
-        {graphic.kind === 'none' && punchFrame !== null && emphasis !== null && subscribeMoment(words) === null ? (
+        {graphic.kind === 'none' && punchFrame !== null && emphasis !== null && !EMPTY_WORDS.test(emphasis.replace(/[^\p{L}]/gu, '')) && subscribeMoment(words) === null ? (
           <KeywordPunch
             word={emphasis}
             atFrame={punchFrame}
@@ -186,8 +187,6 @@ export const ExplainerVideo: React.FC<{ sheet: BeatSheet; fontFamily: string }> 
   const scale = sheet.meta.captionScale;
   const showCaptions = sheet.meta.subtitles !== 'none';
   const captionScale = sheet.meta.subtitles === 'minimal' ? scale * 0.78 : scale;
-  // The tag over the hook: the same word on every video, like the plug.
-  const kicker = 'explained';
 
   return (
     <AbsoluteFill style={{ backgroundColor: EX.ground }}>
@@ -209,7 +208,6 @@ export const ExplainerVideo: React.FC<{ sheet: BeatSheet; fontFamily: string }> 
               words={words}
               durationInFrames={duration}
               fontFamily={fontFamily}
-              kicker={kicker}
               art={sheet.meta.artStyle}
             />
             {showCaptions && beat.graphic?.kind !== 'headline' && !(index === 0 && beat.graphic === null) ? (

@@ -85,7 +85,7 @@ export async function resetEverything(
   if (chosen.has('videos')) {
     // Project folders only: the ledgers that also live in work/ are their own kinds.
     for (const target of entries(dirs.work, (name) => fs.statSync(path.join(dirs.work, name)).isDirectory())) remove(target, removed);
-    for (const name of ['autopilot.json', 'autopilot.log', 'render-rate.json']) remove(path.join(dirs.work, name), removed);
+    for (const name of ['autopilot.json', 'autopilot.log', 'render-rate.json', 'run-times.json', 'queue.json']) remove(path.join(dirs.work, name), removed);
     for (const target of entries(dirs.out, (name) => /\.(mp4|mov|webm|png|jpg)$/i.test(name))) remove(target, removed);
   }
   for (const kind of ['performance', 'spending', 'presets'] as const) {

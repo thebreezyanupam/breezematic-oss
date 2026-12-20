@@ -771,7 +771,7 @@ const Words: React.FC<{
              * pale.
              */
             ? '0 0 4px rgba(0,0,0,0.75), 0 3px 14px rgba(0,0,0,0.7)'
-            : '0 3px 16px rgba(0,0,0,0.9), 0 0 4px rgba(0,0,0,0.95)',
+            : '0 2px 3px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.85), 0 0 28px rgba(0,0,0,0.8), 0 0 52px rgba(0,0,0,0.6)',
       }}
     >
       {words.map((word, i) => {

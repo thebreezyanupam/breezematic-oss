@@ -10,10 +10,12 @@ import {
   stemPaths,
   renderProject,
   renderProjectStill,
+  projectBehind,
   saveProject,
   type Project,
 } from '../stages/project.js';
-import { IMAGE_DIR } from '../stages/images.js';
+import { IMAGE_DIR, keepPicture, writeCredits } from '../stages/images.js';
+import type { Candidate } from '../stages/picturematch.js';
 import { writeEssayDescription } from '../stages/describe.js';
 import { checkScript } from '../stages/scriptcheck.js';
 import { estimateRenderMs, measuredRates } from '../stages/renderrate.js';
@@ -22,10 +24,11 @@ import { generateImage } from '../providers/flux.js';
 import { drawImage } from '../providers/geminiimage.js';
 import { canGoBehind, depthMapFor, depthMatte } from '../providers/localvision.js';
 import crypto from 'node:crypto';
+import sharp from 'sharp';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { AUDIO, PLAN, ROOT, assetDirs, beatSheetPath, dirs, env, workDir } from '../config.js';
+import { AUDIO, PLAN, ROOT, assetDirs, beatSheetPath, dirs, env, workDir, hasModel } from '../config.js';
 import { readJson, writeJsonAtomic } from '../json.js';
 import { log } from '../log.js';
 import {
@@ -39,7 +42,9 @@ import {
   IMAGE_SOURCES,
   STYLE_NAMES,
   BeatSheetValidationError,
+  beatWords,
   parseBeatSheet,
+  type BeatSheet,
   type EffectName,
   type ImageryMode,
   type ImageSource,
@@ -82,7 +87,7 @@ import {
   referencesFor,
 } from '../stages/longform.js';
 import { forgetPost, PLATFORMS, type Platform } from '../posts.js';
-import { DEFAULT_EFFECT, DEFAULT_SFX_CUES } from '../stages/pipeline.js';
+import { DEFAULT_EFFECT, DEFAULT_SFX_CUES, pictureChoicesPath } from '../stages/pipeline.js';
 import { adaptScript } from '../stages/adapt.js';
 import {
   buildMetadata,
@@ -91,13 +96,19 @@ import {
   publishToYouTube,
   renderedFile,
 } from '../stages/publish.js';
-import { picturePath } from '../stages/render.js';
-import { listTracks } from '../stages/music.js';
+import { picturePath, renderSheetFrame } from '../stages/render.js';
+import { mixVideo } from '../stages/mix.js';
+import { behind } from '../stages/stamp.js';
+import { chooseTrack, listTracks } from '../stages/music.js';
+import { MOOD_NAMES, generateScore, isMood } from '../stages/score.js';
+import { canDrawPanels } from '../stages/storybook.js';
 import { AMBIENCE_LABELS, AMBIENCE_NAMES } from '../stages/ambience.js';
 import { SAGA_WORDS_PER_MINUTE } from '../stages/saga.js';
 import { loadSfxLibrary, resolveCue } from '../sfx.js';
 import { listOwn, ownDir } from '../stages/own.js';
-import { isConfigured as cloneConfigured, speak as cloneSpeak } from '../providers/chatterbox.js';
+import { isConfigured as cloneConfigured, isFree as cloneIsFree, modelFor as cloneModelFor, speak as cloneSpeak } from '../providers/clone.js';
+import { DOWNLOAD_BYTES, installState, startInstall } from '../providers/chatterbox-local.js';
+import { cache } from '../cache.js';
 import {
   READING_PASSAGES,
   addVoice,
@@ -126,6 +137,7 @@ import {
   pausedRuns,
   queuedRuns,
   resumeRun,
+  resumeSaved,
   startRun,
   subscribe,
   type RunKind,
@@ -144,7 +156,9 @@ import {
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
 import { deleteSeries, idFor, listSeries, putSeries } from './series.js';
 import { isConfigured as supabaseConfigured, resetSupabase, SupabaseNotConfiguredError } from '../supabase/client.js';
-import { KeyError, exportKeys, keyStates, parseKeysFile, saveKeys } from '../keys.js';
+import { KeyError, exportKeys, isKeyName, keyLabel, keyStates, parseKeysFile, recogniseKey, saveKeys } from '../keys.js';
+import { forgetRests } from '../providers/model.js';
+import { turnedDown } from '../providers/keycheck.js';
 import { isResetKind, resetEverything } from '../reset.js';
 import {
   AuthError,
@@ -167,7 +181,7 @@ const FONT = path.join(ROOT, 'src', 'remotion', 'fonts', 'inter-latin-wght-norma
 
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const STILL_RE = /^[a-z0-9-]+\.png$/;
-const RUN_KINDS: readonly RunKind[] = ['plan', 'produce', 'stills', 'lore', 'book'];
+const RUN_KINDS: readonly RunKind[] = ['make', 'plan', 'produce', 'stills', 'lore', 'book'];
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const SSE_PING_MS = 15_000;
 
@@ -456,6 +470,26 @@ route('GET', /^\/api\/sfx\/[a-z]+\/[0-9]{1,2}$/, async (_req, res, url) => {
   sendFile(res, file, 'audio/wav');
 });
 
+/** Every screen of the original app: long videos, presets, voices, spending and performance. */
+route('GET', /^\/app\/classic$/, async (_req, res) => {
+  if (await isLockedOut()) {
+    res.writeHead(302, { Location: '/' });
+    res.end();
+    return;
+  }
+  sendFile(res, path.join(ROOT, 'src', 'app', 'classic.html'), 'text/html; charset=utf-8');
+});
+
+/** The look samples and voice samples the create screen shows. */
+const ASSET_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.js': 'text/javascript; charset=utf-8',
+};
+route('GET', /^\/app\/assets\/[a-z0-9-]+\.(jpg|mp3|mp4|woff2|js)$/, async (req, res, url) => {
+  const file = path.basename(url.pathname);
+  if (file.endsWith('.mp4')) return sendVideo(req, res, path.join(ROOT, 'src', 'app', 'assets', file));
+  sendFile(res, path.join(ROOT, 'src', 'app', 'assets', file), ASSET_TYPES[path.extname(file)]!);
+});
+
 route('GET', /^\/font\.woff2$/, async (_req, res) => {
   sendFile(res, FONT, 'font/woff2');
 });
@@ -499,6 +533,8 @@ route('GET', /^\/api\/status$/, async (_req, res) => {
     pictureStyles: Object.entries(PICTURE_STYLES).map(([id, style]) => ({ id, label: style.label })),
     defaultEffect: DEFAULT_EFFECT,
     tracks: listTracks().map((track) => track.name),
+    moods: MOOD_NAMES,
+    canIllustrate: canDrawPanels(),
     tones: TONES.map((tone) => ({ id: tone.id, label: tone.label, blurb: tone.blurb })),
     defaultTone: DEFAULT_TONE,
     musicFades: { in: MUSIC_FADE_IN_MS, out: MUSIC_FADE_OUT_MS, max: MUSIC_FADE_MAX_MS },
@@ -597,7 +633,9 @@ route('GET', /^\/api\/status$/, async (_req, res) => {
     },
     // Capability flags, not provider names: nothing the browser receives should
     // say which services are behind the pipeline.
-    canWriteScripts: env.GEMINI_API_KEY !== undefined,
+    canWriteScripts: hasModel(),
+    /** Gemini's own voices and pictures, which the other two keys do not bring. */
+    canUseGemini: env.GEMINI_API_KEY !== undefined,
     canGenerateImages: imagesConfigured(),
     canGenerateFree: freeImagesConfigured(),
     canFetchFootage: footageConfigured(),
@@ -618,7 +656,7 @@ route('GET', /^\/api\/status$/, async (_req, res) => {
       {
         id: 'clone',
         label: 'Cloned — your own voice',
-        hosted: true,
+        hosted: !cloneIsFree(),
         // Configured is not the same as usable here: the key can be there and
         // the recording missing, and those need different things saying.
         available: cloneConfigured() && listVoices().length > 0,
@@ -698,6 +736,18 @@ route('PUT', /^\/api\/keys$/, async (req, res) => {
   // Signed out is fine here: with accounts on and a project that no longer
   // exists, this screen is the way back in. Being on this machine is the check.
   const body = (await readBody(req)) as Record<string, unknown>;
+  // One box that takes a key from anyone, and works out whose it is.
+  if (typeof body['paste'] === 'string') {
+    const pasted = body['paste'].trim();
+    const name = recogniseKey(pasted);
+    if (name === null) throw new HttpError(400, 'That does not look like a Gemini, Claude, OpenAI or fal.ai key. Check you copied all of it.');
+    delete body['paste'];
+    body[name] = pasted;
+  }
+  for (const [name, value] of Object.entries(body)) {
+    if (!isKeyName(name) || typeof value !== 'string' || value.trim() === '') continue;
+    if (await turnedDown(name, value.trim())) throw new HttpError(400, `${keyLabel(name)} did not accept that key. Check you copied all of it and that it is still active.`);
+  }
   let changed: string[];
   try {
     changed = saveKeys(body);
@@ -709,8 +759,9 @@ route('PUT', /^\/api\/keys$/, async (req, res) => {
     resetSupabase();
     forgetSession();
   }
+  forgetRests();
   if (changed.length > 0) log.info(`keys: updated ${changed.join(', ')}`);
-  sendJson(res, 200, { changed, keys: keyStates(), accountsEnabled: supabaseConfigured() });
+  sendJson(res, 200, { changed, labels: changed.filter(isKeyName).map(keyLabel), keys: keyStates(), accountsEnabled: supabaseConfigured() });
 });
 
 route('GET', /^\/api\/keys\/export$/, async (req, res) => {
@@ -843,6 +894,16 @@ route('POST', /^\/api\/music$/, async (req, res, url) => {
 
   log.info(`music: stored ${name} (${(total / 1024 / 1024).toFixed(1)} MB)`);
   sendJson(res, 200, { name, durationMs, tracks: listTracks().map((track) => track.name) });
+});
+
+/** A track or a built-in mood, to hear before it is chosen. */
+route('GET', /^\/api\/music\/[^/]+\/play$/, async (_req, res, url) => {
+  const name = path.basename(decodeURIComponent(url.pathname.split('/')[3] ?? ''));
+  if (isMood(name)) return sendFile(res, await generateScore({ seed: 1, durationMs: 14_000, mood: name }), 'audio/wav');
+  const track = listTracks().find((entry) => entry.name === name);
+  if (track === undefined) throw new HttpError(404, `no track named "${name}"`);
+  const type = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.flac': 'audio/flac', '.m4a': 'audio/mp4', '.aac': 'audio/aac' }[path.extname(name).toLowerCase()];
+  sendFile(res, path.resolve(ROOT, track.trackPath), type ?? 'audio/ogg');
 });
 
 /** Duration for the start-point picker, without downloading the whole track. */
@@ -981,6 +1042,9 @@ const PREVIEW_TEXT =
 route('GET', /^\/api\/voices$/, async (_req, res) => {
   sendJson(res, 200, {
     available: cloneConfigured(),
+    free: cloneIsFree(),
+    install: installState(),
+    downloadBytes: DOWNLOAD_BYTES,
     voices: listVoices().map((voice) => ({
       id: voice.id,
       name: voice.name,
@@ -988,12 +1052,17 @@ route('GET', /^\/api\/voices$/, async (_req, res) => {
       createdMs: voice.createdMs,
     })),
     passages: READING_PASSAGES,
-    usdPerPreview: env.CLONE_USD_PER_UNIT,
+    usdPerPreview: cloneIsFree() ? 0 : env.CLONE_USD_PER_UNIT,
   });
 });
 
+/** The one-time download that lets this computer copy a voice. Asking again joins the one running. */
+route('POST', /^\/api\/voices\/cloning$/, async (_req, res) => {
+  sendJson(res, 202, { install: cloneIsFree() ? null : startInstall() });
+});
+
 route('POST', /^\/api\/voices$/, async (req, res, url) => {
-  if (!cloneConfigured()) throw new HttpError(503, 'no fal key, so nothing can be cloned');
+  if (!cloneConfigured()) throw new HttpError(503, 'copying voices is not turned on yet');
 
   const name = (url.searchParams.get('name') ?? '').trim().slice(0, 60) || 'Untitled voice';
   const extension = path.extname(url.searchParams.get('file') ?? '.wav').toLowerCase();
@@ -1083,7 +1152,11 @@ route('POST', /^\/api\/voices\/[a-z0-9]+\/preview$/, async (req, res, url) => {
       ? body['text'].trim().slice(0, 300)
       : PREVIEW_TEXT;
 
-  const wav = await cloneSpeak({ text, reference: clipPath(voice), seed: 7 });
+  // Kept, so the same line in the same voice plays at once the next time.
+  const { path: file } = await cache.file('voice-preview', { model: cloneModelFor(text), voice: voice.id, text }, '.wav', async (into) => {
+    fs.writeFileSync(into, await cloneSpeak({ text, reference: clipPath(voice), seed: 7 }));
+  });
+  const wav = fs.readFileSync(file);
   res.writeHead(200, {
     'Content-Type': 'audio/wav',
     'Content-Length': String(wav.length),
@@ -1171,6 +1244,7 @@ route('POST', /^\/api\/works\/delete$/, async (req, res) => {
         workDir(slug),
         path.join(dirs.out, `${slug}.mp4`),
         path.join(dirs.out, `${slug}-lore.mp4`),
+        path.join(dirs.out, `${slug}-essay.mp4`),
       ]) {
         fs.rmSync(target, { recursive: true, force: true });
       }
@@ -1719,7 +1793,7 @@ route('GET', /^\/api\/sheet\/[a-z0-9-]+$/, async (_req, res, url) => {
   const file = beatSheetPath(slug);
   if (!fs.existsSync(file)) throw new HttpError(404, `no beat sheet for "${slug}"`);
   const sheet = parseBeatSheet(readJson(file));
-  sendJson(res, 200, { sheet, findings: lintSheet(sheet) });
+  sendJson(res, 200, { sheet, findings: lintSheet(sheet), behind: behind(sheet) });
 });
 
 route('PUT', /^\/api\/sheet\/[a-z0-9-]+$/, async (req, res, url) => {
@@ -1728,8 +1802,11 @@ route('PUT', /^\/api\/sheet\/[a-z0-9-]+$/, async (req, res, url) => {
   if (sheet.meta.slug !== slug) {
     throw new HttpError(422, `sheet says slug "${sheet.meta.slug}" but was saved to "${slug}"`);
   }
+  refuseWhileBusy(slug);
   writeJsonAtomic(beatSheetPath(slug), sheet);
-  sendJson(res, 200, { findings: lintSheet(sheet) });
+  // Undoing a change of picture comes through here, and the credits follow the pictures.
+  writeCredits(slug, sheet.beats.map((beat) => beat.background.image));
+  sendJson(res, 200, { findings: lintSheet(sheet), behind: behind(sheet) });
 });
 
 route('GET', /^\/api\/stills\/[a-z0-9-]+$/, async (_req, res, url) => {
@@ -1742,6 +1819,11 @@ route('GET', /^\/api\/stills\/[a-z0-9-]+\/[a-z0-9.-]+$/, async (_req, res, url) 
   const file = path.basename(url.pathname.split('/')[4] ?? '');
   if (!STILL_RE.test(file)) throw new HttpError(400, `invalid still name "${file}"`);
   sendFile(res, path.join(workDir(slug), 'stills', file), 'image/png');
+});
+
+/** The captions of a documentary reel, for uploading beside it. */
+route('GET', /^\/api\/subtitles\/[a-z0-9-]+$/, async (_req, res, url) => {
+  sendFile(res, path.join(dirs.out, `${requireSlug(url.pathname.split('/')[3] ?? '')}.srt`), 'application/x-subrip; charset=utf-8');
 });
 
 route('GET', /^\/api\/video\/[a-z0-9-]+$/, async (req, res, url) => {
@@ -1758,7 +1840,171 @@ route('GET', /^\/api\/video\/[a-z0-9-]+$/, async (req, res, url) => {
    */
   const kind = url.searchParams.get('v') ?? (url.searchParams.get('lore') === '1' ? 'lore' : '');
   const suffix = kind === 'lore' ? '-lore' : kind === 'essay' ? '-essay' : '';
-  sendVideo(req, res, path.join(dirs.out, `${slug}${suffix}.mp4`));
+  // The editor times its playhead by the scene, so it asks for the untouched render, not a faster copy of it.
+  const untouched = path.join(dirs.out, `${slug}${suffix}-original.mp4`);
+  const wanted = url.searchParams.get('original') === '1' && fs.existsSync(untouched) ? untouched : path.join(dirs.out, `${slug}${suffix}.mp4`);
+  sendVideo(req, res, wanted);
+});
+
+/* ---------------------------------------------------------------- pictures */
+
+type Choice = Candidate;
+
+function readChoices(slug: string): Choice[] {
+  const file = pictureChoicesPath(slug);
+  return fs.existsSync(file) ? (readJson(file) as Choice[]) : [];
+}
+
+function readSheet(slug: string): BeatSheet {
+  const file = beatSheetPath(slug);
+  if (!fs.existsSync(file)) throw new HttpError(404, `no video called "${slug}"`);
+  return parseBeatSheet(readJson(file));
+}
+
+/** What is behind each line, and what else could be. */
+route('GET', /^\/api\/pictures\/[a-z0-9-]+$/, async (_req, res, url) => {
+  const slug = requireSlug(url.pathname.split('/')[3] ?? '');
+  const sheet = readSheet(slug);
+  sendJson(res, 200, {
+    beats: sheet.beats.map((beat) => ({
+      id: beat.id,
+      text: beatWords(beat.lines).join(' '),
+      file: beat.background.image?.file ?? null,
+    })),
+    choices: readChoices(slug).map((choice, index) => ({
+      index,
+      title: choice.title,
+      clip: choice.clip !== undefined,
+      preview: (choice.thumb ?? '').replace(/\/\d+px-/, '/330px-'),
+    })),
+  });
+});
+
+function setPicture(slug: string, beatId: string, image: Choice | null): void {
+  const sheet = readSheet(slug);
+  if (!sheet.beats.some((beat) => beat.id === beatId)) throw new HttpError(404, 'that line is not in this video');
+  const next = parseBeatSheet({
+    ...sheet,
+    beats: sheet.beats.map((beat) => (beat.id === beatId ? {
+      ...beat,
+      background: { ...beat.background, image },
+      // A reel's cut-out and crop were measured on the picture this replaces.
+      ...(beat.shot == null ? {} : { shot: { ...beat.shot, move: beat.shot.move === 'cutout' ? 'photo' as const : beat.shot.move, cutout: null, subject: null, hud: false } }),
+    } : beat)),
+  });
+  writeJsonAtomic(beatSheetPath(slug), next);
+  writeCredits(slug, next.beats.map((beat) => beat.background.image));
+}
+
+function refuseWhileBusy(slug: string): void {
+  if (activeRun()?.slug === slug) throw new HttpError(409, 'this video is being made right now');
+}
+
+/** Puts one of the choices behind a line. The video itself changes when it is made again. */
+route('PUT', /^\/api\/pictures\/[a-z0-9-]+$/, async (req, res, url) => {
+  const slug = requireSlug(url.pathname.split('/')[3] ?? '');
+  refuseWhileBusy(slug);
+  const body = (await readBody(req)) as Record<string, unknown>;
+  const choice = readChoices(slug)[Number(body['choice'])];
+  if (choice === undefined) throw new HttpError(400, 'that picture is not one of the choices');
+  const beat = readSheet(slug).beats.find((each) => each.id === String(body['beat'] ?? ''));
+  if (beat === undefined) throw new HttpError(404, 'that line is not in this video');
+  const image = await keepPicture(choice, beat.endMs - beat.startMs);
+  if (image === null) throw new HttpError(502, 'that one could not be used here, try another');
+  setPicture(slug, beat.id, image);
+  sendJson(res, 200, { file: image.file });
+});
+
+/* ------------------------------------------------------ a short, in the editor */
+
+/** One job at a time uses the browser or the mixer, and a run always comes first. */
+let shortBusy = false;
+async function shortJob<T>(work: () => Promise<T>): Promise<T> {
+  if (activeRun() !== undefined) throw new HttpError(409, 'a video is being made; this can be done when it finishes');
+  if (shortBusy) throw new HttpError(409, 'the last change is still being worked on');
+  shortBusy = true;
+  try {
+    return await work();
+  } finally {
+    shortBusy = false;
+  }
+}
+
+/** One frame at the playhead, with the changes as they stand. */
+route('POST', /^\/api\/short\/[a-z0-9-]+\/still$/, async (req, res, url) => {
+  const slug = requireSlug(url.pathname.split('/')[3] ?? '');
+  const sheet = readSheet(slug);
+  const atMs = Number(((await readBody(req)) as Record<string, unknown>)['atMs']);
+  await shortJob(() => renderSheetFrame(sheet, Number.isFinite(atMs) ? atMs : 0));
+  sendJson(res, 200, { url: `/api/short/${slug}/preview.png?t=${Date.now()}` });
+});
+
+route('GET', /^\/api\/short\/[a-z0-9-]+\/preview\.png$/, async (_req, res, url) => {
+  sendFile(res, path.join(workDir(requireSlug(url.pathname.split('/')[3] ?? '')), 'preview.png'), 'image/png');
+});
+
+/** A different track under a short that already exists, or none. */
+route('POST', /^\/api\/short\/[a-z0-9-]+\/music$/, async (req, res, url) => {
+  const slug = requireSlug(url.pathname.split('/')[3] ?? '');
+  refuseWhileBusy(slug);
+  const music = String(((await readBody(req)) as Record<string, unknown>)['music'] ?? '');
+  if (music !== 'none' && !isMood(music) && !listTracks().some((track) => track.name === music)) {
+    throw new HttpError(400, `no track named "${music}"`);
+  }
+  const before = readSheet(slug);
+  const track = await chooseTrack({ seed: before.meta.seed, slug, preferred: music, durationMs: before.meta.durationMs });
+  // Read again: finding the track can take seconds, and other changes may have been saved meanwhile.
+  const sheet = readSheet(slug);
+  const next = parseBeatSheet({
+    ...sheet,
+    music: { ...sheet.music, trackPath: track?.trackPath ?? '', name: track?.name, startOffsetMs: track?.startOffsetMs ?? 0 },
+  });
+  writeJsonAtomic(beatSheetPath(slug), next);
+  sendJson(res, 200, { sheet: next, behind: behind(next) });
+});
+
+/** New sound on the picture already drawn: seconds, where drawing it again is minutes. */
+route('POST', /^\/api\/short\/[a-z0-9-]+\/remix$/, async (_req, res, url) => {
+  const slug = requireSlug(url.pathname.split('/')[3] ?? '');
+  const sheet = readSheet(slug);
+  if (!fs.existsSync(picturePath(slug))) throw new HttpError(409, 'this video has not been drawn yet');
+  const started = Date.now();
+  await shortJob(() => mixVideo(sheet, { force: false }));
+  sendJson(res, 200, { ms: Date.now() - started, behind: behind(sheet) });
+});
+
+/** Puts a picture from this computer behind a line. */
+route('POST', /^\/api\/pictures\/[a-z0-9-]+$/, async (req, res, url) => {
+  const slug = requireSlug(url.pathname.split('/')[3] ?? '');
+  refuseWhileBusy(slug);
+  const chunks: Buffer[] = [];
+  let total = 0;
+  for await (const chunk of req) {
+    total += (chunk as Buffer).length;
+    if (total > 30 * 1024 * 1024) throw new HttpError(413, 'that picture is larger than 30 MB');
+    chunks.push(chunk as Buffer);
+  }
+  let bytes: Buffer;
+  try {
+    bytes = await sharp(Buffer.concat(chunks))
+      .rotate()
+      .resize(2160, 2160, { fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+  } catch {
+    throw new HttpError(400, 'that file is not a picture this can read');
+  }
+  const file = `own-${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 24)}.jpg`;
+  fs.mkdirSync(IMAGE_DIR, { recursive: true });
+  fs.writeFileSync(path.join(IMAGE_DIR, file), bytes);
+  setPicture(slug, url.searchParams.get('beat') ?? '', {
+    file,
+    title: file,
+    author: 'supplied',
+    licence: 'supplied',
+    source: 'your computer',
+  });
+  sendJson(res, 200, { file });
 });
 
 /* ------------------------------------------------------------- publishing */
@@ -2456,8 +2702,8 @@ function reportConfiguration(): void {
   if (!supabaseConfigured()) {
     log.info('accounts are off: everything is kept on this computer (optional: add a Supabase project in Settings)');
   }
-  if (env.GEMINI_API_KEY === undefined) {
-    log.warn('script writing is off: add a Gemini key in Settings, or write your own narration under Advanced');
+  if (!hasModel()) {
+    log.warn('script writing is off: add a Gemini, Claude or OpenAI key in Settings, or paste your own script');
   }
   if (!imagesConfigured()) {
     log.info('generated pictures are off: openly licensed stock still works; add a fal.ai key in Settings for generated ones');
@@ -2482,6 +2728,7 @@ export function startAppServer(options: AppServerOptions): Promise<http.Server> 
     server.once('error', reject);
     server.listen(options.port, options.host, () => {
       server.removeListener('error', reject);
+      resumeSaved();
       resolve(server);
     });
   });
@@ -2530,13 +2777,11 @@ function projectOr404(slug: string): Project {
   return project;
 }
 
-/** Music the editor can choose between: whatever is in assets/music. */
+/** Music the editor can choose between: the built-in moods, then whatever is in assets/music. */
 function musicChoices(): string[] {
-  if (!fs.existsSync(assetDirs.music)) return [];
-  return fs
-    .readdirSync(assetDirs.music)
-    .filter((file) => /\.(mp3|wav|m4a|ogg|flac)$/i.test(file))
-    .sort();
+  if (!fs.existsSync(assetDirs.music)) return [...MOOD_NAMES];
+  const own = fs.readdirSync(assetDirs.music).filter((file) => /\.(mp3|wav|m4a|ogg|flac)$/i.test(file)).sort();
+  return [...MOOD_NAMES, ...own];
 }
 
 route('GET', /^\/editor$/, async (_req, res) => {
@@ -2549,6 +2794,7 @@ route('GET', /^\/api\/edit\/[a-z0-9-]+$/, async (_req, res, url) => {
   sendJson(res, 200, {
     project,
     music: musicChoices(),
+    behind: projectBehind(project),
     job: editorJob !== null && editorJob.slug === slug ? editorJob : null,
   });
 });
@@ -2592,7 +2838,7 @@ route('PUT', /^\/api\/edit\/[a-z0-9-]+$/, async (req, res, url) => {
     }
   }
   saveProject(project);
-  sendJson(res, 200, { project });
+  sendJson(res, 200, { project, behind: projectBehind(project) });
 });
 
 /** One frame at the playhead, with the edits as they stand. */
@@ -2604,7 +2850,7 @@ route('POST', /^\/api\/edit\/[a-z0-9-]+\/still$/, async (req, res, url) => {
   if (editorJob !== null && (editorJob.stage === 'render' || editorJob.stage === 'mix')) {
     throw new HttpError(409, 'a render is using the browser pool; try the preview after it finishes');
   }
-  await renderProjectStill(project, Math.max(0, atMs));
+  await shortJob(() => renderProjectStill(project, Math.max(0, atMs)));
   sendJson(res, 200, { url: `/api/edit/${slug}/preview.png?t=${Date.now()}` });
 });
 
@@ -2664,7 +2910,7 @@ route('POST', /^\/api\/edit\/[a-z0-9-]+\/remix$/, async (_req, res, url) => {
     remixing = false;
   }
   log.info(`editor: sound mixed onto the picture in ${((Date.now() - started) / 1000).toFixed(1)}s`);
-  sendJson(res, 200, { ...stemView(slug), ms: Date.now() - started });
+  sendJson(res, 200, { ...stemView(slug), ms: Date.now() - started, behind: projectBehind(project) });
 });
 
 route('GET', /^\/api\/edit\/[a-z0-9-]+\/stem\/(voice|music)\.m4a$/, async (req, res, url) => {

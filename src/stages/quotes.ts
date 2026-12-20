@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { MODELS, env } from '../config.js';
+import { MODELS, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import { publicDomainText, type SourceText } from '../providers/gutenberg.js';
 import type { QuoteCard, TimedWord } from './compose.js';
 
@@ -150,7 +150,7 @@ export async function chooseQuotations(options: {
   count: number;
   seed: number;
 }): Promise<string[]> {
-  if (env.GEMINI_API_KEY === undefined) return [];
+  if (!hasModel()) return [];
   const text = options.book.source.text.slice(0, MAX_BOOK_CHARS);
 
   const { value } = await cache.json<{ quotes: string[] }>(
@@ -229,7 +229,7 @@ const IDENTIFY_SCHEMA = {
  * small request answers it; empty strings when the script is not about one.
  */
 export async function identifyBook(prose: string, title: string): Promise<{ book: string; author: string }> {
-  if (env.GEMINI_API_KEY === undefined) return { book: '', author: '' };
+  if (!hasModel()) return { book: '', author: '' };
   const key = crypto.createHash('sha1').update(prose).digest('hex').slice(0, 16);
   try {
     const { value } = await cache.json<{ book: string; author: string }>(
@@ -379,7 +379,7 @@ export async function chooseMoments(options: {
   seed: number;
 }): Promise<(string | null)[]> {
   const lexical = passagesFor(options.book, options.beats);
-  if (env.GEMINI_API_KEY === undefined) return lexical;
+  if (!hasModel()) return lexical;
 
   const numbered = options.beats
     .map((beat, i) => `${i + 1}. ${beat.replace(/\s+/g, ' ').slice(0, 320)}`)

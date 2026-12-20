@@ -31,6 +31,22 @@ const PROGRESSIONS: ReadonlyArray<readonly Chord[]> = [
   [{ offset: 0, minor: true }, { offset: 3, minor: false }, { offset: 10, minor: false }, { offset: 5, minor: true }],
 ];
 
+/**
+ * The moods a person can ask for by name. Without one, the topic's seed picks
+ * from the progressions above, as it always has.
+ */
+type Mood = { bpm: number; root: number; progression: readonly Chord[]; pulse: number; pluck: number };
+export const MOODS = {
+  // I - V - vi - IV, slow, hardly any beat
+  calm: { bpm: 66, root: 48, pulse: 0.35, pluck: 0.05, progression: [{ offset: 0, minor: false }, { offset: 7, minor: false }, { offset: 9, minor: true }, { offset: 5, minor: false }] },
+  // I - IV - vi - V, quick, with plucked notes on top
+  upbeat: { bpm: 112, root: 50, pulse: 1, pluck: 0.16, progression: [{ offset: 0, minor: false }, { offset: 5, minor: false }, { offset: 9, minor: true }, { offset: 7, minor: false }] },
+  // i - VI - iv - i, low and unresolved
+  tense: { bpm: 84, root: 41, pulse: 1.3, pluck: 0.06, progression: [{ offset: 0, minor: true }, { offset: 8, minor: false }, { offset: 5, minor: true }, { offset: 0, minor: true }] },
+} as const satisfies Record<string, Mood>;
+export const MOOD_NAMES = Object.keys(MOODS) as (keyof typeof MOODS)[];
+export const isMood = (name: string | undefined): name is keyof typeof MOODS => name !== undefined && Object.hasOwn(MOODS, name);
+
 /** Roots low enough to stay under a voice. A2 through E3. */
 const ROOTS = [45, 47, 48, 50, 52];
 
@@ -70,14 +86,16 @@ export type ScoreOptions = {
   durationMs: number;
   bpm?: number;
   force?: boolean;
+  mood?: keyof typeof MOODS;
 };
 
 export async function generateScore(options: ScoreOptions): Promise<string> {
-  const bpm = options.bpm ?? env.MUSIC_BPM;
+  const mood: Mood | null = options.mood === undefined ? null : MOODS[options.mood];
+  const bpm = options.bpm ?? mood?.bpm ?? env.MUSIC_BPM;
   const rng = rngFor(options.seed, 'score');
 
-  const progression = PROGRESSIONS[Math.floor(rng() * PROGRESSIONS.length)] ?? PROGRESSIONS[0]!;
-  const root = ROOTS[Math.floor(rng() * ROOTS.length)] ?? 45;
+  const progression = mood?.progression ?? PROGRESSIONS[Math.floor(rng() * PROGRESSIONS.length)] ?? PROGRESSIONS[0]!;
+  const root = mood?.root ?? ROOTS[Math.floor(rng() * ROOTS.length)] ?? 45;
   const progressionIndex = PROGRESSIONS.indexOf(progression);
 
   const key = {
@@ -87,6 +105,7 @@ export async function generateScore(options: ScoreOptions): Promise<string> {
     durationMs: options.durationMs,
     rate: SAMPLE_RATE,
     version: 1,
+    ...(options.mood === undefined ? {} : { mood: options.mood }),
   };
 
   cache.setForce(options.force === true);
@@ -96,7 +115,7 @@ export async function generateScore(options: ScoreOptions): Promise<string> {
     const noiseRng = rngFor(options.seed, 'score-air');
     writeWavPcm16(
       destination,
-      render(root, progression, bpm, options.durationMs, noiseRng),
+      render(root, progression, bpm, options.durationMs, noiseRng, mood?.pulse ?? 1, mood?.pluck ?? 0),
       SAMPLE_RATE,
     );
   });
@@ -115,6 +134,8 @@ function render(
   bpm: number,
   durationMs: number,
   noiseRng: () => number,
+  pulse: number,
+  pluck: number,
 ): Float32Array {
   const secondsPerBeat = 60 / bpm;
   // Two bars a chord: long enough to feel like harmony rather than a riff.
@@ -164,11 +185,29 @@ function render(
     const step = (2 * Math.PI * hz) / SAMPLE_RATE;
     const at = beat * beatSamples;
     // Downbeats carry; the beats between them only breathe.
-    const strength = beat % 4 === 0 ? 0.3 : 0.12;
+    const strength = (beat % 4 === 0 ? 0.3 : 0.12) * pulse;
 
     for (let i = 0; i < subDecay && at + i < length; i++) {
       const envelope = Math.exp(-i / (subDecay * 0.32)) * strength;
       out[at + i] = (out[at + i] ?? 0) + Math.sin(i * step) * envelope;
+    }
+  }
+
+  // ---- plucked notes, climbing the chord twice a beat ----------------------
+  if (pluck > 0) {
+    const ring = 0.5 * SAMPLE_RATE;
+    for (let note = 0; (note * beatSamples) / 2 < length; note++) {
+      const chord = progression[Math.floor(note / 16) % progression.length]!;
+      const triad = chord.minor ? MINOR_TRIAD : MAJOR_TRIAD;
+      const step = [0, 1, 2, 3, 2, 1][note % 6]!;
+      const hz = midiToHz(root + chord.offset + 24 + (step === 3 ? 12 : triad[step]!));
+      const turn = (2 * Math.PI * hz) / SAMPLE_RATE;
+      const at = Math.round((note * beatSamples) / 2);
+      for (let i = 0; i < ring && at + i < length; i++) {
+        // Up fast but not at once, so a note starts without a click.
+        const envelope = Math.min(1, i / 120) * Math.exp(-i / (ring * 0.22)) * pluck;
+        out[at + i] = (out[at + i] ?? 0) + (Math.sin(i * turn) + Math.sin(i * turn * 2) * 0.3) * envelope;
+      }
     }
   }
 

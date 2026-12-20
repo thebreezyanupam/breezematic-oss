@@ -1,6 +1,6 @@
 import React from 'react';
 import { Easing, interpolate, useCurrentFrame } from 'remotion';
-import { Circle, Underline } from '@remotion/rough-notation';
+import { Underline } from '@remotion/rough-notation';
 import {
   cueTime,
   decimalsOf,
@@ -140,13 +140,12 @@ function counted(value: number, progress: number): string {
  * white and the ones to come sit back, which turns a static title into one
  * that is visibly being read.
  */
-export const Headline: React.FC<GraphicProps & { kicker: string }> = ({
+export const Headline: React.FC<GraphicProps> = ({
   words,
   beatStartMs,
   durationInFrames,
   fontFamily,
   emphasis,
-  kicker,
 }) => {
   const frame = useCurrentFrame();
   const leave = useLeave(durationInFrames);
@@ -159,7 +158,6 @@ export const Headline: React.FC<GraphicProps & { kicker: string }> = ({
 
   return (
     <Band leave={leave}>
-      <Kicker text={kicker} at={0} />
       <div
         style={{
           display: 'flex',
@@ -180,7 +178,7 @@ export const Headline: React.FC<GraphicProps & { kicker: string }> = ({
           const said = word.startMs <= nowMs + 40;
           const key = word.text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
           const hot = emphasised !== null && key === emphasised;
-          const body = (
+          return (
             <span
               key={`${index}-${word.text}`}
               style={{
@@ -201,24 +199,6 @@ export const Headline: React.FC<GraphicProps & { kicker: string }> = ({
             >
               {word.text}
             </span>
-          );
-          if (!hot) return body;
-          // The marker circle goes round the word as it is said: the hook's
-          // one key word, ringed by hand, the way a teacher rings it.
-          const ringAt = Math.max(4, Math.round(msToFrame(word.startMs - beatStartMs)));
-          return (
-            <Circle
-              key={`${index}-${word.text}`}
-              progress={ramp(frame, ringAt, 14, Easing.inOut(Easing.quad))}
-              color="#ffffff"
-              strokeWidth={6}
-              iterations={2}
-              padding={{ left: 26, right: 26, top: 18, bottom: 18 }}
-              seed={index + 3}
-              style={{ display: 'inline-block' }}
-            >
-              {body}
-            </Circle>
           );
         })}
       </div>
@@ -935,7 +915,7 @@ const PercentRing: React.FC<{
   );
 };
 
-export const GraphicLayer: React.FC<GraphicProps & { kicker: string }> = (props) => {
+export const GraphicLayer: React.FC<GraphicProps> = (props) => {
   switch (props.graphic.kind) {
     case 'headline':
       return <Headline {...props} />;

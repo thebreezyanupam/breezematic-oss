@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { MODELS, env } from '../config.js';
+import { MODELS, env, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
-import { generateImage, isConfigured } from '../providers/flux.js';
+import { generate, toInt32Seed } from '../providers/model.js';
+import { CLOUDFLARE_IMAGE_MODEL, generateImage as generateFree, isConfigured as freeConfigured } from '../providers/cloudflare.js';
+import { generateImage as generatePaid, isConfigured as paidConfigured } from '../providers/flux.js';
 import { IMAGE_DIR, GENERATED_LICENCE } from './images.js';
 import type { CommonsImage } from './images.js';
 import crypto from 'node:crypto';
@@ -325,7 +326,7 @@ async function writePanels(options: {
     panels: options.beatTexts.map((line) => ({ scene: line.trim(), who: '' })),
   };
 
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.info('storybook: no key for panel writing; drawing the beat lines plainly');
     return fallback;
   }
@@ -399,6 +400,9 @@ async function writePanels(options: {
   }
 }
 
+/** Panels are drawn by the paid model when there is a key for it, or on Cloudflare's free plan. */
+export const canDrawPanels = (): boolean => paidConfigured() || freeConfigured();
+
 /**
  * One illustration per beat. Never throws into the pipeline: a panel that fails
  * leaves the beat without a picture rather than taking the video down.
@@ -443,12 +447,16 @@ export async function generatePanels(options: {
   sheets: Sheet[];
 }> {
   const none = options.beatTexts.map(() => null);
-  if (!isConfigured()) {
+  if (!canDrawPanels()) {
     log.warn('storybook: no image model configured; this mode has nothing to draw with');
     return { images: none, usd: 0, cast: [], sheets: [] };
   }
   const width = options.frame?.width ?? WIDTH;
   const height = options.frame?.height ?? HEIGHT;
+
+  const paid = paidConfigured();
+  const model = paid ? env.FLUX_MODEL : CLOUDFLARE_IMAGE_MODEL;
+  const generateImage = paid ? generatePaid : generateFree;
 
   cache.setForce(options.force);
   fs.mkdirSync(IMAGE_DIR, { recursive: true });
@@ -666,15 +674,15 @@ export async function generatePanels(options: {
           const { path: drawnPath, hit } = await cache.file(
             'storybook-panel',
             take === 0
-              ? { prompt, seed, model: env.FLUX_MODEL, size: `${width}x${height}` }
-              : { prompt: asked, seed: tried, model: env.FLUX_MODEL, size: `${width}x${height}`, take },
+              ? { prompt, seed, model, size: `${width}x${height}` }
+              : { prompt: asked, seed: tried, model, size: `${width}x${height}`, take },
             '.jpg',
             async (destination) => {
               const result = await generateImage({ prompt: asked, seed: tried, width, height });
               fs.writeFileSync(destination, result.bytes);
             },
           );
-          if (hit !== true) spent += env.FLUX_USD_PER_IMAGE;
+          if (hit !== true && paid) spent += env.FLUX_USD_PER_IMAGE;
           return { file: drawnPath, fresh: hit !== true };
         },
       });
@@ -686,7 +694,7 @@ export async function generatePanels(options: {
       return ({
         file,
         title: scene,
-        author: env.FLUX_MODEL,
+        author: model,
         licence: GENERATED_LICENCE,
         source: prompt,
       });

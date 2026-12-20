@@ -107,7 +107,7 @@ function measureLine(
   }, 0);
 }
 
-type Ink = { top: number; bottom: number };
+type Ink = { top: number; bottom: number; baseline: number };
 
 /** Kept here so the fitter and the renderer cannot disagree about the stroke. */
 export function strokeWidth(fontSize: number): number {
@@ -129,7 +129,7 @@ function inkBox(
 ): Ink {
   const boxHeight = fontSize * LAYOUT.lineHeightFactor;
   const ctx = context();
-  if (ctx === null) return { top: 0, bottom: boxHeight };
+  if (ctx === null) return { top: 0, bottom: boxHeight, baseline: boxHeight * 0.8 };
 
   ctx.font = `${weight} ${fontSize}px ${measureFamily}`;
   const metrics = ctx.measureText(text === '' ? 'x' : text);
@@ -147,11 +147,11 @@ function inkBox(
   // font's whole box rather than just the glyphs. Spacing it by the glyphs let
   // the block ride up over the line above and hide it, so a painted line
   // claims its full box.
-  if (painted) return { top: baseline - fontAscent, bottom: baseline + fontDescent };
+  if (painted) return { top: baseline - fontAscent, bottom: baseline + fontDescent, baseline };
 
   // An outline stroke straddles the glyph edge, so half of it reaches past the
   // measured ink on every side.
-  return { top: baseline - inkAscent - outset, bottom: baseline + inkDescent + outset };
+  return { top: baseline - inkAscent - outset, bottom: baseline + inkDescent + outset, baseline };
 }
 
 /** Horizontal room each template takes for its own furniture before any type. */
@@ -272,7 +272,13 @@ export function layoutBeat(
     const boxHeight = previous.fontSize * LAYOUT.lineHeightFactor;
     const gap =
       LAYOUT.lineGapEm * style.lineGapScale * Math.min(previous.fontSize, sized.fontSize);
-    return { ...sized, marginTop: gap - (boxHeight - above.bottom) - here.top };
+    // Ink alone packs "you gasp" under "Cold water" closer than the line after
+    // it, so baselines never come nearer than one line of the smaller type.
+    const even =
+      LAYOUT.minBaselineEm * Math.min(previous.fontSize, sized.fontSize) -
+      (boxHeight - above.baseline) -
+      here.baseline;
+    return { ...sized, marginTop: Math.max(gap - (boxHeight - above.bottom) - here.top, even) };
   });
 
   const blockHeight = lines.reduce(

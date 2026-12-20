@@ -1,8 +1,8 @@
-import { MODELS, PLAN, env } from '../config.js';
+import { MODELS, PLAN, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
 import { priceOf } from '../cost.js';
-import { generate } from '../providers/gemini.js';
+import { generate } from '../providers/model.js';
 import { z } from 'zod';
 import { wordCount } from '../text.js';
 
@@ -306,7 +306,7 @@ export async function adaptScript(options: {
     usd: 0,
   });
 
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.info(`script: shaped into ${localResult.beats} beats without a model`);
     return localResult;
   }

@@ -11,6 +11,7 @@ import {
   type Loudness,
   type LoudnessTarget,
 } from '../loudness.js';
+import { stampMade } from './stamp.js';
 import { log } from '../log.js';
 import {
   audibleCues,
@@ -24,6 +25,8 @@ import { SFX_CUES, type BeatSheet } from '../schema.js';
 import { picturePath } from './render.js';
 import { planWarSound, writeWarCredits } from './warsound.js';
 import { planExplainerSound } from './explainsound.js';
+import { mixReel } from './reelsound.js';
+import { reelSrt } from '../reel.js';
 import { DUCK_DB } from './essaysound.js';
 import type { StickBeat } from './stickworld.js';
 
@@ -425,12 +428,20 @@ export async function mixVideo(sheet: BeatSheet, options: { force: boolean }): P
   }
 
   const narration = await narrationStem(sheet, durationMs);
-  const [music, sfx] = await Promise.all([
-    musicStem(sheet, durationMs),
-    sfxStem(placements, durationMs),
-  ]);
-
-  const summed = await mixdown({ narration: narration.path, music, sfx }, durationMs);
+  let music: string | undefined;
+  let sfx: string | undefined;
+  let summed: string;
+  let placed = placements.length;
+  if (sheet.meta.mode === 'documentary') {
+    // A reel's music is arranged round its title and its turn, and its effects are its own.
+    ({ music, sfx, summed, placed } = await mixReel(sheet, { durationMs, dir: workDir(sheet.meta.slug) }));
+    fs.mkdirSync(dirs.out, { recursive: true });
+    const lines = sheet.beats.flatMap((beat) => beat.shot?.lines ?? []);
+    fs.writeFileSync(path.join(dirs.out, `${sheet.meta.slug}.srt`), reelSrt(lines, durationMs));
+  } else {
+    [music, sfx] = await Promise.all([musicStem(sheet, durationMs), sfxStem(placements, durationMs)]);
+    summed = await mixdown({ narration: narration.path, music, sfx }, durationMs);
+  }
   const mastered = await master(summed);
 
   const outputPath = path.join(dirs.out, `${sheet.meta.slug}.mp4`);
@@ -446,13 +457,14 @@ export async function mixVideo(sheet: BeatSheet, options: { force: boolean }): P
     '-movflags', '+faststart',
     outputPath,
   ]);
+  stampMade(sheet, 'sound');
 
   return {
     outputPath,
     picturePath: picture,
     durationMs,
     stems: { narration: narration.path, music, sfx },
-    cues: { total: wanted.length, placed: placements.length },
+    cues: { total: wanted.length, placed },
     coverage: coverage(library, sheet.sfx, sheet.meta.sfxCues),
     unmatchedSamples: library.unmatched,
     narrationLoudness: narration.loudness,

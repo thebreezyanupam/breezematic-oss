@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cache } from '../cache.js';
-import { MODELS, env } from '../config.js';
+import { MODELS, env, hasModel } from '../config.js';
 import { log } from '../log.js';
 import { generateImage, isConfigured } from '../providers/flux.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 import { IMAGE_DIR } from './images.js';
 
 /**
@@ -142,7 +142,7 @@ async function writePrompts(options: {
   const plain = options.beatTexts.map((line) =>
     line.trim() === '' ? '' : promptFor(options.topic, line),
   );
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.info('sketch: no key for prompt writing; describing the beats plainly');
     return plain;
   }

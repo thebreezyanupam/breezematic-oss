@@ -1,7 +1,7 @@
-import { MODELS, env } from '../config.js';
+import { MODELS, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
 
 /**
  * Search queries for a video about a named work — a film, a series, an anime,
@@ -187,7 +187,7 @@ export async function writePhotoQueries(options: {
 }): Promise<PhotoQueries> {
   const empty: PhotoQueries = { work: null, queries: options.beatTexts.map(() => ''), names: [] };
 
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.debug('subjects: no key for subject writing; leaving the queries to the shot writer');
     return empty;
   }

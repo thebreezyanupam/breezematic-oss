@@ -5,6 +5,7 @@ import { bundle } from '@remotion/bundler';
 import { renderMedia, renderStill, selectComposition } from '@remotion/renderer';
 import { ROOT, dirs, workDir } from '../config.js';
 import { COMPOSITION_ID, RENDER } from '../design.js';
+import { stampMade } from './stamp.js';
 import { log } from '../log.js';
 import { webpackOverride } from '../remotion/webpack.js';
 import { IMAGE_DIR } from './images.js';
@@ -45,7 +46,7 @@ export const CHROMIUM = {
 export function chromiumFor(sheet: BeatSheet): { gl: (typeof CHROMIUM)['gl'] } {
   if (process.env['BREEZEMATIC_GL'] !== undefined) return CHROMIUM;
   // The painted mode paints through WebGL2 (p5.brush) too.
-  return sheet.meta.mode === 'explainer' || sheet.meta.mode === 'painted' ? { gl: 'angle' } : CHROMIUM;
+  return sheet.meta.mode === 'explainer' || sheet.meta.mode === 'painted' || sheet.meta.mode === 'documentary' ? { gl: 'angle' } : CHROMIUM;
 }
 /**
  * Which browser draws the frames.
@@ -206,7 +207,7 @@ async function composition(sheet: BeatSheet) {
   };
 }
 
-export async function renderPicture(sheet: BeatSheet): Promise<string> {
+export async function renderPicture(sheet: BeatSheet, onProgress?: (done: number) => void): Promise<string> {
   const { serveUrl, composition: comp } = await composition(sheet);
   const output = picturePath(sheet.meta.slug);
   fs.mkdirSync(path.dirname(output), { recursive: true });
@@ -214,6 +215,7 @@ export async function renderPicture(sheet: BeatSheet): Promise<string> {
   log.info(`rendering ${comp.durationInFrames} frames at ${comp.width}x${comp.height}`);
 
   let lastLogged = -1;
+  let lastShown = -1;
   await renderMedia({
     composition: comp,
     serveUrl,
@@ -232,13 +234,37 @@ export async function renderPicture(sheet: BeatSheet): Promise<string> {
     timeoutInMilliseconds: RENDER.frameTimeoutMs,
     onProgress: ({ progress }) => {
       const percent = Math.round(progress * 100);
+      if (percent > lastShown) {
+        lastShown = percent;
+        onProgress?.(progress);
+      }
       if (percent >= lastLogged + 10) {
         lastLogged = percent;
         log.info(`render ${percent}%`);
       }
     },
   });
+  stampMade(sheet, 'picture');
 
+  return output;
+}
+
+/** One frame of a short as its sheet stands now, for the editor. */
+export async function renderSheetFrame(sheet: BeatSheet, atMs: number): Promise<string> {
+  const { serveUrl, composition: comp } = await composition(sheet);
+  const output = path.join(workDir(sheet.meta.slug), 'preview.png');
+  await renderStill({
+    composition: comp,
+    serveUrl,
+    output,
+    frame: Math.max(0, Math.min(comp.durationInFrames - 1, Math.round((atMs / 1000) * sheet.meta.fps))),
+    inputProps: { sheet },
+    overwrite: true,
+    chromiumOptions: chromiumFor(sheet),
+    chromeMode: CHROME_MODE,
+    port: RENDER_PORT,
+    timeoutInMilliseconds: RENDER.frameTimeoutMs,
+  });
   return output;
 }
 

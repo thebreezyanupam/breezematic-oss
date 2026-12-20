@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
-import { MODELS, dirs, env } from '../config.js';
+import { MODELS, dirs, hasModel } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
-import { generate, toInt32Seed } from '../providers/gemini.js';
+import { generate, toInt32Seed } from '../providers/model.js';
+import { singular } from './picturematch.js';
+import { paintedAs } from './paintwords.js';
 import {
   ATMOSPHERES,
   GROUNDS,
@@ -57,7 +59,7 @@ const NOT_SUBJECTS = /^(card-|dice-|perspective-dice|rolling-dice|inverted-dice|
 type Icon = { paths: string[]; author: string };
 let library: Map<string, Icon> | null = null;
 
-async function iconLibrary(): Promise<Map<string, Icon>> {
+export async function iconLibrary(): Promise<Map<string, Icon>> {
   if (library !== null) return library;
   const zip = path.join(dirs.cache, 'asset-src', 'game-icons.zip');
   if (!fs.existsSync(zip)) {
@@ -183,19 +185,32 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const FALLBACK_COLORS = ['#b9805a', '#7a5a8c', '#4f7a8c', '#a84f3c', '#6f8a4a', '#8c6a3c'];
 
-/** Without a model: subjects by matching the beat's words to icon names. */
-function plainScene(text: string, index: number, names: readonly string[], icons: Map<string, Icon>): Omit<PaintScene, 'settled'> {
-  const words = text.toLowerCase().replace(/[^a-z\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 3);
-  const hit = words.map((w) => (icons.has(w) ? w : null)).find((w) => w !== null) ?? nearest(words.join('-'), names);
-  const icon = hit === null || hit === undefined ? null : icons.get(hit);
+/**
+ * Without a model: the first thing the line names that is safe to paint.
+ *
+ * From a hand-picked list, never from the drawings' own names. Those gave a
+ * key for "bigger heart" and an insect for "they fly to a flower".
+ */
+export function subjectIn(text: string): string | null {
+  const words = text.toLowerCase().split(/[^a-z]+/);
+  return words.flatMap((word) => [word, singular(word)]).find((word) => paintedAs(word) !== undefined) ?? null;
+}
+
+function plainScene(text: string, index: number, protagonist: string | null, icons: Map<string, Icon>): Omit<PaintScene, 'settled'> {
+  // A line that names nothing paintable stays with the story's main subject.
+  const word = subjectIn(text) ?? protagonist;
+  const as = word === null ? undefined : paintedAs(word);
+  const icon = as === undefined ? undefined : icons.get(as.icon);
+  // The same thing seen again faces the other way, so a repeat is a new picture.
+  const turned = index % 2 === 1;
   return {
     sky: 'day',
     ground: 'hills',
     atmosphere: 'none',
-    light: index % 2 === 0 ? 'left' : 'right',
-    subjects: icon === undefined || icon === null || hit === null || hit === undefined
+    light: turned ? 'right' : 'left',
+    subjects: icon === undefined || as === undefined
       ? []
-      : [{ icon: hit, author: icon.author, paths: icon.paths, x: 0.5, y: 0.3, place: 'ground', size: 0.62, color: FALLBACK_COLORS[index % FALLBACK_COLORS.length]!, flip: false }],
+      : [{ icon: as.icon, author: icon.author, paths: icon.paths, x: turned ? 0.54 : 0.46, y: 0.3, place: 'ground', size: 0.62, color: as.color, flip: turned }],
   };
 }
 
@@ -210,7 +225,7 @@ export async function directPainting(options: {
   const names = [...icons.keys()];
 
   let raw: Record<string, unknown>[] = [];
-  if (env.GEMINI_API_KEY === undefined) {
+  if (!hasModel()) {
     log.info('painted: no key for the art director; subjects matched from the words');
   } else {
     cache.setForce(options.force);
@@ -243,13 +258,15 @@ export async function directPainting(options: {
     if (Number.isInteger(at) && !byBeat.has(at)) byBeat.set(at, entry);
   }
 
+  const protagonist =
+    subjectIn(options.topic) ?? subjectIn(options.script);
   let repaired = 0;
   let previous: PaintScene | null = null;
   const scenes = options.beatTexts.map((text, index): PaintScene => {
     const entry = byBeat.get(index + 1);
     let scene: Omit<PaintScene, 'settled'>;
     if (entry === undefined) {
-      scene = plainScene(text, index, names, icons);
+      scene = plainScene(text, index, protagonist, icons);
     } else {
       const pick = <T extends string>(value: unknown, list: readonly T[], fallback: T): T =>
         (list as readonly string[]).includes(String(value)) ? (value as T) : fallback;

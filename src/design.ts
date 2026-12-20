@@ -151,7 +151,9 @@ export const LAYOUT = {
   heightBudgetFraction: 0.8,
   lineHeightFactor: 0.92,
   /** Clear space between the ink of one line and the next, in ems of the smaller. */
-  lineGapEm: 0.07,
+  lineGapEm: 0.14,
+  /** The least distance from one baseline to the next, in ems of the smaller line. */
+  minBaselineEm: 1.08,
   entryDurationMs: 150,
   lineStaggerMs: 120,
   // Shared by the templates and by the fitter, so the room a template takes

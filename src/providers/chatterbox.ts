@@ -9,12 +9,9 @@ import { MissingApiKeyError } from './errors.js';
  * Voice cloning: Chatterbox, on the fal account that already draws the
  * pictures.
  *
- * The obvious route was a local model, to sit beside Kokoro, and it is the
- * wrong one twice over. The good open cloning models are PyTorch, where Kokoro
- * runs here because someone built it for ONNX — so "local" would mean shipping
- * a Python runtime and torch alongside a Node CLI. And the best-known of them,
- * XTTS-v2, is CPML: non-commercial, which rules it out of something that gets
- * sold, however well it performs.
+ * This was the only way to do it until Resemble AI published Chatterbox Turbo
+ * for ONNX, which runs here for nothing (chatterbox-local.ts) and is used
+ * first. This one stays for languages the local model cannot read.
  *
  * Chatterbox is Resemble AI's, MIT-licensed, and does this zero-shot: a few
  * seconds of reference speech in the same request as the text, no training step
