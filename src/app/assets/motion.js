@@ -229,7 +229,7 @@ function surface(gl) {
  * ring or a spot where it is. `to`: the element it is measured on.
  */
 const WAKE = 64, WAKE_MOST = 38;
-function wake(gl, unit) {
+function wake(gl, unit, { most: limit = WAKE_MOST, reach = 62, grip = 0.34 } = {}) {
   const texture = surface(gl), want = new Float32Array(WAKE * WAKE * 2), now = new Float32Array(WAKE * WAKE * 2), bytes = new Uint8Array(WAKE * WAKE * 4).fill(128);
   let last = null, due = [], moving = false;
   const move = (event) => { due.push([event.clientX, event.clientY]); };
@@ -246,7 +246,7 @@ function wake(gl, unit) {
     get at() { return last; },
     get moving() { return moving; },
     step(dt, to) {
-      const box = to.getBoundingClientRect(), reach = 62, fade = Math.exp(-dt * 1.5), ease = 1 - Math.exp(-dt * 5);
+      const box = to.getBoundingClientRect(), fade = Math.exp(-dt * 1.5), ease = 1 - Math.exp(-dt * 5);
       for (const [x, y] of due) {
         if (last) {
           const dx = x - last[0], dy = y - last[1], far = Math.hypot(dx, dy);
@@ -255,8 +255,8 @@ function wake(gl, unit) {
             const cx = (x - box.left) / box.width * WAKE, cy = (y - box.top) / box.height * WAKE, rx = reach * 2.4 / box.width * WAKE, ry = reach * 2.4 / box.height * WAKE;
             for (let j = Math.max(0, Math.floor(cy - ry)); j < Math.min(WAKE, cy + ry); j++) for (let i = Math.max(0, Math.floor(cx - rx)); i < Math.min(WAKE, cx + rx); i++) {
               const px = (i + 0.5 - cx) / WAKE * box.width, py = (j + 0.5 - cy) / WAKE * box.height, at = (j * WAKE + i) * 2;
-              const share = 0.34 * Math.exp(-(px * px + py * py) / (reach * reach));
-              const vx = want[at] + dx * share, vy = want[at + 1] + dy * share, hold = Math.min(1, WAKE_MOST / Math.max(1, Math.hypot(vx, vy)));
+              const share = grip * Math.exp(-(px * px + py * py) / (reach * reach));
+              const vx = want[at] + dx * share, vy = want[at + 1] + dy * share, hold = Math.min(1, limit / Math.max(1, Math.hypot(vx, vy)));
               want[at] = vx * hold; want[at + 1] = vy * hold;
             }
           }
@@ -269,7 +269,7 @@ function wake(gl, unit) {
       for (let i = 0; i < now.length; i++) {
         want[i] *= fade; now[i] += (want[i] - now[i]) * ease;
         most = Math.max(most, Math.abs(now[i]), Math.abs(want[i]));
-        bytes[(i >> 1) * 4 + (i & 1)] = 128 + Math.round(now[i] / WAKE_MOST * 127);
+        bytes[(i >> 1) * 4 + (i & 1)] = 128 + Math.round(now[i] / limit * 127);
       }
       if (most < 0.15) { moving = false; want.fill(0); now.fill(0); bytes.fill(128); }
       send();
@@ -282,7 +282,7 @@ function wake(gl, unit) {
  * The delete animation backwards, and it is the very same one: the same
  * particles on the same paths, run from nothing to whole by how much of the
  * video is made. More of them keep blowing in, since a video takes minutes.
- * frame: where the video will be. field: how far they may fly.
+ * frame: where the video will be. field: the page it is on; they may fly past everything else on it.
  * Null when this machine cannot draw it.
  */
 function particles(canvas, { frame, field }) {
@@ -294,7 +294,7 @@ function particles(canvas, { frame, field }) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   let a = surface(gl), b = surface(gl), shown = [null, null];
-  const trail = wake(gl, 2);
+  const PULL = 95, trail = wake(gl, 2, { most: PULL, reach: 84, grip: 0.5 });
   let shape = '', whole = [1, 1], cols = 1, count = 0, radius = 0, time = 0, mix = 1, made = 0, want = 0, since = 1, pulls = 0, hover = 0;
 
   /** The picture as the video will show it: cropped to its shape, with its round corners. */
@@ -308,8 +308,12 @@ function particles(canvas, { frame, field }) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
   };
   const size = () => {
-    const inner = frame.getBoundingClientRect(), outer = field.getBoundingClientRect();
+    const inner = frame.getBoundingClientRect(), page = field.getBoundingClientRect(), ROOM = 280;
     if (inner.width === 0) return;
+    // As much on each side as there is, but not so far that the page would scroll.
+    const left = Math.max(0, inner.left - ROOM), top = Math.max(-scrollY, inner.top - ROOM);
+    const right = Math.min(document.documentElement.clientWidth, inner.right + ROOM), bottom = Math.max(inner.bottom, Math.min(Math.max(page.bottom, innerHeight), inner.bottom + ROOM));
+    const outer = { left, top, width: right - left, height: bottom - top };
     const now = [inner.width, inner.height, outer.width, outer.height, inner.left - outer.left, inner.top - outer.top].map(Math.round).join();
     if (now === shape) return;
     shape = now;
@@ -327,7 +331,7 @@ function particles(canvas, { frame, field }) {
     gl.uniform2f(u.uOrigin, Math.round((inner.left - outer.left) * ratio), Math.round((inner.top - outer.top) * ratio));
     gl.uniform2f(u.uSize, ...whole); gl.uniform2f(u.uFrom, 0.5, 0.85);
     gl.uniform1f(u.uCell, cell); gl.uniform1f(u.uRatio, ratio * bigger); gl.uniform1i(u.uCols, cols);
-    pulls = WAKE_MOST * ratio;
+    pulls = PULL * ratio;
     gl.uniform1f(u.uAround, 1);
     gl.uniform1i(u.uPicture, 0); gl.uniform1i(u.uNext, 1); gl.uniform1i(u.uTrail, 2);
     load(0, a, shown[0]); load(1, b, shown[1]);
@@ -351,7 +355,7 @@ function particles(canvas, { frame, field }) {
     made = glide(made, want, dt);
     trail.step(dt, canvas);
     const at = trail.at, box = frame.getBoundingClientRect();
-    const over = at !== null && at[0] > box.left - 20 && at[0] < box.right + 20 && at[1] > box.top - 20 && at[1] < box.bottom + 20;
+    const over = at !== null && at[0] > box.left - 50 && at[0] < box.right + 50 && at[1] > box.top - 50 && at[1] < box.bottom + 50;
     hover += ((over ? 1 : 0) - hover) * (1 - Math.exp(-dt * 2.4));
     draw();
   });
@@ -389,16 +393,20 @@ void main() {
   bool idle = uFlow > 0.0 && (t <= 0.0 || t >= 1.0);
   vFade = 1.0;
   vec2 side = home / uSize - 0.5, loose = vec2(0.0);
+  // How far in from the outline it is, and which way is out: round the corners, not up to them.
+  float bend = min(95.0 * uRatio, 0.45 * min(uSize.x, uSize.y));
+  vec2 q = (abs(side) - 0.5) * uSize + bend, past = max(q, 0.001 * bend);
+  float rim = (bend - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0)) / uRatio;
+  vec2 out_ = normalize(past) * sign(side) + (vec2(k_(g), k_(g.yx + 3.0)) - 0.5) * 0.9;
   if (uFlow < 0.0) {
     // What has landed, left in place under what the pointer moves, so nothing dark shows through.
-    idle = t > 0.0;
+    // Not near the rim: there the outline itself has to give way.
+    idle = t > 0.0 || rim < 12.0 + 40.0 * h;
   } else if (uFlow > 2.5) {
     // While the pointer is on it, its rim lets go a little on all four sides.
-    vec2 room = (0.5 - abs(side)) * uSize; float rim = min(room.x, room.y) / uRatio;
     float way = fract(uTime / (1.6 + 1.6 * r) + h * 5.0 + uFlow * 0.37);
     idle = t > 0.0 || uHover < 0.01 || rim > 3.0 + 13.0 * h;
-    vec2 out_ = room.x < room.y ? vec2(sign(side.x), (k_(g) - 0.5) * 1.1) : vec2((k_(g) - 0.5) * 1.1, sign(side.y));
-    loose = out_ * way * (14.0 + 44.0 * r) * uRatio;
+    loose = out_ * way * (18.0 + 95.0 * r * r) * uRatio;
     vFade = uHover * (1.0 - way) * smoothstep(0.0, 0.12, way);
     t = 0.12 + 0.5 * way;
   } else if (uFlow > 0.0) {
@@ -410,8 +418,19 @@ void main() {
   float turn = noise(home * 0.013 / uRatio + uTime * 0.35) * 12.6;
   vec2 pos = uOrigin + home + (vec2(cos(turn), sin(turn)) * e * (16.0 + 34.0 * r) + mix(vec2(0.3 + 0.3 * r, -1.0), side * 2.0 + vec2(k_(g) - 0.5, r - 0.5) * 0.7, uAround) * e * t * (45.0 + 95.0 * h)) * uRatio;
   if (uFlow > 2.5) pos = uOrigin + home + loose + vec2(cos(turn), sin(turn)) * 5.0 * t * uRatio;
-  if (uWake > 0.0) pos += (textureLod(uTrail, pos / uRes, 0.0).rg * 255.0 - 128.0) / 127.0 * uWake * (0.7 + 0.6 * h);
-  gl_PointSize = t == 0.0 ? uCell : uCell * mix(1.15, 0.35, t);
+  // The outline is not a wall: while the pointer is there it comes apart outwards.
+  if (t == 0.0 && uHover > 0.0) {
+    // More of them the nearer it is, and not equally deep everywhere, so no line shows where it begins.
+    float deep = 22.0 + 60.0 * noise(home * 0.014 / uRatio + vec2(uTime * 0.16, -uTime * 0.11)), near = clamp(1.0 - rim / deep, 0.0, 1.0), pick = k_(g + 17.0);
+    pos += out_ * smoothstep(pick, pick + 0.25, near * near * 1.25) * uHover * (4.0 + 46.0 * h * h * near) * (0.65 + 0.35 * sin(uTime * 1.4 + r * 6.3)) * uRatio;
+  }
+  float stretch = 0.0;
+  if (uWake > 0.0) {
+    vec2 drawn = (textureLod(uTrail, pos / uRes, 0.0).rg * 255.0 - 128.0) / 127.0 * uWake * (0.7 + 0.6 * h);
+    pos += drawn; stretch = smoothstep(0.5, 7.0, length(drawn) / uRatio);
+  }
+  // A little bigger where they are pulled apart, so no cracks open between them.
+  gl_PointSize = t == 0.0 ? uCell * (1.0 + 0.6 * stretch) : uCell * mix(1.15, 0.35, t);
   // It thins out before the end of the room it has.
   if (uAround > 0.0 && t > 0.0) { vec2 edge = min(pos, uRes - pos) / (36.0 * uRatio); vFade *= clamp(min(edge.x, edge.y), 0.0, 1.0); }
   vMix = smoothstep(h * 0.6, h * 0.6 + 0.4, uMix);

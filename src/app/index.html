@@ -1385,7 +1385,7 @@ function animate(host, text, tag = '') {
     canvas.className = 'swarm';
     host.append(canvas);
     host.classList.add('bare');
-    engine = Motion.particles(canvas, { frame: face, field: host.closest('.motion-demo, main') });
+    engine = Motion.particles(canvas, { frame: face, field: host.closest('main') });
     if (!engine) { canvas.remove(); host.classList.remove('bare'); return gallery(); }
     const card = Motion.poster(text, shape(host), tints);
     cycle(() => images.length ? images[at % images.length] : card, () => images.length ? 7000 : 0);
