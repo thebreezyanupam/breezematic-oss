@@ -478,8 +478,16 @@
   .kinds input { position: absolute; opacity: 0; }
   .kinds label:has(:checked) { box-shadow: inset 0 0 0 2px #fff; }
   .kinds label:has(:focus-visible) { outline: 3px solid rgba(255, 255, 255, 0.5); outline-offset: 3px; }
-  #note { position: fixed; left: 50%; top: 20px; z-index: 9; transform: translateX(-50%); background: var(--sheet); backdrop-filter: blur(50px) saturate(1.8); color: var(--ink); font-weight: 550; padding: 13px 22px; border-radius: 22px; box-shadow: var(--edge), var(--drop); width: max-content; max-width: min(560px, calc(100vw - 32px)); animation: note 0.6s var(--spring); }
-  @keyframes note { from { opacity: 0; transform: translate(-50%, -30px) scale(0.92); } }
+  #notes { position: fixed; left: 50%; top: 20px; z-index: 9; transform: translateX(-50%); display: grid; gap: 10px; justify-items: center; pointer-events: none; }
+  #notes > * { pointer-events: auto; }
+  #problem { position: relative; width: min(480px, calc(100vw - 32px)); padding: 18px 22px 20px; background: #2a2a2e; color: var(--ink); border-radius: 22px; box-shadow: var(--edge), var(--drop); animation: note 0.6s var(--spring); }
+  #problem b { display: block; padding-right: 36px; font-weight: 600; }
+  #problem p { margin: 6px 0 0; color: var(--ink-2); user-select: text; overflow-wrap: anywhere; }
+  #problem .row { margin-top: 14px; }
+  #problem-close { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+  #problem-close:hover { background: var(--fill-2); }
+  #note { background: var(--sheet); backdrop-filter: blur(50px) saturate(1.8); color: var(--ink); font-weight: 550; padding: 13px 22px; border-radius: 22px; box-shadow: var(--edge), var(--drop); width: max-content; max-width: min(560px, calc(100vw - 32px)); animation: note 0.6s var(--spring); }
+  @keyframes note { from { opacity: 0; transform: translateY(-30px) scale(0.92); } }
 
   @media (max-height: 760px) and (min-width: 1000px) {
     #create { --h: clamp(180px, 37vh, 300px); padding: 18px 0; }
@@ -734,7 +742,15 @@
   </form>
   <button class="btn" id="poster-close" type="button">Close</button>
 </dialog>
-<div id="note" role="alert" hidden></div>
+<div id="notes">
+  <section id="problem" role="alert" hidden>
+    <b id="problem-title">That did not work</b>
+    <p id="problem-text"></p>
+    <div class="row"><button class="btn" type="button" id="problem-copy">Copy</button><a class="btn" href="#/settings/keys" id="problem-keys">Open Settings</a></div>
+    <button type="button" id="problem-close" aria-label="Close this message" title="Close">&times;</button>
+  </section>
+  <div id="note" role="status" hidden></div>
+</div>
 
 <script src="/app/assets/motion.js"></script>
 <script>
@@ -814,8 +830,44 @@ function note(message) {
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => { $('note').hidden = true; }, 7000);
 }
+/** A message a person can act on. Codes, file names and whatever a service sent back are kept for the Copy button. */
+const JARGON = /[{}<>\\]|\b[A-Z]+_[A-Z_]+\b|\bE[A-Z]{5,}\b|Error:|\bcode \d|\bundefined\b|\bnull\b|\b[45]\d\d\b|\.(?:ts|js|json|wav|mp4)\b|https?:|breezematic |\bbeat|\bArray\b|\belement\(s\)|\bschema\b|\bparse|Expected |Invalid input/;
+function plainly(message, making) {
+  if (/CLOUDFLARE|FLUX_API_KEY/.test(message)) return 'This needs a key that can draw pictures. Add one in Settings, then try again.';
+  if (/No AI key is set/.test(message)) return 'This needs an AI key. Add one from Gemini, Claude or OpenAI in Settings, then try again.';
+  if (/GEMINI_API_KEY/.test(message)) return 'This needs a Gemini key. Add one in Settings, then try again.';
+  if (/fetch failed|ENOTFOUND|ETIMEDOUT|ECONNRE|EAI_AGAIN/.test(message)) return 'The internet connection dropped. Check it and try again. Finished steps are kept.';
+  if (/beat contract/.test(message)) return /at least/.test(message) ? 'The script is too short for a video. Write at least four sentences.' : 'The script does not fit a short. Use between 4 and 24 sentences, and keep each one short.';
+  if (/ENOSPC/.test(message)) return 'This computer is out of disk space. Free up a few GB and try again.';
+  if (/\b429\b|quota|rate.?limit|RESOURCE_EXHAUSTED/i.test(message)) return 'One of your AI services says its limit is reached. Wait a few minutes, or until tomorrow on a free plan, then try again.';
+  if (/\b(401|403)\b|API key not valid|invalid.{0,12}key/i.test(message)) return 'One of your AI services did not accept its key. Check your keys in Settings.';
+  if (/\b5\d\d\b|overloaded|unavailable/i.test(message)) return 'One of the AI services is having trouble right now. Try again in a few minutes. Finished steps are kept.';
+  if (message.length < 400 && !JARGON.test(message)) return `${capital(message)}${/[.!?]$/.test(message) ? '' : '.'}`;
+  return making
+    ? 'Something went wrong while making it. Try again: finished steps are kept, so it is quicker. If it happens again, press Copy and send it to Claude.'
+    : 'Something went wrong. Try again. If it happens again, press Copy and send it to Claude.';
+}
+/** Stays until it is closed, also after the page is loaded again. */
+function problem(message, title = 'That did not work', making = false) {
+  const text = plainly(message, making);
+  showProblem({ title, text, copy: `${title}\n${text}${text.startsWith(capital(message)) ? '' : `\n\nDetails: ${message}`}\n${new Date().toLocaleString()}` });
+}
+function showProblem(each) {
+  store.set('problem', each);
+  $('problem-title').textContent = each.title;
+  $('problem-text').textContent = each.text;
+  $('problem-keys').hidden = !/Settings|key/.test(each.text);
+  $('problem-copy').textContent = 'Copy';
+  $('problem').hidden = false;
+}
+$('problem-close').addEventListener('click', () => { store.set('problem', null); $('problem').hidden = true; });
+$('problem-copy').addEventListener('click', async () => {
+  const { copy } = store.get('problem');
+  try { await navigator.clipboard.writeText(copy); } catch { getSelection().selectAllChildren($('problem-text')); $('problem-copy').textContent = 'Selected, press Ctrl+C'; return; }
+  $('problem-copy').textContent = 'Copied';
+});
 const guard = (work) => async (...args) => {
-  try { await work(...args); } catch (error) { note(error instanceof TypeError ? 'BreezeMatic is not running. Start it again, then reload this page.' : error.message); }
+  try { await work(...args); } catch (error) { problem(error instanceof TypeError && /fetch/i.test(error.message) ? 'BreezeMatic is not running. Start it again, then reload this page.' : error.message); }
 };
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -1292,7 +1344,7 @@ function listen(node, source, bars = null) {
   node.classList.add('on');
   sampleBars = bars;
   sample.src = source;
-  sample.play().catch((error) => { if (error.name !== 'AbortError') { hush(); note('That could not be played.'); } });
+  sample.play().catch((error) => { if (error.name !== 'AbortError') { hush(); problem('That could not be played.'); } });
 }
 /** A play button for a voice or a track. Only one plays at a time. */
 function hear(name, source) {
@@ -1992,7 +2044,7 @@ function watch(run, quietly = false) {
     } else if (event.type === 'error') {
       end();
       const stopped = event.message.startsWith('stopped');
-      if (!stopped) note(friendly(event.message));
+      if (!stopped) problem(event.message, `${plain(run.topic)} was not finished`, true);
       if (!$('making').hidden) go('#/');
       follow().catch(() => {});
     }
@@ -2011,14 +2063,6 @@ async function follow() {
 }
 // Started in another window, or from the command line, it still shows up here.
 setInterval(() => { if (stream === null && !document.hidden) follow().catch(() => {}); }, 3000);
-function friendly(message) {
-  if (/CLOUDFLARE|FLUX_API_KEY/.test(message)) return 'This look needs a key to draw its pictures. Add one in Settings, then try again.';
-  if (/pictures could be drawn|Pictures cannot be drawn|Choose who draws/.test(message)) return message.replace(/^./, (first) => first.toUpperCase());
-  if (/No AI key is set/.test(message)) return 'This needs an AI key. Add one from Gemini, Claude or OpenAI in Settings, then try again.';
-  if (/GEMINI_API_KEY/.test(message)) return 'This needs a Gemini key. Add one in Settings, then try again.';
-  if (/fetch failed|ENOTFOUND|ETIMEDOUT|ECONNRE/.test(message)) return 'The internet connection dropped. Check it and try again. Finished steps are kept.';
-  return `The video could not be finished: ${message}`;
-}
 
 /* ------------------------------------------------------------------- done */
 async function showDone(slug) {
@@ -2334,7 +2378,7 @@ function recorder(passages, saved) {
     if (recording) return recording.stop();
     let sound;
     try { sound = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
-    catch { return note('The microphone was not allowed. Allow it in the browser, or use a recording you already have.'); }
+    catch { return problem('The microphone was not allowed. Allow it in the browser, or use a recording you already have.'); }
     const chunks = [];
     const room = new AudioContext();
     const ear = room.createAnalyser();
@@ -2570,7 +2614,7 @@ $('repo-form').addEventListener('submit', async (event) => {
     usePreset(series);
     note(`${series.name} is added${converted ? `, built on ${lookName(series.settings.mode)}` : ''}. It is chosen now, and kept in Presets.`);
   } catch (error) {
-    $('repo-about').textContent = `${error.message.replace(/^./, (first) => first.toUpperCase())}.`;
+    $('repo-about').textContent = plainly(error.message);
   } finally { $('repo-go').disabled = false; }
 });
 
@@ -2697,6 +2741,7 @@ async function showKeys() {
 }
 $('signout').addEventListener('click', guard(async () => { await api('/api/auth/signout', { method: 'POST', json: {} }); location.href = '/'; }));
 
+if (store.get('problem')?.text) showProblem(store.get('problem'));
 guard(async () => {
   status = await api('/api/status');
   await loadOwnVoices().catch(() => {});

@@ -52,6 +52,7 @@ import { phrasesOf, timedWar } from './stickworld.js';
 
 import { paintSettings, type StickBeat, type StickWorld } from './stickworld.js';
 import { addNote, engines } from '../engines.js';
+import { usedUp } from '../providers/cloudflare.js';
 import { ART_DIRECTION as STORY_ART, canDrawPanels, drawers, generatePanels, type Drawer } from './storybook.js';
 import { directGraphics } from './graphics.js';
 import { directPainting, writePaintCredits } from './paintdirect.js';
@@ -228,7 +229,7 @@ function enoughDrawn(images: readonly (BeatImage | null)[], texts: readonly stri
   const wanted = texts.filter((text) => text.trim() !== '').length;
   const drawn = images.filter((image) => image !== null).length;
   if (drawn * 2 < wanted) {
-    throw new Error(`only ${drawn} of ${wanted} pictures could be drawn, so it was stopped${problem === undefined ? '' : `. The reason: ${problem}`}`);
+    throw new Error(`Your video was stopped, because ${drawn === 0 ? 'its pictures' : `${wanted - drawn} of its ${wanted} pictures`} could not be drawn. ${problem ?? 'Try again in a few minutes.'}`);
   }
   if (drawn < wanted) addNote(`${wanted - drawn} of ${wanted} pictures could not be drawn.`);
 }
@@ -254,7 +255,9 @@ async function reelPictures(options: Lines & { mode: string; beatMs: readonly nu
     enoughDrawn(images, options.beatTexts, problem);
     return images;
   }
-  const free = engines().maker === 'auto' && drawers().includes('cloudflare');
+  const empty = usedUp();
+  if (empty !== null && engines().maker === 'auto') addNote('Cloudflare\'s free drawing for today is used up, so this video has only real pictures.');
+  const free = engines().maker === 'auto' && empty === null && drawers().includes('cloudflare');
   let madeUp = false;
   const found = await stockPictures({ ...options, invented: () => { madeUp = true; return free; } });
   if (madeUp && !free) {
@@ -265,7 +268,7 @@ async function reelPictures(options: Lines & { mode: string; beatMs: readonly nu
   const gaps = options.beatTexts.map((text, index) => (images[index] == null ? text : ''));
   if (gaps.every((text) => text.trim() === '')) return images;
   const { images: drawn, problem } = await drawnPictures({ ...options, beatTexts: gaps }, 'cloudflare');
-  if (problem !== undefined) addNote(`Some pictures could not be drawn: ${problem}`);
+  if (problem !== undefined) addNote(`Some pictures could not be drawn. ${problem}`);
   const all = images.map((image, index) => image ?? drawn[index] ?? null);
   return all.some((image) => image !== null) ? all : null;
 }
@@ -469,6 +472,9 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   // to fix. Fail before a minute of narration has been synthesised for a video
   // that would come out with no images in it.
   const drawer = mode === 'storybook' || isReel(mode) ? chosenDrawer() : undefined;
+  // Said before the voice is recorded, not after.
+  const empty = drawer === 'cloudflare' || (mode === 'storybook' && drawer === undefined && drawers()[0] === 'cloudflare') ? usedUp() : null;
+  if (empty !== null) throw new Error(empty);
   if (imagery !== 'off' && (mode === 'storybook' ? !canDrawPanels() : imageSource === 'ai')) assertImageProvider();
   // Gemini charges for every picture, so it only ever draws when it was chosen.
   if (mode === 'storybook' && drawer === undefined && drawers()[0] === 'gemini') throw new Error('Choose who draws the pictures first. Gemini can, for about 4 cents each, or a Cloudflare key draws them free.');

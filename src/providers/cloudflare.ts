@@ -41,8 +41,20 @@ export function assertConfigured(): void {
   if (env.CLOUDFLARE_API_TOKEN === undefined) throw new MissingApiKeyError('CLOUDFLARE_API_TOKEN');
 }
 
+/** The free allowance is one a day, and the day is UTC's. */
+export const nextAllowance = (now = new Date()): Date => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+let emptyUntil = 0;
+/** Why nothing can be drawn right now, or null. Known only once the service has said so. */
+export function usedUp(now = Date.now()): string | null {
+  if (now >= emptyUntil) return null;
+  const at = new Date(emptyUntil).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `Cloudflare's free drawing for today is used up. It starts again at ${at}. Until then, choose another way to get pictures under the script box, or try again later.`;
+}
+
 export async function generateImage(request: FluxRequest): Promise<FluxResult> {
   assertConfigured();
+  const empty = usedUp();
+  if (empty !== null) throw new Error(empty);
   const url = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${CLOUDFLARE_IMAGE_MODEL}`;
   // The prompt limit is 2,048 characters; the prompt writer stays well under it.
   // No seed: the service stopped taking one, and refuses the whole request over it.
@@ -57,15 +69,19 @@ export async function generateImage(request: FluxRequest): Promise<FluxResult> {
     });
     if (!response.ok) {
       const text = (await response.text().catch(() => '')).slice(0, 300);
+      // The day's allowance, which no amount of waiting in this run brings back.
+      if (response.status === 429 && /"code":\s*4006|daily free allocation/.test(text)) {
+        emptyUntil = nextAllowance().getTime();
+        throw new Error(usedUp()!);
+      }
       const wait = RETRY_DELAYS_MS[attempt];
-      // 429 is the daily allowance as often as a burst; one short retry covers a burst.
       if ((response.status === 429 || response.status >= 500) && wait !== undefined) {
         log.debug(`cloudflare: ${response.status}, waiting ${wait}ms`);
         await sleep(wait);
         continue;
       }
-      if (response.status === 429) throw new Error('Cloudflare free allowance used up for today (it resets at 00:00 UTC)');
-      if (response.status === 401 || response.status === 403) throw new Error('Cloudflare refused the token: it needs the "Workers AI" permission');
+      if (response.status === 429) throw new Error('Cloudflare is busy and asked the app to slow down. Wait a few minutes, then try again.');
+      if (response.status === 401 || response.status === 403) throw new Error('Cloudflare did not accept your token. In Cloudflare, make a new one with the Workers AI template, then save it in Settings.');
       throw new Error(`Cloudflare Workers AI ${response.status}: ${text.replaceAll(env.CLOUDFLARE_ACCOUNT_ID!, 'your account')}`);
     }
     const json = (await response.json()) as { result?: { image?: string }; success?: boolean; errors?: { message?: string }[] };

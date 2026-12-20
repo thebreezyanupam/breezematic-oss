@@ -85,13 +85,16 @@ export async function drawImage(options: {
           await sleep(wait);
           continue;
         }
-        throw new Error(`image model ${response.status}: ${parsed.error?.message ?? 'no detail'}`);
+        log.warn(`gemini-image: ${response.status} ${parsed.error?.message ?? 'no detail'}`);
+        throw new Error(response.status === 429
+          ? 'Gemini will not draw more pictures with your key right now. Its limit is reached, or the key has no paid plan for pictures. Choose another way to get pictures.'
+          : `Gemini could not draw the pictures. Try again in a few minutes, or choose another way to get pictures. (${response.status})`);
       }
 
       const image = parsed.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data);
       if (image?.inlineData?.data === undefined) {
         // A refusal comes back as a 200 with text and no picture.
-        throw new Error('image model returned no picture');
+        throw new Error('Gemini would not draw this picture. Its rules may not allow the subject.');
       }
 
       const input = parsed.usageMetadata?.promptTokenCount ?? 0;

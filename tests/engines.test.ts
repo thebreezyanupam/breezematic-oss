@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clearNotes, addNote, engines, setEngines, takeNotes } from '../src/engines.js';
-import { isAccountId } from '../src/providers/cloudflare.js';
+import { isAccountId, nextAllowance } from '../src/providers/cloudflare.js';
 import { estimateRun } from '../src/spend.js';
 import { heroOf } from '../src/stages/archiveplan.js';
 import { holdHeroes } from '../src/stages/reel.js';
@@ -69,5 +69,12 @@ describe('the estimate', () => {
     const job: EtaJob = { kind: 'make', look: 'archive', engine: 'kokoro', words: 100, writes: false };
     const past = (plan: number) => ({ ...job, steps: { plan } });
     expect(expected(job, [past(640_000), past(780_000), past(75_000)]).get('plan')).toBeCloseTo(75_000);
+  });
+});
+
+describe('the free allowance', () => {
+  it('starts again at the next midnight UTC, at the end of a month too', () => {
+    expect(nextAllowance(new Date('2026-12-31T23:59:00Z')).toISOString()).toBe('2027-01-01T00:00:00.000Z');
+    expect(nextAllowance(new Date('2026-12-20T00:00:00Z')).toISOString()).toBe('2026-12-21T00:00:00.000Z');
   });
 });
