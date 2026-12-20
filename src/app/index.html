@@ -382,8 +382,15 @@
   #styler .line { display: flex; gap: 10px; margin: 8px 0; }
   #styler .line .field { flex: 1; min-width: 0; }
   #styler textarea { width: 100%; margin: 12px 0; resize: vertical; }
-  #styler section > label { display: block; margin: 18px 0 6px; font-size: 13px; }
-  #styler section > input { width: 100%; }
+  #styler .steps { margin: 18px 0 0; padding-left: 22px; display: grid; gap: 22px; }
+  #styler .steps li::marker { font-weight: 650; }
+  #styler .steps li > span { display: block; margin-top: 4px; }
+  #styler .steps input { width: 100%; margin-top: 10px; }
+  #styler .steps textarea { margin: 10px 0; }
+  #styler .steps a.btn { margin-top: 12px; }
+  #styler details { margin-top: 8px; font-size: 14px; }
+  #styler details p { margin: 8px 0 0; }
+  #styler code { font-size: 13px; overflow-wrap: anywhere; user-select: all; }
   #poster > .tabs { margin: 16px 0 20px; }
   #post-form { display: grid; gap: 14px; }
   #post-form label { display: grid; gap: 6px; font-weight: 550; font-size: 14px; }
@@ -818,12 +825,24 @@
     <p class="quiet" id="repo-about"></p>
   </form>
   <section>
-    <h3>Train one with Claude</h3>
-    <p class="quiet">For a style with its own animation. Open the Claude chat that works on this project, paste this, and attach a sample video. When it is done, the style is here in the Store.</p>
-    <textarea class="field" id="style-prompt" rows="7" aria-label="What to tell Claude"></textarea>
-    <div class="row"><button class="btn main" type="button" id="style-copy">Copy</button><a class="btn" id="style-open" target="_blank" rel="noopener">Open Claude</a></div>
-    <label for="style-chat" class="quiet">Link to your Claude chat, so the button opens it</label>
-    <input class="field" id="style-chat" type="url" autocomplete="off" placeholder="https://claude.ai/code">
+    <h3>Make one with Claude</h3>
+    <p class="quiet">For a style with its own animation. You need a Claude Code chat that can open this project's folder.</p>
+    <ol class="steps">
+      <li><b>Link your chat</b>
+        <span class="quiet">Open the chat in your browser, copy the address at the top, and paste it here. You only do this once.</span>
+        <input class="field" id="style-chat" type="url" autocomplete="off" aria-label="Link to your Claude Code chat" aria-describedby="style-linked" placeholder="https://claude.ai/code/...">
+        <span class="quiet" id="style-linked" role="status"></span>
+        <details><summary>I have no chat yet</summary><p class="quiet">Open the Claude app on this computer, choose Code, and pick this folder. Or type <code>claude</code> in a terminal opened in it. Paste the prompt there. No link is needed.</p><p class="quiet"><code id="style-folder"></code></p></details>
+      </li>
+      <li><b>Copy the prompt</b>
+        <textarea class="field" id="style-prompt" rows="5" aria-label="What to tell Claude"></textarea>
+        <button class="btn" type="button" id="style-copy">Copy</button>
+      </li>
+      <li><b>Paste it in the chat</b>
+        <span class="quiet">Attach a sample video of the style you want, and send it. When Claude is done, the style is here in the Store.</span>
+        <a class="btn main" id="style-open" target="_blank" rel="noopener">Open my chat</a>
+      </li>
+    </ol>
   </section>
   <button class="btn" type="button" id="styler-close">Close</button>
 </dialog>
@@ -3003,7 +3022,13 @@ function drawStore() {
 
 /* ------------------------------------------------------------ adding a style */
 const CLAUDE = 'https://claude.ai/code';
-const chatLink = () => { const link = store.get('claude-chat') ?? ''; return /^https:\/\/claude\.ai\//.test(link) ? link : CLAUDE; };
+const isChat = (link) => /^https:\/\/claude\.ai\/code\/./.test(link);
+function drawChat() {
+  const link = store.get('claude-chat') ?? '';
+  $('style-open').href = isChat(link) ? link : CLAUDE;
+  $('style-open').textContent = isChat(link) ? 'Open my chat' : 'Open Claude Code';
+  $('style-linked').textContent = link === '' ? '' : isChat(link) ? 'Linked. The button below opens it.' : 'That is not a link to a Claude Code chat. It starts with https://claude.ai/code/';
+}
 $('add-style').addEventListener('click', () => {
   $('repo-about').textContent = status.canWriteScripts
     ? 'A BreezeMatic style is added free. Any other project is read by your AI key, for less than a cent, and matched to the closest look here. Its own animation does not come with it.'
@@ -3011,14 +3036,15 @@ $('add-style').addEventListener('click', () => {
   const repo = $('repo').value.trim();
   $('style-prompt').value = `Add a new video style to my BreezeMatic project.\n\nThe project is in: ${status.folder}\nStudy the sample I attached${repo ? ` and this repository: ${repo}` : ''}. Look at its colours, type, pacing, camera, transitions, captions and sounds.\nBuild it as one new folder in styles/, as styles/README.md explains: style.json, Look.tsx for its own animation, and a short preview.mp4 with preview.jpg. Change nothing outside that folder, so the rest of the project stays as it is. It then shows up in the app's Store by itself.\nIf you use somebody else's code, check its licence first and name it in style.json.\nMake a test video, check it, and show me before you finish.`;
   $('style-chat').value = store.get('claude-chat') ?? '';
-  $('style-open').href = chatLink();
+  $('style-folder').textContent = status.folder;
+  drawChat();
   $('styler').showModal();
 });
 $('repo').addEventListener('change', () => {
   const repo = $('repo').value.trim();
   $('style-prompt').value = $('style-prompt').value.replace(/I attached.*?\. Look at/, () => `I attached${repo ? ` and this repository: ${repo}` : ''}. Look at`);
 });
-$('style-chat').addEventListener('input', () => { store.set('claude-chat', $('style-chat').value.trim()); $('style-open').href = chatLink(); });
+$('style-chat').addEventListener('input', () => { store.set('claude-chat', $('style-chat').value.trim()); drawChat(); });
 $('style-copy').addEventListener('click', guard(async () => { await navigator.clipboard.writeText($('style-prompt').value); $('style-copy').textContent = 'Copied'; setTimeout(() => { $('style-copy').textContent = 'Copy'; }, 2000); }));
 $('styler-close').addEventListener('click', () => $('styler').close());
 $('repo-form').addEventListener('submit', async (event) => {
