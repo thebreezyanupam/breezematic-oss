@@ -9,7 +9,7 @@ someone else, and under what terms.
 
 | What | Where | Licence | Credit |
 |---|---|---|---|
-| Inter | `src/remotion/fonts/inter-*.woff2`, `web/font.woff2`, `src/app/assets/inter-display.woff2` | SIL OFL 1.1 | The Inter Project Authors — [licence](licenses/OFL-1.1-inter.txt) |
+| Inter | `src/remotion/fonts/inter-*.woff2`, `web/font.woff2`, `web/display.woff2`, `src/app/assets/inter-display.woff2` | SIL OFL 1.1 | The Inter Project Authors — [licence](licenses/OFL-1.1-inter.txt) |
 | Caveat | `src/remotion/fonts/caveat-*.woff2` | SIL OFL 1.1 | The Caveat Project Authors — [licence](licenses/OFL-1.1-caveat.txt) |
 | Source Serif 4 | `src/remotion/fonts/source-serif-4-*.woff2` | SIL OFL 1.1 | Adobe — [licence](licenses/OFL-1.1-source-serif-4.txt) |
 | IBM Plex Mono | `src/remotion/fonts/ibm-plex-mono-*.woff2` | SIL OFL 1.1 | IBM Corp. — [licence](licenses/OFL-1.1-ibm-plex-mono.txt) |

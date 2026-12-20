@@ -12,7 +12,8 @@ import { fileURLToPath } from 'node:url';
  *   src/web/index.html   the page
  *   src/web/app.jpg      the Create page
  *   look-*.mp4, .jpg     the app's own samples, one for each look
- *   font.woff2           Inter, the one typeface
+ *   font.woff2           Inter, for reading
+ *   display.woff2        Inter Display, for headings, as in the app
  */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,6 +29,7 @@ for (const look of ['archive', 'documentary', 'whiteboard', 'painted', 'storyboo
   for (const type of ['mp4', 'jpg']) fs.copyFileSync(path.join(ROOT, 'src', 'app', 'assets', `look-${look}.${type}`), path.join(OUT, `look-${look}.${type}`));
 }
 fs.copyFileSync(FONT, path.join(OUT, 'font.woff2'));
+fs.copyFileSync(path.join(ROOT, 'src', 'app', 'assets', 'inter-display.woff2'), path.join(OUT, 'display.woff2'));
 
 for (const name of fs.readdirSync(OUT)) {
   console.log(`${name.padEnd(16)} ${Math.round(fs.statSync(path.join(OUT, name)).size / 1024)} KB`);
