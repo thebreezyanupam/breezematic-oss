@@ -2,13 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { ROOT, dirs, hasModel } from '../config.js';
-import { askJson, userAgent } from '../polite.js';
+import { answersBy, askJson, isWelcome, userAgent } from '../polite.js';
 import { reportProgress } from '../progress.js';
 import { editPictures } from './pictureeditor.js';
-import { SUBJECT_FLOOR, assign, matchPictures, vectorOf, type Candidate } from './picturematch.js';
+import { SUBJECT_FLOOR, assign, matchPictures, phrasesFrom, vectorOf, type Candidate } from './picturematch.js';
 import { USABLE_LICENCE, articles, commons, films, met, nasa, openverse } from './archives.js';
 import { cutClip } from './archiveclip.js';
-import { huntPictures, idOf, place } from './picturehunt.js';
+import { engines } from '../engines.js';
+import { huntPictures, idOf, lend, place, type Wanted } from './picturehunt.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
 import { rngFor } from '../rng.js';
@@ -314,6 +315,7 @@ export async function keepPicture(image: Candidate, forMs = 4_000): Promise<Comm
 const ARCHIVES = {
   photos: (query: string) => commons(query, 'photo'),
   clips: (query: string) => commons(query, 'clip'),
+  both: (query: string) => commons(query, 'both'),
   articles,
   films,
   nasa,
@@ -355,6 +357,18 @@ async function thumbnailOf(image: Candidate): Promise<Buffer> {
   return bytes;
 }
 
+/** What each line names that has an article, or else what the whole script is about. Read here, with no model. */
+async function planHere(options: { topic: string; script: string; beatTexts: readonly string[] }): Promise<Wanted[]> {
+  const phrases = phrasesFrom(options.topic, options.script).slice(0, 50).map((phrase) => phrase.text);
+  const titles = (await cache.json('picture-subjects', { v: 2, phrases }, () => existingArticles(phrases))).value;
+  const main = titles.find((title) => title !== null) ?? options.topic.slice(0, 60);
+  return options.beatTexts.map((text) => {
+    const own = new Set(phrasesFrom('', text).map((phrase) => phrase.text));
+    const named = titles[phrases.findIndex((phrase, i) => own.has(phrase) && titles[i] != null)] ?? null;
+    return { see: `${named ?? main}: ${text}`, search: [...new Set([named ?? main, main])], old: false };
+  });
+}
+
 /** Pictures a model chose by looking (picturehunt.ts). */
 async function huntedImages(options: {
   topic: string;
@@ -362,23 +376,31 @@ async function huntedImages(options: {
   beatTexts: readonly string[];
   wide?: boolean;
   beatMs?: readonly number[];
-}): Promise<{ images: (CommonsImage | null)[]; choices: Candidate[] }> {
+  invented?: () => boolean;
+}): Promise<{ images: (CommonsImage | null)[]; choices: Candidate[]; stopped: boolean }> {
+  const { finder, checker } = engines();
   let asked = false;
-  const { lines, all } = await huntPictures({
+  // NASA has a picture of a person in a room for every word there is. It is asked about what it is for.
+  const spacey = /\b(space|nasa|rockets?|astronauts?|planets?|moon|mars|venus|jupiter|saturn|stars?|galax(y|ies)|universe|cosmos|telescopes?|satellites?|orbit|comets?|asteroids?|black holes?|solar|aircraft|hurricanes?|climate|glaciers?)\b/i.test(`${options.topic} ${options.script}`);
+  const { lines, all, stopped } = await huntPictures({
     topic: options.topic,
     script: options.script,
     beatTexts: options.beatTexts,
     clips: options.beatMs !== undefined,
+    judgeHere: checker === 'device',
+    ...(finder === 'device' ? { plan: () => planHere(options) } : {}),
+    ...(options.invented === undefined ? {} : { invented: options.invented }),
     searchFor: async (query, want) => {
       // Openverse allows very few searches, so only the first gets one.
       const web = want.first && !asked;
       asked ||= web;
       const found = dealt(await Promise.all([
-        archive('photos', query).then(async (photos) => (photos.length < 8 ? dealt([await archive('articles', query), photos]) : photos)),
-        ...(want.first && want.clips ? [archive('clips', query)] : []),
+        // Commons' own search is asked when Wikimedia allows us plenty, and otherwise only where Wikipedia had little:
+        // it is often too busy to answer, and ten questions a minute is all a stranger gets.
+        archive('articles', query).then(async (own) => (isWelcome() || (want.first && own.length < 4) ? dealt([own, await archive(want.clips ? 'both' : 'photos', query)]) : own)),
         ...(want.first && want.clips && want.old ? [archive('films', query)] : []),
         ...(want.first && want.old ? [archive('met', query)] : []),
-        ...(want.first ? [archive('nasa', query)] : []),
+        ...(want.first && spacey ? [archive('nasa', query)] : []),
         ...(web ? [archive('openverse', query)] : []),
       ]));
       return options.wide === true ? found.filter((image) => (image.aspect ?? 1.5) >= 1.2) : found;
@@ -392,17 +414,23 @@ async function huntedImages(options: {
   const images: (CommonsImage | null)[] = options.beatTexts.map(() => null);
   // Placed, fetched, and placed again without whatever could not be fetched.
   for (let tries = 0; tries < 4; tries++) {
-    const picks = place(open);
+    const picks = lend(place(open), open);
     const failed = new Set<string>();
-    for (const [index, id] of picks.entries()) {
-      images[index] = id === null ? null : await keepPicture(byId.get(id)!, options.beatMs?.[index]);
-      if (id !== null && images[index] === null) failed.add(id);
-      reportProgress(0.9 + (0.1 * (index + 1)) / picks.length);
-    }
+    let fetched = 0;
+    const waiting = [...picks.entries()];
+    const worker = async (): Promise<void> => {
+      for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
+        const [index, id] = next;
+        images[index] = id === null ? null : await keepPicture(byId.get(id)!, options.beatMs?.[index]);
+        if (id !== null && images[index] === null) failed.add(id);
+        reportProgress(0.9 + (0.1 * ++fetched) / picks.length);
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, worker));
     if (failed.size === 0) break;
     open = open.map((line) => line.filter((each) => !failed.has(each.id)));
   }
-  return { images, choices: all.slice(0, 30) };
+  return { images, choices: all.slice(0, 30), stopped };
 }
 
 /**
@@ -418,18 +446,23 @@ export async function matchedImages(options: {
   wide?: boolean;
   /** How long each line is on screen. Given, moving clips are offered as well as photographs. */
   beatMs?: readonly number[];
-}): Promise<{ images: (CommonsImage | null)[]; choices: Candidate[] } | null> {
+  /** Asked when no archive can have the subject. True means it will be drawn instead. */
+  invented?: () => boolean;
+}): Promise<{ images: (CommonsImage | null)[]; choices: Candidate[]; stopped?: boolean } | null> {
   cache.setForce(options.force);
-  if (hasModel()) {
+  const { finder, checker } = engines();
+  if (hasModel() && (finder === 'ai' || checker === 'ai')) {
     try {
       const chosen = await huntedImages(options);
-      // Most of the lines, or the search by subject has a better chance.
-      if (chosen.images.filter((image) => image !== null).length * 2 >= options.beatTexts.filter((text) => text.trim() !== '').length) return chosen;
-      log.info('pictures: too few lines found something right; searching by subject instead');
+      // Pictures nobody looked at are not better than few: the search by subject is only for when there are none.
+      if (chosen.stopped || chosen.images.some((image) => image !== null)) return chosen;
+      log.info('pictures: no line found something right; searching by subject instead');
     } catch (error) {
       log.warn(`pictures: the model could not choose (${(error as Error).message}); matching on this computer instead`);
     }
   }
+  // Enough for Wikimedia's minute to come round once.
+  answersBy(Date.now() + 75_000);
   try {
     let ranked = await matchPictures({
       topic: options.topic,
@@ -488,6 +521,8 @@ export async function matchedImages(options: {
   } catch (error) {
     log.warn(`pictures: could not check them (${(error as Error).message}); matching on names instead`);
     return null;
+  } finally {
+    answersBy(Infinity);
   }
 }
 

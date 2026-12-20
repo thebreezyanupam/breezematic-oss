@@ -22,28 +22,30 @@ import type { BeatSheet } from '../schema.js';
  * back low, and opens up at the turn.
  */
 
-const RATE = AUDIO.sampleRate;
+export const RATE = AUDIO.sampleRate;
 const VOICE_LUFS = -14.5;
 /** Against the level the person chose, whose default is -22: -28 under the story, -23.5 after the turn. */
 const STORY_DB = -6;
 const TURN_DB = -1.5;
 const SFX_LUFS = -27;
+/** What counts as a big moment: the hits. The ticks, whooshes and paper all sit below this. */
+const BIG_DB = -20;
 /** Transition sounds start this long before the cut they belong to. */
 const CUT_LEAD_MS = 80;
 const PANS = [-0.65, 0.5, -0.3, 0.7, -0.55, 0.25, 0.6, -0.7, 0.35, -0.15] as const;
 
 type Sound = (rng: Rng) => Float32Array;
-const samplesOf = (ms: number): number => Math.round((ms / 1000) * RATE);
+export const samplesOf = (ms: number): number => Math.round((ms / 1000) * RATE);
 
 /** Fills a buffer from a function of the time in seconds and of how far through it is. */
-function make(ms: number, at: (t: number, p: number) => number): Float32Array {
+export function make(ms: number, at: (t: number, p: number) => number): Float32Array {
   const out = new Float32Array(samplesOf(ms));
   for (let i = 0; i < out.length; i++) out[i] = at(i / RATE, i / out.length);
   return out;
 }
 
 /** Noise between two frequencies, which may move. One pole each way, run twice: soft shoulders, no ring. */
-function hiss(ms: number, rng: Rng, low: (p: number) => number, high: (p: number) => number, shape: (p: number) => number): Float32Array {
+export function hiss(ms: number, rng: Rng, low: (p: number) => number, high: (p: number) => number, shape: (p: number) => number): Float32Array {
   const state = [0, 0, 0, 0];
   return make(ms, (_, p) => {
     const up = 1 - Math.exp((-2 * Math.PI * Math.min(8_000, high(p))) / RATE);
@@ -57,14 +59,14 @@ function hiss(ms: number, rng: Rng, low: (p: number) => number, high: (p: number
 }
 
 const swell = (peak: number) => (p: number): number => (p < peak ? (p / peak) ** 2 : ((1 - p) / (1 - peak)) ** 2);
-const decay = (speed: number) => (p: number): number => Math.min(1, p * 60) * Math.exp(-p * speed);
-const join = (...parts: [number, Float32Array][]): Float32Array => {
+export const decay = (speed: number) => (p: number): number => Math.min(1, p * 60) * Math.exp(-p * speed);
+export const join = (...parts: [number, Float32Array][]): Float32Array => {
   const out = new Float32Array(Math.max(...parts.map(([ms, part]) => samplesOf(ms) + part.length)));
   for (const [ms, part] of parts) part.forEach((value, i) => { out[samplesOf(ms) + i]! += value; });
   return out;
 };
 
-const tone = (hz: number, ms: number, speed: number): Float32Array => make(ms, (t, p) => Math.sin(2 * Math.PI * hz * t) * decay(speed)(p));
+export const tone = (hz: number, ms: number, speed: number): Float32Array => make(ms, (t, p) => Math.sin(2 * Math.PI * hz * t) * decay(speed)(p));
 const subHit: Sound = () => make(1_100, (t, p) => Math.sin(2 * Math.PI * (48 * t + 5 * (1 - Math.exp(-t * 18)))) * decay(5)(p));
 const bell = (hz: number): Float32Array =>
   make(1_500, (t, p) => [1, 2.01, 2.76, 5.4].reduce((sum, partial, i) => sum + (Math.sin(2 * Math.PI * hz * partial * t) * Math.exp(-p * (4 + i * 4))) / (i + 1.5), 0) * Math.min(1, p * 300) * 0.6);
@@ -247,7 +249,7 @@ async function decode(file: string, length: number, before: string[] = []): Prom
   }
 }
 
-function writeStereo(file: string, [left, right]: Stereo): void {
+export function writeStereo(file: string, [left, right]: Stereo): void {
   const bytes = Buffer.alloc(44 + left.length * 4);
   bytes.write('RIFF', 0, 'ascii');
   bytes.writeUInt32LE(36 + left.length * 4, 4);
@@ -271,7 +273,14 @@ function writeStereo(file: string, [left, right]: Stereo): void {
 /** The three stems and their sum, written into the video's folder. The sum still needs mastering. */
 export async function mixReel(
   sheet: BeatSheet,
-  options: { durationMs: number; dir: string },
+  options: {
+    durationMs: number;
+    dir: string;
+    /** Another look's effects, how loud they sit and how its music moves, in place of the reel's. */
+    sounds?: ReelSound[];
+    sfxLufs?: number;
+    music?: (ms: number) => number;
+  },
 ): Promise<{ summed: string; music: string | undefined; sfx: string; placed: number }> {
   const length = samplesOf(options.durationMs);
   const target = (lufs: number): { lufs: number; truePeakDb: number } => ({ lufs, truePeakDb: AUDIO.stemTruePeakDb });
@@ -297,18 +306,24 @@ export async function mixReel(
     music = track;
     const measured = await measureLoudness(track, target(sheet.music.levelLufs));
     const base = dbToLinear(sheet.music.levelLufs + STORY_DB - measured.integratedLufs) * headroom;
-    const level = musicGain(sheet, options.durationMs);
+    const level = options.music ?? musicGain(sheet, options.durationMs);
     addTo(await decode(track, length, ['-stream_loop', '-1', '-ss', (sheet.music.startOffsetMs / 1000).toFixed(3)]), (i) => base * level((i / RATE) * 1000));
   }
 
-  const sounds = reelSounds(sheet);
+  const { sfxAmount, sfxDb } = sheet.meta;
+  const made = sfxAmount === 'off' ? [] : (options.sounds ?? reelSounds(sheet));
+  const sounds = sfxAmount === 'big' ? made.filter((sound) => sound.db >= BIG_DB) : made;
+  const sfxLufs = options.sfxLufs ?? SFX_LUFS;
   const sfx = path.join(options.dir, 'reel-sfx.wav');
   const effects = effectsStem(sounds, length);
   writeStereo(sfx, effects);
   // Measured with the gate in mind: mostly silence, so the lift is kept within reason.
-  const measured = await measureLoudness(sfx, target(SFX_LUFS));
-  const sfxGain = dbToLinear(Math.max(-12, Math.min(12, SFX_LUFS - measured.integratedLufs))) * headroom;
-  addTo(effects, () => sfxGain);
+  // Silence has no loudness to measure.
+  if (sounds.length > 0) {
+    const measured = await measureLoudness(sfx, target(sfxLufs));
+    const sfxGain = dbToLinear(Math.max(-12, Math.min(12, sfxLufs - measured.integratedLufs)) + sfxDb) * headroom;
+    addTo(effects, () => sfxGain);
+  }
 
   const summed = path.join(options.dir, 'reel-mix.wav');
   writeStereo(summed, sum);

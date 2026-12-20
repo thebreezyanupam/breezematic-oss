@@ -171,6 +171,10 @@
   .face > img.on { opacity: 1; }
   .screen > .light { position: absolute; left: -75%; top: -32%; width: 250%; height: 164%; filter: blur(64px) saturate(1.5); opacity: 0.5; pointer-events: none; z-index: -1; -webkit-mask: radial-gradient(closest-side, #000 10%, transparent); mask: radial-gradient(closest-side, #000 10%, transparent); }
   .stage > .screen > .light { display: none; }
+  /* Only the particles: no frame, and nothing behind them. */
+  .screen.bare > .face { background: none; box-shadow: none; }
+  .screen.bare > .light { display: none; }
+  .swarm { position: absolute; pointer-events: none; max-width: none; }
   .stage > div { position: relative; z-index: 1; }
   .face > .dye { filter: blur(7px) saturate(1.15); opacity: 0.92; }
   .word { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; font: 600 clamp(40px, 6vw, 92px)/0.95 var(--display); letter-spacing: -0.05em; text-align: center; white-space: pre-line; }
@@ -191,6 +195,12 @@
   .looks .art > :is(video, img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
   .looks .dim { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; will-change: opacity; }
   .looks :focus-visible + .art { outline: 3px solid rgba(255, 255, 255, 0.8); outline-offset: 4px; }
+  /* The chosen one says so, wherever it is on the wheel */
+  .looks .chosen { position: absolute; left: 50%; bottom: 14px; display: flex; align-items: center; gap: 7px; padding: 7px 14px 7px 10px; border-radius: 99px; background: #fff; color: #000; font-size: 14px; font-weight: 650; white-space: nowrap; opacity: 0; transform: translate(-50%, 10px) scale(0.86); transition: opacity 0.2s, transform 0.45s var(--spring); pointer-events: none; }
+  .looks .chosen svg { width: 16px; height: 16px; stroke-width: 3; }
+  .looks :checked ~ .chosen { opacity: 1; transform: translate(-50%, 0); }
+  .looks :checked + .art { box-shadow: 0 0 0 4px #fff, 0 34px 70px -20px rgba(0, 0, 0, 0.85); }
+  .looks :checked + .art .dim { display: none; }
   .looks .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .looks input, .menu input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
   .looks .locked { display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 18px; background: radial-gradient(120% 70% at 20% 10%, #ffb35c, transparent 60%), radial-gradient(110% 70% at 90% 30%, #e2538d, transparent 60%), radial-gradient(130% 80% at 50% 100%, #4a3fd1, transparent 70%), #2a1c46; font-weight: 600; }
@@ -199,6 +209,9 @@
   #look-line { text-align: center; padding: 16px 20px 18px; min-height: 92px; }
   #look-line b { display: block; font: 650 25px/1.2 var(--display); letter-spacing: -0.028em; }
   #look-line span { color: var(--ink-2); }
+  #look-line em { display: block; min-height: 24px; margin-top: 4px; font-style: normal; font-weight: 600; font-size: 15px; }
+  .looks.ask { animation: ask 0.5s var(--ease) 2; }
+  @keyframes ask { 50% { transform: scale(1.04); } }
   #look-line.swap > * { animation: swap 0.5s var(--ease) both; }
   #look-line.swap > :last-child { animation-delay: 0.04s; }
   @keyframes swap { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } }
@@ -219,6 +232,50 @@
   #go { padding: 10px 24px; font-size: 16px; }
   #go:disabled { background: rgba(140, 140, 148, 0.4); color: var(--ink); opacity: 0.6; }
   .chip { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; border-radius: 99px; padding: 8px 12px; font-weight: 550; font-size: 14px; white-space: nowrap; color: var(--ink-2); transition: color 0.2s, background 0.2s; }
+  #topics { margin-top: 16px; padding: 20px; border-radius: 28px; background: var(--glass); backdrop-filter: blur(60px) saturate(1.9); box-shadow: var(--edge), var(--drop); container-type: inline-size; text-align: left; }
+  .topics-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; margin: 0 2px 12px; }
+  .topics-head h2 { font: 650 21px/1.2 var(--display); letter-spacing: -0.025em; white-space: nowrap; margin: 0; }
+  .topics-head .field { width: auto; min-width: 0; max-width: 250px; text-overflow: ellipsis; }
+  #topics-tabs { display: flex; max-width: 100%; width: fit-content; overflow-x: auto; scrollbar-width: none; }
+  #topics-tabs::-webkit-scrollbar { display: none; }
+  #topics-tabs button { flex: none; white-space: nowrap; }
+  #topics-ask { display: flex; gap: 10px; margin-top: 14px; }
+  #topics-ask .field { flex: 1; min-width: 0; }
+  #topics-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  #topics-list:empty { display: none; }
+  .topics-foot { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 14px 2px 0; }
+  .topics-foot p { margin: 0; font-size: 12.5px; line-height: 1.45; max-width: 62ch; }
+  .topics-foot .btn { flex: none; }
+  .use { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; border: 0; border-radius: 20px; padding: 16px 18px 14px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); color: var(--ink); text-align: left; overflow-wrap: anywhere; transition: background 0.2s, transform 0.35s var(--ease), color 0.2s; }
+  button.use:hover { background: rgba(255, 255, 255, 0.14); transform: translateY(-2px); }
+  button.use:active { transform: scale(0.985); transition-duration: 0.08s; }
+  .use em { font-style: normal; font-size: 12.5px; font-weight: 550; color: var(--lamp); margin-bottom: 5px; }
+  .use b { font-weight: 620; font-size: 16px; line-height: 1.28; letter-spacing: -0.012em; text-wrap: balance; }
+  .use > span { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin: 6px 0 14px; }
+  .use small { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 11px; border-top: 0.5px solid rgba(255, 255, 255, 0.12); font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .use small i { font-style: normal; font-weight: 600; margin-left: auto; }
+  .use small.up i { color: #4cd964; }
+  .spark { width: 56px; height: 16px; flex: none; }
+  .spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .spark polyline { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+  .up .spark { color: #4cd964; }
+  .use[aria-pressed='true'], button.use[aria-pressed='true']:hover { background: #fff; color: #000; }
+  .use[aria-pressed='true'] :is(span, em, small) { color: rgba(0, 0, 0, 0.62); }
+  .use[aria-pressed='true'] small { border-color: rgba(0, 0, 0, 0.14); }
+  .use[aria-pressed='true'] .up :is(i, .spark), .use[aria-pressed='true'] small.up i { color: #14803a; }
+  .use.blank { gap: 10px; min-height: 138px; }
+  .blank i { height: 13px; border-radius: 7px; background: rgba(255, 255, 255, 0.12); animation: wait 1.5s ease-in-out infinite alternate; }
+  .blank i:nth-child(1) { width: 72%; height: 16px; } .blank i:nth-child(2) { width: 94%; } .blank i:nth-child(3) { width: 48%; }
+  @keyframes wait { from { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .blank i { animation: none; } button.use:hover, button.use:active { transform: none; } }
+  @container (max-width: 560px) {
+    #topics-list { grid-template-columns: minmax(0, 1fr); }
+    .topics-head { flex-wrap: wrap; }
+    .topics-head .field { max-width: 100%; flex: 1 1 200px; }
+    .topics-foot { flex-direction: column; align-items: stretch; }
+    #topics-ask { flex-direction: column; }
+    #topics-ask .field { flex: none; }
+  }
   .chip:hover, .chip[aria-expanded='true'] { color: var(--ink); background: var(--fill); }
   .chip svg { width: 18px; height: 18px; }
   .chip.on { color: var(--lamp); }
@@ -226,6 +283,7 @@
   .wave i { width: 2.5px; height: calc(var(--h) * 11%); min-height: 3px; background: currentColor; border-radius: 2px; flex: none; }
   .chip .wave { color: var(--ink); }
   #from-row:not([hidden]), #art-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; font-size: 14px; color: var(--ink-2); }
+  #from-cost { margin: 8px 0 0; text-align: center; font-size: 13px; }
   #from-row select, #art-row select { width: auto; padding-block: 7px; color: var(--ink); }
 
   /* Upwards, so a long list never runs off the bottom of the window */
@@ -302,6 +360,33 @@
 
   /* Posting */
   #poster { width: min(560px, calc(100vw - 32px)); }
+  #more-styles { display: block; width: max-content; margin: 10px auto 0; }
+
+  /* Store */
+  .store-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 34px; }
+  .store-head p { margin: 0; max-width: 56ch; }
+  .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 34px 22px; }
+  .good { display: flex; flex-direction: column; min-width: 0; }
+  .good .frame { position: relative; aspect-ratio: 9/16; border-radius: 22px; overflow: hidden; margin-bottom: 14px; background: var(--panel); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 24px 50px -24px rgba(0, 0, 0, 0.9); }
+  .good .frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .good h3 { font: 650 18px/1.25 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .good p { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+  .good .row { margin-top: auto; padding-top: 14px; gap: 12px; }
+  .good .btn { padding: 7px 15px; font-size: 14px; }
+  .good .btn svg { width: 14px; height: 14px; stroke-width: 3; }
+  .tag { position: absolute; left: 12px; right: 12px; top: 12px; width: max-content; max-width: calc(100% - 24px); padding: 5px 12px; border-radius: 99px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+  #styler { width: min(560px, calc(100vw - 32px)); }
+  #styler form { margin-top: 18px; }
+  #styler h3 { font-size: 16px; margin: 0 0 6px; }
+  #styler section { margin: 22px 0 18px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+  #styler .line { display: flex; gap: 10px; margin: 8px 0; }
+  #styler .line .field { flex: 1; min-width: 0; }
+  #styler textarea { width: 100%; margin: 12px 0; resize: vertical; }
+  #styler details { margin-top: 8px; font-size: 14px; }
+  #styler details p { margin: 8px 0 0; }
+  #styler label.btn { cursor: pointer; }
+  #style-about:not(:empty) { margin-top: 12px; }
+  #styler label.btn:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
   #poster > .tabs { margin: 16px 0 20px; }
   #post-form { display: grid; gap: 14px; }
   #post-form label { display: grid; gap: 6px; font-weight: 550; font-size: 14px; }
@@ -324,19 +409,40 @@
   .shelf > h2 { margin-bottom: 16px; }
   .videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 30px 20px; }
   .videos.wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-  .video a { text-decoration: none; display: block; }
+  .video { position: relative; }
+  .video .name { text-decoration: none; display: block; }
   .video .frame { position: relative; aspect-ratio: 9/16; border-radius: 20px; margin-bottom: 12px; overflow: hidden; background: var(--panel); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16); transition: transform 0.6s var(--ease), box-shadow 0.6s; }
   .video.wide .frame { aspect-ratio: 16/9; }
   .video .frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .video .time { position: absolute; right: 9px; bottom: 9px; padding: 3px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(16px); }
-  .video a:hover .frame, .video a:focus-visible .frame { transform: scale(1.035); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 30px 60px -20px #000; }
+  .video .frame:hover, .video .frame:focus-within { transform: scale(1.035); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.3), 0 30px 60px -20px #000; }
   .video b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; line-height: 1.35; }
   .video .quiet { font-size: 13px; }
-  .video .link { font-size: 13px; }
-  .video .foot { display: flex; justify-content: space-between; gap: 10px; }
+  .video .cover { position: absolute; inset: 0; }
+  .video .acts { position: absolute; inset: auto 0 0; padding: 56px 12px 12px; display: grid; gap: 7px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.62)); pointer-events: none; }
+  .video.wide .acts { grid-template-columns: 1fr 1fr; }
+  .acts > * { position: relative; pointer-events: auto; display: block; height: 36px; border: 0; border-radius: 99px; font-size: 13.5px; font-weight: 600; line-height: 36px; padding: 0; text-align: center; text-decoration: none; overflow: hidden; transition: background 0.2s, transform 0.3s var(--ease); }
+  .acts > a { background: #fff; color: #000; }
+  .acts > a:hover { background: #e6e6ea; }
+  .acts > .hold { background: rgba(22, 22, 26, 0.78); color: #fff; backdrop-filter: blur(18px) saturate(1.6); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .acts > .hold:hover { background: rgba(58, 58, 64, 0.84); }
+  .acts > .hold:active { transform: scale(0.97); }
+  .hold::before { content: ''; position: absolute; inset: 0; background: #ff453a; transform-origin: left; transform: scaleX(var(--gone, 0)); }
+  .hold span { position: relative; }
+  .video .ash { position: absolute; pointer-events: none; max-width: none; }
+  .video.going { z-index: 5; }
+  .video.going .frame { z-index: 1; background: none; box-shadow: none; transition: none; }
+  .video.going .frame > :not(.acts) { visibility: hidden; }
+  .video.going .acts { background: none; opacity: calc(1.6 - 1.7 * var(--gone, 0)); }
+  .video.going .acts > a { opacity: 0; }
+  .video.going > :is(.name, .quiet) { opacity: calc(1 - var(--gone, 0)); }
+  .video.going.plain .frame > * { visibility: visible; opacity: calc(1 - var(--gone, 0)); }
   @media (hover: hover) {
-    .video .link { opacity: 0; transition: opacity 0.2s; }
-    .video:hover .link, .video:focus-within .link { opacity: 1; }
+    .video .acts { opacity: 0; transform: translateY(10px); transition: opacity 0.22s, transform 0.4s var(--ease); }
+    .video .frame:hover .acts, .video .frame:focus-within .acts, .video.going .acts { transform: none; }
+    .video:not(.going) .frame:hover .acts, .video:not(.going) .frame:focus-within .acts { opacity: 1; }
+    .video .time { transition: opacity 0.2s; }
+    .video .frame:hover .time, .video .frame:focus-within .time { opacity: 0; }
   }
   .unfinished { display: grid; place-items: center; height: 100%; color: var(--ink-2); font-size: 14px; }
 
@@ -415,6 +521,28 @@
   .channel .who b { font-weight: 600; margin-right: auto; }
   .channel .row { margin-top: 14px; }
   .channel .row .field { width: auto; }
+  #report { margin-top: 28px; padding: 2px 24px; max-width: 480px; }
+  #report h2 { font-size: 15px; margin: 8px 0 12px; }
+  #report .notice { margin: 14px 0 4px; }
+  #report .facts { padding-bottom: 16px; }
+  #report dl { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 9px 18px; margin: 0 0 14px; font-size: 14px; }
+  #report dt { color: var(--ink-2); }
+  #report dd { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; align-items: center; text-align: right; font-variant-numeric: tabular-nums; }
+  #report .track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+  #report .track i { display: block; height: 100%; border-radius: inherit; background: #fff; }
+  #report p { font-size: 14px; margin: 0; }
+  #health h2 { font-size: 19px; margin: 30px 0 4px; }
+  #health > p { margin-bottom: 12px; max-width: 60ch; }
+  #health .key-group { padding-block: 4px; }
+  #health .key-group > :first-child { border-top: 0; }
+  .health-state { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+  .health-state svg { width: 18px; height: 18px; stroke-width: 2.6; }
+  .health-state.ok { color: #4cd964; }
+  .health-state.missing { color: #ff6b62; }
+  .health-state.later, .health-state.off { color: var(--ink-2); }
+  .health-fix { color: var(--ink) !important; margin-top: 6px !important; overflow-wrap: anywhere; }
+  .health-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; max-width: 800px; }
+  .health-top b { display: block; font: 650 25px/1.25 var(--display); letter-spacing: -0.028em; }
   .key-group { max-width: 800px; padding: 0 26px; }
   #keys-fold { margin-top: 12px; max-width: 800px; }
   .key { padding: 22px 0; }
@@ -436,8 +564,18 @@
   .kinds input { position: absolute; opacity: 0; }
   .kinds label:has(:checked) { box-shadow: inset 0 0 0 2px #fff; }
   .kinds label:has(:focus-visible) { outline: 3px solid rgba(255, 255, 255, 0.5); outline-offset: 3px; }
-  #note { position: fixed; left: 50%; top: 20px; z-index: 9; transform: translateX(-50%); background: var(--sheet); backdrop-filter: blur(50px) saturate(1.8); color: var(--ink); font-weight: 550; padding: 13px 22px; border-radius: 22px; box-shadow: var(--edge), var(--drop); width: max-content; max-width: min(560px, calc(100vw - 32px)); animation: note 0.6s var(--spring); }
-  @keyframes note { from { opacity: 0; transform: translate(-50%, -30px) scale(0.92); } }
+  #notes { position: fixed; left: 50%; top: 20px; z-index: 9; transform: translateX(-50%); display: grid; gap: 10px; justify-items: center; pointer-events: none; }
+  #notes > * { pointer-events: auto; }
+  #problem { position: relative; width: min(480px, calc(100vw - 32px)); padding: 18px 22px 20px; background: #2a2a2e; color: var(--ink); border-radius: 22px; box-shadow: var(--edge), var(--drop); animation: note 0.6s var(--spring); }
+  #problem b { display: block; padding-right: 36px; font-weight: 600; }
+  #problem p { margin: 6px 0 0; color: var(--ink-2); user-select: text; overflow-wrap: anywhere; }
+  #problem .row { margin-top: 14px; }
+  #problem summary { padding: 12px 0 0; font-size: 14px; color: var(--ink-2); }
+  #problem pre { margin: 12px 0; padding: 12px 14px; max-height: 180px; overflow: auto; background: rgba(0, 0, 0, 0.3); border-radius: 12px; font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  #problem-close { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+  #problem-close:hover { background: var(--fill-2); }
+  #note { background: var(--sheet); backdrop-filter: blur(50px) saturate(1.8); color: var(--ink); font-weight: 550; padding: 13px 22px; border-radius: 22px; box-shadow: var(--edge), var(--drop); width: max-content; max-width: min(560px, calc(100vw - 32px)); animation: note 0.6s var(--spring); }
+  @keyframes note { from { opacity: 0; transform: translateY(-30px) scale(0.92); } }
 
   @media (max-height: 760px) and (min-width: 1000px) {
     #create { --h: clamp(180px, 37vh, 300px); padding: 18px 0; }
@@ -484,7 +622,7 @@
     #go { width: 100%; margin-top: 6px; padding: 13px; }
     #length { display: none; }
     .menu { left: 0 !important; right: 0; width: auto; bottom: 120px; }
-    .videos { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
+    .videos, .goods { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
     .videos.wide, .channels { grid-template-columns: minmax(0, 1fr); }
     .pair, .options { grid-template-columns: 1fr; }
     main > .tabs { overflow-x: auto; scrollbar-width: none; }
@@ -504,6 +642,7 @@
     <i id="pill" hidden></i>
     <a href="#/" data-nav="create" title="Create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Create</span></a>
     <a href="#/videos" data-nav="videos" title="Videos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M10.5 9.5l4 2.5-4 2.5z"/></svg><span>Videos</span></a>
+    <a href="#/store" data-nav="store" title="Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h14l-1 11H6zM9 8.5V7a3 3 0 0 1 6 0v1.5"/></svg><span>Store</span></a>
     <a href="#/voices" data-nav="voices" title="Voices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 9v6M16 4.5v15M20 10v4"/></svg><span>Voices</span></a>
     <a href="#/settings" data-nav="settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg><span>Settings</span></a>
   </nav>
@@ -520,6 +659,7 @@
   <h1>Turn words into video</h1>
   <div class="looks" id="looks" role="radiogroup" aria-label="Look"></div>
   <p id="look-line" aria-live="polite"></p>
+  <a id="more-styles" class="link" href="#/store">More styles</a>
   <div id="desk">
     <div class="composer">
       <div class="heads">
@@ -570,8 +710,23 @@
         <form id="saved-form"><input class="field" id="saved-name" maxlength="80" autocomplete="off" required><button class="btn">Save</button></form>
       </div>
     </div>
-    <div id="from-row" hidden><label for="from">Pictures</label><select id="from" class="field">
-      <option value="stock">Real photos and film, free</option><option value="ai">Made for this video, about 2¢</option></select></div>
+    <section id="topics" aria-label="Suggested topics" hidden>
+      <div class="topics-head">
+        <h2>Suggested topics</h2>
+        <select class="field" id="topics-about" aria-label="Subject"></select>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Kind of topic" id="topics-tabs">
+        <button type="button" role="tab" data-view="rising">Rising now</button>
+        <button type="button" role="tab" data-view="good">Good any time</button>
+        <button type="button" role="tab" data-view="due">Anniversaries</button>
+        <button type="button" role="tab" data-view="ask">Brainstorm with AI</button>
+      </div>
+      <form id="topics-ask" hidden><input class="field" id="topics-mind" maxlength="300" autocomplete="off" aria-label="What you have in mind" placeholder="Bridges, sharks, or leave it empty"><button class="btn main" id="topics-go">Brainstorm</button></form>
+      <div id="topics-list" aria-live="polite"></div>
+      <div class="topics-foot"><p class="quiet" id="topics-note"></p><button class="btn" type="button" id="topics-next" hidden>Show others</button></div>
+    </section>
+    <div id="from-row" hidden><label for="from">Pictures</label><select id="from" class="field"></select></div>
+    <p id="from-cost" class="quiet" aria-live="polite" hidden></p>
     <div id="art-row"><label for="art">Drawn as</label><select id="art" class="field">
       <option value="auto">Whatever suits the subject</option><option value="flat">Flat cartoon</option>
       <option value="watercolour">Watercolour</option><option value="anime">Anime</option><option value="comic">Comic book</option>
@@ -607,6 +762,7 @@
       <a class="btn" id="edit">Edit</a>
       <a class="btn" href="#/">Make another</a>
     </div>
+    <section id="report" class="panel" aria-label="How it was made" hidden></section>
   </div>
   <figure class="screen" id="player"><canvas class="light"></canvas><div class="face"></div></figure>
 </main>
@@ -622,6 +778,12 @@
   <div data-panel="performance" id="performance"></div>
 </main>
 
+<main id="store" hidden>
+  <h1>Store</h1>
+  <div class="store-head"><p class="quiet">Choose which styles are on your home screen. Each one you add is kept in a folder of its own, so the rest of the app stays as it is.</p><button id="add-style" class="btn main" type="button">Add a style</button></div>
+  <div id="store-body"></div>
+</main>
+
 <main id="voices" hidden>
   <h1>Voices</h1>
   <div id="voices-body"></div>
@@ -629,7 +791,7 @@
 
 <main id="settings" hidden>
   <h1>Settings</h1>
-  <div class="tabs"><a href="#/settings" data-tab="channels">Channels</a><a href="#/settings/keys" data-tab="keys">Keys</a><a href="#/settings/spending" data-tab="spending">Spending</a><a href="#/settings/animation" data-tab="animation">Animation</a></div>
+  <div class="tabs"><a href="#/settings" data-tab="channels">Channels</a><a href="#/settings/keys" data-tab="keys">Keys</a><a href="#/settings/spending" data-tab="spending">Spending</a><a href="#/settings/animation" data-tab="animation">Animation</a><a href="#/settings/system" data-tab="system">System</a></div>
   <div data-panel="channels">
     <p class="quiet" style="margin-bottom:22px">Connect once, then post any finished video from its page.</p>
     <div class="channels"><div id="yt" class="channel"></div><div id="fb" class="channel"></div></div>
@@ -641,6 +803,7 @@
     <details id="keys-fold" ><summary>More services</summary><div id="keys-more" class="key-group"></div></details>
   </div>
   <div data-panel="spending" id="spending"></div>
+  <div data-panel="system" id="health"></div>
   <div data-panel="animation">
     <p class="quiet" style="margin-bottom:32px">What plays while a video is being made. You can also switch it as you wait.</p>
     <div class="motion-demo">
@@ -649,6 +812,24 @@
     </div>
   </div>
 </main>
+
+<dialog id="styler" aria-labelledby="styler-title">
+  <h2 id="styler-title">Add a style</h2>
+  <form id="repo-form">
+    <label for="repo">From a GitHub link</label>
+    <div class="line"><input class="field" id="repo" maxlength="400" autocomplete="off" placeholder="https://github.com/name/project" required><button class="btn main" id="repo-go">Add</button></div>
+    <p class="quiet" id="repo-about"></p>
+  </form>
+  <section>
+    <h3>Make one with Claude</h3>
+    <p class="quiet">For a style with its own animation. Claude Code opens on this project with everything below already written. You only press send.</p>
+    <textarea class="field" id="style-wish" rows="3" maxlength="2000" aria-label="What the style should look like" placeholder="Describe the style, or just add a video that has it"></textarea>
+    <div class="row"><label class="btn" id="sample-add"><span>Add a sample video</span><input type="file" id="sample" accept="video/*,.mkv,.gif" hidden></label><a class="btn main" id="style-open">Open Claude Code</a></div>
+    <p class="quiet" id="style-about" role="status"></p>
+    <details><summary>See the prompt</summary><textarea class="field" id="style-prompt" rows="8" readonly aria-label="What Claude is told"></textarea><button class="btn" type="button" id="style-copy">Copy</button></details>
+  </section>
+  <button class="btn" type="button" id="styler-close">Close</button>
+</dialog>
 
 <dialog id="poster" aria-labelledby="poster-title">
   <h2 id="poster-title">Post this video</h2>
@@ -671,7 +852,16 @@
   </form>
   <button class="btn" id="poster-close" type="button">Close</button>
 </dialog>
-<div id="note" role="alert" hidden></div>
+<div id="notes">
+  <section id="problem" role="alert" hidden>
+    <b id="problem-title">That did not work</b>
+    <p id="problem-text"></p>
+    <div class="row" id="problem-settings"><a class="btn" href="#/settings/keys">Open Settings</a></div>
+    <details id="problem-more"><summary>Details</summary><pre id="problem-raw"></pre><button class="btn" type="button" id="problem-copy">Copy</button></details>
+    <button type="button" id="problem-close" aria-label="Close this message" title="Close">&times;</button>
+  </section>
+  <div id="note" role="status" hidden></div>
+</div>
 
 <script src="/app/assets/motion.js"></script>
 <script>
@@ -679,29 +869,44 @@ const $ = (id) => document.getElementById(id);
 const WORDS_PER_SECOND = 3.3;
 // The look, what to say about it, the word that keeps its videos apart from the same script in another look.
 const LOOKS = [
+  ['archive', 'Dark Archive', 'Photocopies, dark sets and words on strings', 'archive'],
   ['documentary', 'Kinetic documentary', 'Fast cuts on the words, for reels', 'documentary'],
-  ['explainer', 'Motion graphics', 'Real pictures with charts, counters and maps', ''],
-  ['kinetic', 'Kinetic', 'Big type that moves with the voice', 'kinetic'],
-  ['storybook', 'Illustrations', 'A drawn scene for every line', 'illustrated'],
-  ['painted', 'Painted', 'Watercolour, painted live', 'painted'],
-  ['cinema', 'Cinematic', 'Film cuts, zooms and grade', 'cinematic'],
-  ['stickman', 'Stick figure', 'A character acts it out', 'stick figure'],
   ['whiteboard', 'Whiteboard', 'Handwriting and drawings', 'whiteboard'],
+  ['painted', 'Painted', 'Watercolour, painted live', 'painted'],
+  ['storybook', 'Illustrations', 'A drawn scene for every line', 'illustrated'],
 ];
+// No longer offered. Videos already made in them keep their name, and can still be edited and made again.
+const RETIRED = { explainer: 'Motion graphics', kinetic: 'Kinetic', cinema: 'Cinematic', stickman: 'Stick figure' };
 const LONG_LOOKS = [
   ['cinematic', 'Cinematic', 'Film grade, grain and a typed title'],
   ['storybook', 'Storybook', 'Handwritten captions and slow fades'],
   ['stickman', 'Stick figure', 'A character acts out the story'],
 ];
-const TAG = / \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary)\)$/;
+const TAG = / \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)(?: · [a-z0-9-]+)?\)$/;
 const plain = (topic) => capital(topic.replace(TAG, ''));
-const lookName = (mode) => LOOKS.find(([id]) => id === mode)?.[1] ?? (mode === 'lore' ? 'Sleep story' : 'Long video');
+// The added styles. Each is a folder under styles/, and is drawn by the look it is built on unless it brings its own animation.
+let styles = [];
+const styleOf = (id) => styles.find((each) => each.id === id);
+const baseOf = (id) => styleOf(id)?.look ?? id;
+async function loadStyles() { styles = (await api('/api/styles').catch(() => ({ styles: [] }))).styles; }
+const everyLook = () => [...LOOKS, ...styles.map((each) => [each.id, each.name, each.about || `Built on ${lookName(each.look)}`, `${LOOKS.find(([id]) => id === each.look)[3]} · ${each.id}`])];
+/** The styles on the home screen: the five that come with the app, until somebody chooses. */
+function homeLooks() {
+  const kept = store.get('home');
+  const list = Array.isArray(kept) ? everyLook().filter(([id]) => kept.includes(id)) : LOOKS;
+  return list.length ? list : LOOKS;
+}
+const atHome = (id) => homeLooks().some(([each]) => each === id);
+const setHome = (id, on) => store.set('home', [...homeLooks().map(([each]) => each).filter((each) => each !== id), ...(on ? [id] : [])]);
+const looksNow = () => long() ? LONG_LOOKS : homeLooks();
+const lookName = (mode) => LOOKS.find(([id]) => id === mode)?.[1] ?? RETIRED[mode] ?? (mode === 'lore' ? 'Sleep story' : 'Long video');
 const MOODS = { calm: ['Calm', 'Slow and soft'], upbeat: ['Upbeat', 'Bright and quick'], tense: ['Tense', 'Low and dark'] };
 const ICON = {
   note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
   draw: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>',
   type: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18L8 6l5 12M4.8 14h6.4M15.5 18l2.7-7 2.8 7M16.5 15.7h3.5"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
+  tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"/></svg>',
 };
 // How loud each voice's sample is, moment by moment, so each one is drawn as it sounds.
@@ -726,7 +931,7 @@ const FAVOURITES = ['rae', 'nova', 'miles', 'onyx'];
 let status = {};
 let format = 'short';
 let tab = 'script';
-const drafts = { script: '', idea: '', sleep: '', title: '' };
+const drafts = { script: '', idea: '', sleep: '', title: '', heading: '' };
 let preset = null;   // the saved set of choices in use
 let stream = null;   // the run being watched
 let current = null;  // the video on screen: { slug, kind, topic, sheet }
@@ -751,8 +956,46 @@ function note(message) {
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => { $('note').hidden = true; }, 7000);
 }
+/** A message a person can act on. Codes, file names and whatever a service sent back are kept for the Copy button. */
+const JARGON = /[{}<>\\]|\b[A-Z]+_[A-Z_]+\b|\bE[A-Z]{5,}\b|Error:|\bcode \d|\bundefined\b|\bnull\b|\b[45]\d\d\b|\.(?:ts|js|json|wav|mp4)\b|https?:|breezematic |\bbeat|\bArray\b|\belement\(s\)|\bschema\b|\bparse|Expected |Invalid input/;
+function plainly(message, making) {
+  if (/CLOUDFLARE|FLUX_API_KEY/.test(message)) return 'This needs a key that can draw pictures. Add one in Settings, then try again.';
+  if (/No AI key is set/.test(message)) return 'This needs an AI key. Add one from Gemini, Claude or OpenAI in Settings, then try again.';
+  if (/GEMINI_API_KEY/.test(message)) return 'This needs a Gemini key. Add one in Settings, then try again.';
+  if (/fetch failed|ENOTFOUND|ETIMEDOUT|ECONNRE|EAI_AGAIN/.test(message)) return 'The internet connection dropped. Check it and try again. Finished steps are kept.';
+  if (/beat contract/.test(message)) return /at least/.test(message) ? 'The script is too short for a video. Write at least four sentences.' : 'The script does not fit a short. Use between 4 and 24 sentences, and keep each one short.';
+  if (/ENOSPC/.test(message)) return 'This computer is out of disk space. Free up a few GB and try again.';
+  if (/\b429\b|quota|rate.?limit|RESOURCE_EXHAUSTED/i.test(message)) return 'One of your AI services says its limit is reached. Wait a few minutes, or until tomorrow on a free plan, then try again.';
+  if (/\b(401|403)\b|API key not valid|invalid.{0,12}key/i.test(message)) return 'One of your AI services did not accept its key. Check your keys in Settings.';
+  if (/\b5\d\d\b|overloaded|unavailable/i.test(message)) return 'One of the AI services is having trouble right now. Try again in a few minutes. Finished steps are kept.';
+  if (message.length < 400 && !JARGON.test(message)) return `${capital(message)}${/[.!?]$/.test(message) ? '' : '.'}`;
+  return making
+    ? 'Something went wrong while making it. Try again: finished steps are kept, so it is quicker. If it happens again, open Details, press Copy and send it to Claude.'
+    : 'Something went wrong. Try again. If it happens again, open Details, press Copy and send it to Claude.';
+}
+/** Stays until it is closed, also after the page is loaded again. */
+function problem(message, title = 'That did not work', making = false, raw = message) {
+  showProblem({ title, text: plainly(message, making), raw: `${raw}\n\n${title}, ${new Date().toLocaleString()}` });
+}
+function showProblem(each) {
+  store.set('problem', each);
+  $('problem-title').textContent = each.title;
+  $('problem-text').textContent = each.text;
+  $('problem-raw').textContent = each.raw;
+  $('problem-more').open = false;
+  $('problem-settings').hidden = !/Settings|key/.test(each.text);
+  $('problem-copy').textContent = 'Copy';
+  $('problem').hidden = false;
+}
+$('problem-close').addEventListener('click', () => { store.set('problem', null); $('problem').hidden = true; });
+$('problem-copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('problem-raw').textContent); } catch { getSelection().selectAllChildren($('problem-raw')); $('problem-copy').textContent = 'Selected, press Ctrl+C'; return; }
+  $('problem-copy').textContent = 'Copied';
+});
 const guard = (work) => async (...args) => {
-  try { await work(...args); } catch (error) { note(error instanceof TypeError ? 'BreezeMatic is not running. Start it again, then reload this page.' : error.message); }
+  try { await work(...args); } catch (error) { error instanceof TypeError && /fetch/i.test(error.message)
+    ? problem('BreezeMatic is not running. Start it again, then reload this page.', undefined, false, String(error))
+    : problem(error.message, undefined, false, `${error.status ? `The app answered ${error.status}: ` : ''}${error.message}`); }
 };
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -766,7 +1009,7 @@ const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /* ---------------------------------------------------------------- screens */
 function show(name, panel) {
-  for (const view of ['create', 'making', 'done', 'videos', 'voices', 'settings']) $(view).hidden = view !== name;
+  for (const view of ['create', 'making', 'done', 'videos', 'store', 'voices', 'settings']) $(view).hidden = view !== name;
   for (const link of document.querySelectorAll('#side a[data-nav]')) {
     const on = link.dataset.nav === name || (name === 'done' && link.dataset.nav === 'videos') || (name === 'making' && link.dataset.nav === 'create');
     on ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current');
@@ -783,6 +1026,8 @@ function show(name, panel) {
   if (name !== 'done') { $('player').querySelector('.face').replaceChildren(); }
   if (name !== 'create') { deck.stop(); hush(); }
   if (name === 'videos') room.calm('#2450a0', '#a04e22', '#155a5e');
+  if (name !== 'store') $('store-body').replaceChildren();
+  if (name === 'store') room.calm('#4a3aa0', '#a03a68', '#1f5a8a');
   if (name === 'voices') room.calm('#14706c', '#b06a1e', '#1f4a9a');
   if (name === 'settings') room.calm('#3d4658', '#2b3550', '#3a3048');
   slide();
@@ -798,9 +1043,10 @@ const route = guard(async () => {
   if (page !== lastPage) scrollTo(0, 0);
   lastPage = page;
   if (page === 'videos') return rest === 'performance' ? showPerformance() : showVideos();
+  if (page === 'store') return showStore();
   if (page === 'voices') return showVoices();
   if (page === 'channels') return showChannels();
-  if (page === 'settings') return ({ keys: showKeys, spending: showSpending, animation: showAnimation }[rest] ?? showChannels)();
+  if (page === 'settings') return ({ keys: showKeys, spending: showSpending, animation: showAnimation, system: showHealth }[rest] ?? showChannels)();
   if (page === 'v' && rest) return showDone(rest);
   if (page === 'again' && rest) return startOver(rest);
   if (page === 'making') {
@@ -1043,20 +1289,16 @@ const deck = {
     this.glide = null;
     this.run();
   },
-  /** Let go at a speed, in cards a second: coasts as far as that carries it, then chooses what it lands on. */
+  /** Let go at a speed, in cards a second: coasts as far as that carries it, and rests on the nearest card. */
   release(speed) {
     this.held = false;
     this.speed = Math.max(-16, Math.min(16, speed));
-    const way = Math.sign(this.speed) || Math.sign(Math.round(this.at) - this.at) || 1;
-    let to = Math.round(this.at + this.speed * 0.5);
-    // A look that needs a key is rolled past, not landed on.
-    while (this.cards[this.wrap(to)].querySelector('input').disabled) to += way;
+    const to = Math.round(this.at + this.speed * 0.5);
     this.to = to;
     const left = to - this.at;
     const time = 3 * left / this.speed;
     this.glide = Math.abs(this.speed) > 0.6 && time > 0.5 && time < 3 ? { left, time, gone: 0 } : null;
-    const input = this.cards[this.wrap(to)].querySelector('input');
-    if (!input.checked) { input.checked = true; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    // Turning is only looking. A look is chosen by clicking it.
     this.run();
   },
   middle() { return this.cards[this.wrap(Math.round(this.at))]; },
@@ -1121,11 +1363,12 @@ const deck = {
 }
 
 const MOTIONS = [
-  ['ascii', 'ASCII', 'Your pictures, typed out in characters as the video is drawn'],
+  ['particles', 'Particles', 'The delete animation backwards: they blow in and come together as your video'],
+  ['ascii', 'ASCII', 'All 0 at the start, the words of your script along the way, all 1 when it is done'],
   ['fluid', 'Fluid', 'The original: colour drifting under glass'],
   ['gallery', 'Gallery', 'Your pictures, one after another'],
 ];
-const motionKind = () => MOTIONS.some(([id]) => id === store.get('motion')) ? store.get('motion') : 'ascii';
+const motionKind = () => MOTIONS.some(([id]) => id === store.get('making')) ? store.get('making') : 'particles';
 const FLUIDS = { kinetic: ['#38f0b0', '#4f7dff', '#c05cff'], cinematic: ['#4f7dff', '#c05cff', '#1f9c8a'], other: ['#ff7a59', '#7c5cff', '#1fb6a6'] };
 
 /**
@@ -1137,8 +1380,8 @@ function animate(host, text, tag = '') {
   const face = host.querySelector('.face');
   const glow = host.id === 'reel' ? room.paint : Motion.light(host.querySelector('.light'));
   const lines = phrases(text);
-  let engine = null, timer = null, images = [], kind = '', done = 0, at = 0;
-  const halt = () => { clearInterval(timer); engine?.stop(); engine = null; face.replaceChildren(); };
+  let engine = null, timer = null, again = null, images = [], kind = '', done = 0, at = 0, said = text;
+  const halt = () => { clearInterval(timer); engine?.stop(); engine = again = null; host.classList.remove('bare'); face.replaceChildren(); };
   const gallery = () => {
     if (images.length === 0) {
       // Nothing to hang yet, so the title waits on the wall a word at a time.
@@ -1161,18 +1404,33 @@ function animate(host, text, tag = '') {
       images[shown].className = 'on';
     }, 130);
   };
+  /** Shows the next picture and then the one after, for as long as there is another. */
+  const cycle = (source, wait) => {
+    again = () => {
+      clearInterval(timer);
+      engine.picture(source());
+      at += 1;
+      if (wait() > 0) timer = setInterval(again, wait());
+    };
+    again();
+    engine.to(done);
+  };
   const ascii = () => {
     const canvas = el('canvas');
     face.replaceChildren(canvas);
-    engine = Motion.glyphs(canvas, { after: glow });
+    engine = Motion.glyphs(canvas, { after: glow, text: said });
     if (!engine) return gallery();
-    const next = () => {
-      engine.picture(images.length ? images[at % images.length] : Motion.words(lines[at % lines.length], shape(host)));
-      at += 1;
-    };
-    next();
-    engine.to({ reveal: images.length ? Math.max(0.12, done) : 1 }, { reveal: 0.5 });
-    timer = setInterval(next, images.length ? 5200 : 1900);
+    cycle(() => images.length ? images[at % images.length] : Motion.words(lines[at % lines.length], shape(host)), () => images.length ? 5200 : 3000);
+  };
+  const particles = () => {
+    const canvas = el('canvas'), tints = FLUIDS[tag] ?? FLUIDS.other;
+    canvas.className = 'swarm';
+    host.append(canvas);
+    host.classList.add('bare');
+    engine = Motion.particles(canvas, { frame: face, field: host.closest('main') });
+    if (!engine) { canvas.remove(); host.classList.remove('bare'); return gallery(); }
+    const card = Motion.poster(text, shape(host), tints);
+    cycle(() => images.length ? images[at % images.length] : card, () => images.length ? 7000 : 0);
   };
   const fluid = () => {
     const canvas = el('canvas', { className: 'dye', width: 256, height: 256 });
@@ -1180,11 +1438,19 @@ function animate(host, text, tag = '') {
     engine = Motion.fluid(canvas, FLUIDS[tag] ?? FLUIDS.other, glow);
     if (!engine) gallery();
   };
-  const play = (name) => { halt(); kind = name; at = 0; ({ ascii, fluid, gallery })[name](); };
+  const play = (name) => { halt(); kind = name; at = 0; ({ particles, ascii, fluid, gallery })[name](); };
   return {
     play,
-    pictures(list) { images = list; if (kind !== 'fluid') play(kind); },
-    progress(value) { done = value; if (kind === 'ascii' && images.length) engine?.to({ reveal: Math.max(0.12, value) }, { reveal: 0.25 }); },
+    /** The pictures found so far, and the words that go with them. */
+    pictures(list, words = '') {
+      images = list;
+      if (words) { said = words; engine?.write?.(words); }
+      if (again) { at = 0; again(); } else if (kind === 'gallery') play(kind);
+    },
+    progress(value, over) {
+      done = value;
+      engine?.to?.(value, over);
+    },
     stop: halt,
   };
 }
@@ -1233,7 +1499,7 @@ function listen(node, source, bars = null) {
   node.classList.add('on');
   sampleBars = bars;
   sample.src = source;
-  sample.play().catch((error) => { if (error.name !== 'AbortError') { hush(); note('That could not be played.'); } });
+  sample.play().catch((error) => { if (error.name !== 'AbortError') { hush(); problem('That could not be played.'); } });
 }
 /** A play button for a voice or a track. Only one plays at a time. */
 function hear(name, source) {
@@ -1256,9 +1522,12 @@ function showCreate() {
   $('tab-sleep').hidden = !long();
   $('write').hidden = locked;
   $('needkey').hidden = !locked;
-  $('title').hidden = !long() || sleep();
-  $('title').value = drafts.title;
-  $('title').placeholder = tab === 'idea' ? 'Title or subject' : 'Title';
+  $('topics').hidden = long() || tab !== 'idea' || locked;
+  if (!$('topics').hidden) loadTopics().catch(() => {});
+  $('title').hidden = sleep();
+  $('title').value = drafts[long() ? 'title' : 'heading'];
+  $('title').maxLength = long() ? 140 : 60;
+  $('title').placeholder = !long() ? 'Title on the video, optional' : tab === 'idea' ? 'Title or subject' : 'Title';
   $('text').value = drafts[tab];
   $('text').maxLength = long() ? 200000 : 8000;
   $('text').placeholder = { script: 'Paste your script', idea: long() ? 'What should it argue? Leave this empty to let it decide' : 'Why octopuses have three hearts', sleep: 'A lighthouse keeper who collects lost letters' }[tab];
@@ -1268,12 +1537,14 @@ function showCreate() {
   $('caption-chip').hidden = sleep();
   $('minutes-chip').hidden = !long() || !writes();
   $('looks').hidden = sleep();
-  $('more').hidden = !long() || sleep();
+  $('more-styles').hidden = long();
+  $('more').querySelector('summary').textContent = long() ? 'More options' : 'Style settings';
   $('checked').hidden = true;
   drawLooks();
+  $('more').hidden = sleep() || choices.look === '';
   drawTracks();
   drawVoices();
-  if (long()) drawOptions();
+  drawOptions();
   measure();
   chips();
   openMenu(null);
@@ -1289,12 +1560,116 @@ for (const each of document.querySelectorAll('[data-format]')) each.addEventList
 });
 for (const name of ['script', 'idea', 'sleep']) $(`tab-${name}`).addEventListener('click', () => { tab = name; showCreate(); });
 
+/**
+ * Topics for a short, strongest first. The numbers are people opening the
+ * Wikipedia article about it: real, free, and about the subject, not videos.
+ */
+const topics = { view: 'rising', shelf: null, now: null, asked: null, from: 0, loading: null, counting: false, thinking: false };
+const readersOf = (count) => count < 1000 ? String(count) : count < 100000 ? `${(count / 1000).toFixed(count < 10000 ? 1 : 0)}k` : count < 1e6 ? `${Math.round(count / 1000)}k` : `${(count / 1e6).toFixed(1)}M`;
+/** Which way it is going, in words, against a usual week. */
+function trend({ week, usual }) {
+  const change = week / Math.max(1, usual) - 1;
+  if (change >= 1) return ['up', `${(change + 1).toFixed(change < 9 ? 1 : 0)}x its usual`];
+  if (change >= 0.08) return ['up', `up ${Math.round(change * 100)}%`];
+  if (change <= -0.08) return ['down', `down ${Math.round(-change * 100)}%`];
+  return ['', 'steady'];
+}
+function spark(days) {
+  const most = Math.max(...days, 1), least = Math.min(...days);
+  const points = days.map((each, i) => `${(i / (days.length - 1) * 64).toFixed(1)},${(17 - (each - least) / Math.max(1, most - least) * 15).toFixed(1)}`).join(' ');
+  const box = el('span', { className: 'spark', ariaHidden: 'true' });
+  box.innerHTML = `<svg viewBox="0 0 64 18"><polyline points="${points}"/></svg>`;
+  return box;
+}
+function ideaCard({ topic, hook, interest, reason }) {
+  const use = el('button', { type: 'button', className: 'use' }, reason ? el('em', { textContent: reason }) : '', el('b', { textContent: topic }), el('span', { textContent: hook }));
+  if (interest) {
+    const [way, words] = trend(interest);
+    use.append(el('small', { className: way }, spark(interest.days), `${readersOf(interest.week)} readers this week`, el('i', { textContent: words })));
+  }
+  use.setAttribute('aria-pressed', String($('text').value === topic));
+  use.addEventListener('click', () => {
+    $('text').value = topic;
+    $('text').dispatchEvent(new Event('input', { bubbles: true }));
+    for (const each of document.querySelectorAll('#topics-list .use')) each.setAttribute('aria-pressed', String(each === use));
+    // The box it went into may be above the top of the screen.
+    if ($('text').getBoundingClientRect().top < 0) $('desk').scrollIntoView({ block: 'start', behavior: Motion.still.matches ? 'auto' : 'smooth' });
+  });
+  return use;
+}
+const SOURCE = 'Readers opened its English Wikipedia page in the last 7 days, compared with a usual week. It shows interest in the subject, not video views.';
+function drawTopics() {
+  const { view, shelf, now, asked } = topics, about = $('topics-about').value, fits = (each) => about === 'any' || each.category === about;
+  const mineFirst = (list) => [...list.filter(fits), ...list.filter((each) => !fits(each))];
+  const power = ({ interest }) => interest.week / Math.max(1, interest.usual);
+  const dated = (each) => / ago on/.test(each.reason ?? '');
+  const lists = {
+    // Only what the numbers say is rising, whatever it is about, then what most people read yesterday.
+    rising: () => {
+      const up = [...(now ?? []), ...(shelf ?? [])].filter((each) => each.interest?.week >= 1000 && power(each) >= 1.2).sort((a, b) => power(b) - power(a)).slice(0, 6);
+      return [...up, ...(now ?? []).filter((each) => !dated(each) && !up.includes(each))];
+    },
+    good: () => (shelf ?? []).filter(fits),
+    due: () => mineFirst((now ?? []).filter(dated)),
+    ask: () => asked ?? [],
+  };
+  const waiting = { rising: topics.counting, good: shelf === null, due: now === null, ask: topics.thinking }[view];
+  const all = lists[view](), shown = 6;
+  if (topics.from >= all.length) topics.from = 0;
+  for (const each of $('topics-tabs').children) each.setAttribute('aria-selected', String(each.dataset.view === view));
+  $('topics-about').hidden = view === 'rising' || view === 'due';
+  $('topics-ask').hidden = view !== 'ask';
+  $('topics-next').hidden = waiting || all.length <= shown;
+  const blank = () => { const each = el('div', { className: 'use blank', ariaHidden: 'true' }); each.append(el('i'), el('i'), el('i')); return each; };
+  $('topics-list').replaceChildren(...(waiting && (all.length === 0 || view === 'ask') ? Array.from({ length: 4 }, blank) : all.slice(topics.from, topics.from + shown).map(ideaCard)));
+  const counted = all.some((each) => each.interest);
+  $('topics-note').textContent = waiting ? { rising: 'Counting how many people are reading about each topic. The first time today can take a minute.', good: '', due: 'Looking up what happened on these days.', ask: 'Thinking. This takes about half a minute.' }[view]
+    : all.length === 0 ? { rising: shelf?.some((each) => each.interest) ? 'Nothing is rising much today. Good any time has plenty.' : 'Wikipedia could not be reached, so there are no numbers just now. Good any time still works.', good: 'None on this subject.', due: 'None to show today.', ask: 'An extra, for when nothing above fits. It costs about 3 to 4 cents each time.' }[view]
+      : `${view === 'ask' ? 'From the AI, so check the facts before you post. ' : ''}${counted ? SOURCE : topics.counting ? 'Counting readers.' : ''}`;
+}
+function loadTopics() {
+  topics.loading ??= (async () => {
+    topics.counting = true;
+    drawTopics();
+    topics.shelf = (await api('/api/topics?quick')).ideas;
+    drawTopics();
+    topics.shelf = (await api('/api/topics')).ideas;
+    topics.counting = false;
+    drawTopics();
+    topics.now = (await api('/api/topics/now').catch(() => ({ ideas: [] }))).ideas;
+    drawTopics();
+  })().catch((error) => { Object.assign(topics, { loading: null, counting: false, now: topics.now ?? [], shelf: topics.shelf ?? [] }); drawTopics(); throw error; });
+  return topics.loading;
+}
+for (const each of $('topics-tabs').children) each.addEventListener('click', () => {
+  topics.view = each.dataset.view;
+  topics.from = 0;
+  drawTopics();
+  each.scrollIntoView({ block: 'nearest', inline: 'center' });
+  if (topics.view === 'ask') $('topics-mind').focus({ preventScroll: true });
+});
+$('topics-next').addEventListener('click', () => { topics.from += 6; drawTopics(); });
+$('topics-about').addEventListener('change', () => { store.set('topics-about', $('topics-about').value); topics.from = 0; drawTopics(); });
+$('topics-ask').addEventListener('submit', guard(async (event) => {
+  event.preventDefault();
+  topics.thinking = $('topics-go').disabled = true;
+  drawTopics();
+  try {
+    const avoid = [...(topics.asked ?? []), ...(topics.now ?? []), ...(topics.shelf ?? [])].map((each) => each.topic).slice(0, 40);
+    topics.asked = (await api('/api/topics/brainstorm', { method: 'POST', json: { about: $('topics-mind').value.trim(), like: '', category: $('topics-about').value, avoid } })).ideas;
+  } finally {
+    topics.thinking = $('topics-go').disabled = false;
+    drawTopics();
+  }
+}));
+
 const wordCount = (text) => text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
 let measuring;
 function measure() {
   const words = wordCount($('text').value);
   const titled = $('title').value.trim() !== '';
   $('go').disabled = !$('needkey').hidden || (!long() || sleep() ? words === 0 : tab === 'idea' ? !titled : !titled || words === 0);
+  $('go').textContent = needsLook() ? 'Choose a style' : 'Create';
   clearTimeout(measuring);
   if (!long()) { $('length').textContent = tab === 'script' && words > 0 ? `About ${duration(words / WORDS_PER_SECOND)}` : ''; return; }
   $('length').textContent = '';
@@ -1325,7 +1700,7 @@ async function check() {
   $('checked').hidden = false;
 }
 $('text').addEventListener('input', () => { drafts[tab] = $('text').value; measure(); });
-$('title').addEventListener('input', () => { drafts.title = $('title').value; measure(); });
+$('title').addEventListener('input', () => { drafts[long() ? 'title' : 'heading'] = $('title').value; measure(); });
 
 /* Voice, sound, captions, length and saved choices: one menu open at a time */
 const MENUS = ['voice', 'music', 'caption', 'minutes', 'saved'];
@@ -1357,33 +1732,46 @@ document.addEventListener('keydown', (event) => {
 });
 
 const picked = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? choices[name];
+/** The look that does the work, which for an added style is the one it is built on. picked('look') is the card itself. */
+const lookNow = () => baseOf(picked('look'));
+// No look is chosen for anybody: it stays empty until one is clicked, or comes with a preset or an earlier video.
 const choices = { look: '', voice: 'rae', music: '' };
-const lookFile = (id) => !long() && id === 'storybook' ? null : `/app/assets/${long() ? 'long' : 'look'}-${id}`;
+const lookOf = { short: '', long: '' };
+const needsLook = () => !sleep() && picked('look') === '';
+const lookFile = (id) => styleOf(id)?.preview ? `/app/styles/${id}/preview` : `/app/assets/${long() ? 'long' : 'look'}-${baseOf(id)}`;
 /** The words under the wheel, which change as each card comes round to the front. */
 function nameLook(index) {
-  const [, name, about] = (long() ? LONG_LOOKS : LOOKS)[index] ?? ['', 'Sleep story', 'One still picture, a slow voice, and rain or wind underneath'];
+  const [, name, about] = looksNow()[index] ?? ['', 'Sleep story', 'One still picture, a slow voice, and rain or wind underneath'];
   const line = $('look-line');
-  if (line.firstChild?.textContent === name) return;
-  line.replaceChildren(el('b', { textContent: name }), el('span', { textContent: about }));
+  const list = looksNow();
+  const ask = index >= 0 && list[index]?.[0] !== picked('look') ? picked('look') ? 'Click it to switch to this style' : 'Click a style to choose it' : '';
+  if (line.firstChild?.textContent === name && line.dataset.ask === ask) return;
+  line.dataset.ask = ask;
+  line.replaceChildren(el('b', { textContent: name }), el('span', { textContent: about }), el('em', { textContent: ask }));
   line.classList.add('swap');
 }
 function showLook() {
   const id = picked('look');
   if (sleep()) nameLook(-1);
-  else nameLook(deck.moving ? deck.wrap(Math.round(deck.at)) : (long() ? LONG_LOOKS : LOOKS).findIndex(([each]) => each === id));
-  deck.choose((long() ? LONG_LOOKS : LOOKS).findIndex(([each]) => each === id));
+  const index = looksNow().findIndex(([each]) => each === id);
+  if (!sleep()) nameLook(deck.moving || index < 0 ? deck.wrap(Math.round(deck.at)) : index);
+  if (index >= 0) deck.choose(index);
   room.follow(() => deck.moving ? null : deck.middle()?.querySelector('video'));
 }
+const chosen = () => { const badge = el('span', { className: 'chosen', ariaHidden: 'true' }); badge.innerHTML = `${ICON.tick}Selected`; return badge; };
 let drawn = '';
 function drawLooks() {
-  const list = long() ? LONG_LOOKS : LOOKS;
-  if (!list.some(([id]) => id === choices.look)) choices.look = list[0][0];
-  const locked = (id) => !long() && id === 'storybook' && !status.canIllustrate;
-  if (locked(choices.look)) choices.look = list[0][0];
+  const list = looksNow();
+  if (!list.some(([id]) => id === choices.look)) choices.look = '';
+  const locked = (id) => !long() && baseOf(id) === 'storybook' && !status.canIllustrate;
+  if (locked(choices.look)) choices.look = '';
   const index = list.findIndex(([id]) => id === choices.look);
   // Kept when nothing about them changed, so the videos do not start again.
-  const key = `${format} ${status.canIllustrate}`;
-  if (drawn === key) { deck.cards[index].querySelector('input').checked = true; return deck.choose(index); }
+  const key = JSON.stringify([format, status.canIllustrate, list, list.map(([id]) => lookFile(id))]);
+  if (drawn === key) {
+    deck.cards.forEach((card, i) => { card.querySelector('input').checked = i === index; });
+    return index < 0 ? undefined : deck.choose(index);
+  }
   drawn = key;
   const cards = list.map(([id, name]) => {
     const art = el('span', { className: 'art' });
@@ -1396,18 +1784,28 @@ function drawLooks() {
       face.append(name, el('small', { textContent: locked(id) ? 'Needs a free key' : 'A drawn scene for every line' }));
       art.append(face);
     }
+    if (!long() && styleOf(id)) art.append(el('span', { className: 'tag', textContent: name }));
     art.append(el('span', { className: 'dim' }));
-    const label = el('label', { title: name }, el('input', { type: 'radio', name: 'look', value: id, checked: id === choices.look, disabled: locked(id) }), art, el('span', { className: 'name', textContent: name }));
+    const label = el('label', { title: name }, el('input', { type: 'radio', name: 'look', value: id, checked: id === choices.look, disabled: locked(id) }), art, el('span', { className: 'name', textContent: name }), chosen());
     label.draggable = false;
-    if (locked(id)) label.addEventListener('click', () => { $('keys-fold').open = true; go('#/settings/keys'); note('Illustrations need a free Cloudflare key. Add it here.'); });
+    // Clicked again after the wheel was turned away from it, it comes back to the front.
+    label.addEventListener('click', () => { if (choices.look === id) showLook(); });
+    if (locked(id)) label.addEventListener('click', () => { $('keys-fold').open = true; go('#/settings/keys'); note('Illustrations need a key that can draw. Cloudflare is free. Add it here.'); });
     return label;
   });
   $('looks').replaceChildren(...cards);
-  deck.fill(cards, index);
+  deck.fill(cards, Math.max(0, index));
 }
-$('looks').addEventListener('input', () => { choices.look = picked('look'); chips(); remember(); showLook(); if (long()) { drawOptions(); measure(); } });
+$('looks').addEventListener('input', () => { choices.look = picked('look'); wear(styleOf(choices.look)); chips(); remember(); showLook(); $('more').hidden = false; drawOptions(); measure(); });
+/** What an added style sets beside its look: the drawing, the music and the size of the captions. */
+function wear(style) {
+  if (long() || !style) return;
+  apply({ music: style.music, caption: style.captionScale, art: style.artStyle });
+  drawTracks();
+}
 $('art').addEventListener('input', remember);
-$('from').addEventListener('input', () => { remember(); chips(); });
+$('from').addEventListener('input', () => { keepShort(picked('look'), { ...shortOptions(), maker: $('from').value }); chips(); drawOptions(); measure(); });
+$('text').addEventListener('input', () => drawMakers());
 
 function drawVoices() {
   const favourites = [...new Set([choices.voice, ...ownVoices().map((each) => each.id), ...FAVOURITES])].slice(0, 6).map(findVoice);
@@ -1462,28 +1860,60 @@ $('track-file').addEventListener('change', guard(async () => {
 }));
 
 /** What was chosen last time is where the next video starts. Short and long are remembered apart. */
-const snapshot = () => ({ ...choices, art: $('art').value, from: $('from').value, volume: $('volume').value, caption: $('caption').value });
+const snapshot = () => ({ ...choices, art: $('art').value, volume: $('volume').value, caption: $('caption').value });
 function remember() {
+  lookOf[format] = choices.look;
   store.set('format', format);
   store.set(`choices-${format}`, snapshot());
 }
 function recall() {
   $('caption').max = 1.6;
-  apply({ volume: -22, caption: 1, ...store.get(`choices-${format}`) ?? (long() ? {} : store.get('choices')) });
+  choices.look = lookOf[format];
+  apply({ volume: -22, caption: 1, ...store.get(`choices-${format}`) ?? (long() ? {} : store.get('choices')), look: lookOf[format] });
 }
 function apply(saved) {
-  if (saved.look && (long() ? LONG_LOOKS : LOOKS).some(([id]) => id === saved.look)) choices.look = saved.look;
+  if (saved.look && (long() ? LONG_LOOKS : everyLook()).some(([id]) => id === saved.look)) {
+    choices.look = saved.look;
+    // A preset or an earlier video brings its style back to the home screen.
+    if (!long() && !atHome(saved.look)) setHome(saved.look, true);
+  }
   if (saved.voice) choices.voice = findVoice(saved.voice).id;
   if (saved.music !== undefined) choices.music = ['', 'none', ...status.moods, ...status.tracks].includes(saved.music) ? saved.music : '';
-  for (const id of ['art', 'from', 'volume', 'caption']) if (saved[id] !== undefined) $(id).value = saved[id];
+  for (const id of ['art', 'volume', 'caption']) if (saved[id] !== undefined) $(id).value = saved[id];
 }
 const badge = (icon, text) => { const span = el('span', { style: 'display:contents' }); span.innerHTML = icon; return [span, text]; };
-const madeForIt = () => !$('from-row').hidden && $('from').value === 'ai';
+/** Every way this look can get its pictures with the keys there are, and what each costs. */
+const MAKERS = { cloudflare: 'Drawn by AI (Cloudflare), free', gemini: 'Drawn by Gemini, about 4¢ each', fal: 'Drawn by fal.ai, about ⅓¢ each' };
+const EACH = { gemini: 0.039, fal: 0.003 };
+function makersOf(look) {
+  const free = status.drawers.includes('cloudflare');
+  return [
+    ...(look === 'storybook' ? [] : free ? [['auto', 'Real ones, and drawn where there are none, free'], ['archives', 'Only real photos and film, free']] : [['auto', 'Real photos and film, free']]),
+    ...status.drawers.map((id) => [id, MAKERS[id]]),
+  ];
+}
+function makerNow(look = lookNow()) {
+  const list = makersOf(look);
+  const { maker } = shortOptions();
+  return list.some(([id]) => id === maker) ? maker : list[0]?.[0];
+}
+function drawMakers() {
+  const look = lookNow();
+  $('from-row').hidden = long() || !(look === 'storybook' || MAKES_SOUNDS.includes(look));
+  $('from-cost').hidden = true;
+  if ($('from-row').hidden) return;
+  $('from').replaceChildren(...makersOf(look).map(([value, textContent]) => el('option', { value, textContent })));
+  $('from').value = makerNow();
+  const each = EACH[$('from').value];
+  if (each === undefined) return;
+  const words = tab === 'script' ? $('text').value.split(/\s+/).filter(Boolean).length : 0;
+  $('from-cost').textContent = `About $${(Math.ceil((words || 90) / 6) * each).toFixed(2)} for ${words ? 'this script' : 'a 30 second video'}, charged to your key.`;
+  $('from-cost').hidden = false;
+}
 function chips() {
-  const look = picked('look');
-  // Illustrated looks draw their own; these three can go either way once there is a fal.ai key.
-  $('from-row').hidden = long() || !status.canGenerateImages || !['documentary', 'explainer', 'cinema'].includes(look);
-  $('art-row').hidden = long() || (look !== 'storybook' && !(look === 'explainer' && (status.canGenerateFree || madeForIt())));
+  const look = lookNow();
+  drawMakers();
+  $('art-row').hidden = long() || look !== 'storybook';
   const voice = findVoice(choices.voice);
   $('voice-chip').replaceChildren(wave(voice.id, 6), voice.name.length > 12 ? `${voice.name.slice(0, 11)}…` : voice.name);
   const music = picked('music');
@@ -1519,17 +1949,20 @@ async function drawSaved() {
   }
   $('saved-name').value = '';
   const { series } = await api('/api/series');
-  $('saved-list').replaceChildren(...(series.length ? series.map((each) => line(each.name, LOOKS.find(([id]) => id === each.settings.mode)?.[1] ?? 'Saved choices', () => usePreset(each), async () => {
+  $('saved-list').replaceChildren(...(series.length ? series.map((each) => line(each.name, each.settings.mode ? lookName(each.settings.mode) : 'Saved choices', () => usePreset(each), async () => {
     if (!confirm(`Delete the preset "${each.name}"? Videos made with it stay.`)) return;
     await api(`/api/series/${each.id}`, { method: 'DELETE' });
     if (preset?.id === each.id) preset = null;
     chips();
     await drawSaved();
-  })) : [el('p', { className: 'quiet', style: 'padding:8px 10px', textContent: 'A preset keeps your look, voice, music and captions together.' })]));
+  })) : [el('p', { className: 'quiet', style: 'padding:8px 10px', textContent: 'A preset keeps your look and its settings, voice, music and captions together.' })]));
 }
 function usePreset(each) {
-  const { mode, character, music, captionScale, artStyle } = each.settings;
+  const { pack, character, music, captionScale, artStyle } = each.settings;
+  const mode = styleOf(pack) ? pack : each.settings.mode;
   preset = each;
+  // Presets saved before there were settings for each look hold these two by themselves.
+  if (everyLook().some(([id]) => id === mode)) keepShort(mode, { ...shortOptions(mode), ...(each.settings.options ?? optionsOf({ ...each.settings, effectStrength: 0 })) });
   apply({ look: mode, voice: character, music, caption: captionScale, art: artStyle });
   remember();
   showCreate();
@@ -1554,7 +1987,7 @@ $('saved-form').addEventListener('submit', guard(async (event) => {
     note('Draft saved.');
   } else {
     const music = picked('music');
-    const { series } = await api('/api/series', { method: 'POST', json: { name, settings: { mode: picked('look'), character: choices.voice, captionScale: Number($('caption').value), artStyle: $('art').value, ...(music === '' ? {} : { music }) } } });
+    const { series } = await api('/api/series', { method: 'POST', json: { name, settings: { ...(needsLook() ? {} : { mode: lookNow(), ...(styleOf(picked('look')) ? { pack: picked('look') } : {}), options: shortOptions() }), character: choices.voice, captionScale: Number($('caption').value), artStyle: $('art').value, ...(music === '' ? {} : { music }) } } });
     preset = series;
     chips();
     note(`Saved as ${name}.`);
@@ -1608,9 +2041,73 @@ function options() {
     ...(status.canGenerateImages ? { pictures: store.get('essay')?.pictures ?? 'ai' } : { pictures: store.get('essay')?.pictures === 'none' ? 'none' : 'stock', stickWorld: 'drawn' }),
   };
 }
+/* What each look for a short offers. A look only lists what it really does. */
+const EFFECT_LABELS = { none: 'None', gradient: 'Gradient', clouds: 'Clouds', fluid: 'Fluid', aurora: 'Aurora', static: 'Static' };
+const MAKES_SOUNDS = ['documentary', 'archive'];
+const SHORT = () => {
+  const look = lookNow();
+  const now = shortOptions();
+  const percent = { min: 10, max: 100, text: (n) => `${n}%` };
+  return [
+    ['Look', [
+      ['effect', 'Background effect', ['none', ...status.effects].map((each) => [each, EFFECT_LABELS[each] ?? capital(each)])],
+      now.effect !== 'none' && ['effectStrength', 'Effect strength', percent],
+      look === 'whiteboard' && ['boardTheme', 'Board', [['light', 'Paper, dark ink'], ['dark', 'Slate, light chalk']]],
+      look === 'whiteboard' && ['boardContent', 'Pictures', [['overlay', 'Laid on top'], ['dissolve', 'Blended into the board']]],
+      look === 'whiteboard' && ['boardImagery', 'Drawings', [['draw', 'Drawn by the pen'], ['dissolve', 'Faded in behind the writing']]],
+      look === 'storybook' && ['subtitles', 'Captions', [['burned', 'Big and outlined'], ['minimal', 'Small, lower down'], ['kinetic', 'Animated type'], ['none', 'Off']]],
+      look === 'storybook' && now.subtitles === 'kinetic' && ['style', 'Type style', status.styles.map((each) => [each.name, each.label])],
+      !['whiteboard', 'storybook'].includes(look) && ['subtitles', 'Captions', [['burned', 'On'], ['none', 'Off']]],
+    ]],
+    ['Pictures', status.canWriteScripts && (look === 'storybook' || MAKES_SOUNDS.includes(look)) ? [
+      look !== 'storybook' && ['auto', 'archives'].includes(makerNow(look)) && ['finder', 'Finding them', [['ai', 'Your AI key, reads the script'], ['device', 'This computer, free']]],
+      ['checker', 'Checking them', [['ai', 'Your AI key, looks at each one'], ['device', look === 'storybook' ? 'Off, free' : 'This computer, free']]],
+    ] : []],
+    ['Sound effects', [
+      ...(MAKES_SOUNDS.includes(look)
+        ? [['sfxAmount', 'Sounds', [['full', 'All of them'], ['big', 'Only the big moments'], ['off', 'None']]]]
+        : status.sfx.cues.map((cue) => [`cue-${cue.id}`, cue.label, onOff])),
+      hasSounds(now) && ['sfxDb', 'Their volume', { min: -12, max: 8, text: (n) => n === 0 ? 'Normal' : `${n > 0 ? '+' : ''}${n} dB` }],
+    ]],
+  ].map(([name, fields]) => [name, fields.filter(Boolean)]).filter(([, fields]) => fields.length > 0);
+};
+const hasSounds = (now) => MAKES_SOUNDS.includes(lookNow()) ? now.sfxAmount !== 'off' : status.sfx.cues.some((cue) => now[`cue-${cue.id}`] === 'on');
+/** Kept for each look apart: static suits one and ruins another. */
+function shortOptions(look = picked('look')) {
+  return {
+    effect: 'none', effectStrength: 50, boardTheme: 'light', boardContent: 'overlay', boardImagery: 'draw', subtitles: 'burned', style: 'highlight', sfxAmount: 'full', sfxDb: 0, maker: 'auto', finder: 'ai', checker: 'ai',
+    ...Object.fromEntries(status.sfx.cues.map((cue) => [`cue-${cue.id}`, status.sfx.defaults.includes(cue.id) ? 'on' : 'off'])),
+    ...styleOf(look)?.options, ...store.get('short-options')?.[look],
+  };
+}
+const keepShort = (look, next) => store.set('short-options', { ...store.get('short-options'), [look]: next });
+/** The settings on screen, as the app's server asks for them. */
+function shortSettings(look) {
+  const now = shortOptions();
+  const on = now.effect !== 'none';
+  return {
+    ...(on ? { effect: now.effect, effectStrength: now.effectStrength / 100 } : { effectStrength: 0 }),
+    ...(look === 'whiteboard' ? { boardTexture: on, boardTheme: now.boardTheme, boardContent: now.boardContent, boardImagery: now.boardImagery } : { subtitles: now.subtitles }),
+    ...(look === 'storybook' ? { panelTexture: on, style: now.style } : {}),
+    ...(MAKES_SOUNDS.includes(look) ? { sfxAmount: now.sfxAmount } : { sfxCues: status.sfx.cues.map((cue) => cue.id).filter((id) => now[`cue-${id}`] === 'on') }),
+    sfxDb: now.sfxDb,
+    ...(look === 'storybook' || MAKES_SOUNDS.includes(look) ? { pictureMaker: makerNow(look), pictureFinder: now.finder, pictureChecker: now.checker } : {}),
+  };
+}
+/** The other way round: the settings a finished video was made with. */
+function optionsOf(meta) {
+  const on = meta.mode === 'whiteboard' ? meta.boardTexture : meta.mode === 'storybook' ? meta.panelTexture : (meta.effectStrength ?? 0) > 0;
+  const known = { boardTheme: meta.boardTheme, boardContent: meta.boardContent, boardImagery: meta.boardImagery, subtitles: meta.subtitles, style: meta.style, sfxAmount: meta.sfxAmount, sfxDb: meta.sfxDb };
+  return {
+    ...Object.fromEntries(Object.entries(known).filter(([, value]) => value !== undefined)),
+    ...(on ? { effect: meta.effect, ...(meta.effectStrength ? { effectStrength: Math.round(meta.effectStrength * 100) } : {}) } : { effect: 'none' }),
+    ...(meta.sfxCues ? Object.fromEntries(status.sfx.cues.map((cue) => [`cue-${cue.id}`, meta.sfxCues.includes(cue.id) ? 'on' : 'off'])) : {}),
+  };
+}
 function drawOptions() {
-  const saved = options();
-  $('more-options').replaceChildren(...ESSAY().flatMap(([name, fields]) => [el('h2', { textContent: name }), el('div', { className: 'options' }, ...fields.map(([key, label, kind]) => {
+  const essay = long();
+  const saved = essay ? options() : shortOptions();
+  $('more-options').replaceChildren(...(essay ? ESSAY() : SHORT()).flatMap(([name, fields]) => [el('h2', { textContent: name }), el('div', { className: 'options' }, ...fields.map(([key, label, kind]) => {
     const list = Array.isArray(kind);
     const input = list
       ? el('select', { className: 'field' }, ...kind.map(([value, text]) => el('option', { value, textContent: text })))
@@ -1620,10 +2117,10 @@ function drawOptions() {
     input.addEventListener('input', () => {
       const value = list ? input.value : Number(input.value);
       if (!list) read.textContent = kind.text(value);
-      const next = { ...options(), [key]: value };
+      const next = { ...(essay ? options() : shortOptions()), [key]: value };
       // Military history is acted out by the stick figure, with plain titles, unless changed afterwards.
       if (key === 'niche' && value === 'war') { next.typewriter = 'off'; choices.look = 'stickman'; drawLooks(); showLook(); remember(); }
-      store.set('essay', next);
+      if (essay) store.set('essay', next); else keepShort(picked('look'), next);
       if (list) { drawOptions(); $('more-options').querySelector(`[data-key="${key}"]`)?.focus(); }
       measure();
     });
@@ -1656,9 +2153,11 @@ function begin(run) {
   go('#/making');
 }
 function shortBody(text) {
-  const look = picked('look');
-  const title = titleFrom(text);
-  const suffix = LOOKS.find(([id]) => id === look)[3];
+  const card = picked('look');
+  const look = lookNow();
+  const heading = $('title').value.trim();
+  const title = heading || titleFrom(text);
+  const suffix = everyLook().find(([id]) => id === card)[3];
   const music = picked('music');
   const hindi = /[\u0900-\u097f]/.test(text);
   const extra = preset?.settings.mode === look ? preset.settings : {};
@@ -1667,18 +2166,14 @@ function shortBody(text) {
     // The same words in another look are another video, not a replacement.
     topic: suffix === '' ? title : `${title} (${suffix})`,
     ...(tab === 'script' ? { script: text, keepAll: true } : text.length > title.length ? { brief: text.slice(0, 2000) } : preset?.brief ? { brief: preset.brief } : {}),
-    mode: look,
+    mode: look, ...(styleOf(card) ? { pack: card } : {}),
     ...reader(choices.voice),
     ...(hindi ? { language: 'hi', ttsProvider: 'gemini' } : {}),
-    ...(look === 'explainer' ? { imageSource: status.canGenerateFree ? 'ai-free' : 'stock' } : {}),
-    // Type on moving colour. A picture behind it only muddied the words.
-    ...(look === 'kinetic' ? { imagery: 'off', effect: 'aurora' } : {}),
-    ...(look === 'cinema' ? { effect: 'gradient', imageSource: status.canFetchFootage ? 'mix' : status.canGenerateFree ? 'ai-free' : 'stock' } : {}),
-    ...(look === 'whiteboard' || look === 'documentary' ? { imageSource: 'stock' } : {}),
-    ...(madeForIt() ? { imageSource: 'ai' } : {}),
-    ...(look === 'stickman' ? { stickWorld: 'drawn' } : {}),
+    ...(['whiteboard', 'documentary', 'archive'].includes(look) ? { imageSource: 'stock' } : {}),
+    title: heading,
+    ...shortSettings(look),
     ...($('art-row').hidden ? {} : { artStyle: $('art').value }),
-    ...(preset ? { series: preset.id, ...(extra.tone ? { tone: extra.tone } : {}), ...(extra.subtitles ? { subtitles: extra.subtitles } : {}), ...(extra.sfxCues ? { sfxCues: extra.sfxCues } : {}) } : {}),
+    ...(preset ? { series: preset.id, ...(extra.tone ? { tone: extra.tone } : {}) } : {}),
     ...(music === '' ? {} : { music }),
     ...(music === 'none' ? {} : { musicLufs: Number($('volume').value) }),
     captionScale: Number($('caption').value),
@@ -1702,6 +2197,12 @@ function essayBody(text) {
   };
 }
 $('go').addEventListener('click', guard(async () => {
+  if (needsLook()) {
+    scrollTo({ top: 0, behavior: Motion.still.matches ? 'auto' : 'smooth' });
+    $('looks').classList.add('ask');
+    setTimeout(() => $('looks').classList.remove('ask'), 1000);
+    return note('Choose a style first. Click the one you want.');
+  }
   const text = $('text').value.trim();
   if (/[\u0900-\u097f]/.test(text) && !status.canUseGemini) return note('Reading Hindi aloud needs a free Gemini key. Add one in Settings.');
   remember();
@@ -1733,11 +2234,11 @@ function timeLeft(ms) {
   if (minutes < 60) return `About ${Math.round(minutes)} minutes left`;
   return `About ${(Math.round(minutes / 6) / 10).toFixed(1).replace('.0', '')} hours left`;
 }
-let making = null;
+let making = null, landing = false;
 for (const [id, name] of MOTIONS) {
   const choose = el('button', { type: 'button', role: 'tab', textContent: name });
   choose.dataset.motion = id;
-  choose.addEventListener('click', () => { store.set('motion', id); playMaking(); });
+  choose.addEventListener('click', () => { store.set('making', id); playMaking(); });
   $('motions').append(choose);
 }
 function playMaking() {
@@ -1776,14 +2277,17 @@ function watch(run, quietly = false) {
   };
   left('');
 
+  let shown = 0;
   const reel = async () => {
     // A long video keeps its pictures in its project, a short in its lines.
     const beats = run.kind === 'book' ? (await api(`/api/edit/${run.slug}`)).project.scene.plates : (await api(`/api/pictures/${run.slug}`)).beats;
     const files = [...new Set(beats.map((beat) => beat.file).filter((file) => file && !/\.(mp4|webm|mov)$/.test(file)))];
     const images = (await Promise.allSettled(files.map((file) => picture(`/images/${file}`)))).flatMap((each) => each.value ?? []);
-    if (images.length && watching === run.id) making.pictures(images);
+    if (images.length > shown && watching === run.id) { shown = images.length; making.pictures(images, beats.map((beat) => beat.text ?? '').join(' ')); }
   };
-  const end = () => { stream?.close(); stream = null; left(''); working(); drawRecent(); };
+  // They are found one at a time, so it looks again now and then.
+  const looking = setInterval(() => { if (!document.hidden && !$('making').hidden && run.kind !== 'lore') reel().catch(() => {}); }, 6000);
+  const end = () => { clearInterval(looking); stream?.close(); stream = null; left(''); working(); drawRecent(); };
 
   stream = new EventSource(`/api/runs/${run.id}/events`);
   if (quietly) working(); else open();
@@ -1803,7 +2307,7 @@ function watch(run, quietly = false) {
   stream.onmessage = (message) => {
     const event = JSON.parse(message.data);
     if (event.type === 'stage' && STEPS[event.stage]) {
-      $('step').textContent = event.stage === 'plan' && !['', 'kinetic', 'cinematic', 'documentary'].includes(tag) ? 'Sketching the scenes' : STEPS[event.stage];
+      $('step').textContent = event.stage === 'plan' && !['', 'kinetic', 'cinematic', 'documentary', 'archive'].includes(tag) ? 'Sketching the scenes' : STEPS[event.stage];
       if (event.stage === 'render' && run.kind !== 'lore') reel().catch(() => {});
     } else if (event.type === 'eta') {
       set(event.done * 100);
@@ -1812,13 +2316,18 @@ function watch(run, quietly = false) {
       end();
       set(100);
       $('step').textContent = 'Done';
-      if (!$('making').hidden) go(`#/v/${run.slug}`);
-      else note(`${plain(run.topic)} is ready.`);
-      follow().catch(() => {});
+      // Long enough for the last of it to land.
+      landing = true;
+      setTimeout(() => {
+        landing = false;
+        if (!$('making').hidden && watching === run.id) go(`#/v/${run.slug}`);
+        else note(`${plain(run.topic)} is ready.`);
+        follow().catch(() => {});
+      }, $('making').hidden || Motion.still.matches || !['particles', 'ascii'].includes(motionKind()) ? 0 : 2600);
     } else if (event.type === 'error') {
       end();
       const stopped = event.message.startsWith('stopped');
-      if (!stopped) note(friendly(event.message));
+      if (!stopped) problem(event.message, `${plain(run.topic)} was not finished`, true, event.detail ?? event.message);
       if (!$('making').hidden) go('#/');
       follow().catch(() => {});
     }
@@ -1836,14 +2345,7 @@ async function follow() {
   if (run && stream === null) watch(run, true);
 }
 // Started in another window, or from the command line, it still shows up here.
-setInterval(() => { if (stream === null && !document.hidden) follow().catch(() => {}); }, 3000);
-function friendly(message) {
-  if (/CLOUDFLARE|FLUX_API_KEY/.test(message)) return 'This look needs a key to draw its pictures. Add one in Settings, then try again.';
-  if (/No AI key is set/.test(message)) return 'This needs an AI key. Add one from Gemini, Claude or OpenAI in Settings, then try again.';
-  if (/GEMINI_API_KEY/.test(message)) return 'This needs a Gemini key. Add one in Settings, then try again.';
-  if (/fetch failed|ENOTFOUND|ETIMEDOUT|ECONNRE/.test(message)) return 'The internet connection dropped. Check it and try again. Finished steps are kept.';
-  return `The video could not be finished: ${message}`;
-}
+setInterval(() => { if (stream === null && !landing && !document.hidden) follow().catch(() => {}); }, 3000);
 
 /* ------------------------------------------------------------------- done */
 async function showDone(slug) {
@@ -1879,13 +2381,47 @@ async function showDone(slug) {
   $('download').hidden = !work.hasVideo;
   $('download').href = videoUrl(work);
   $('download').download = `${slug}.mp4`;
-  $('subtitles').hidden = !work.hasVideo || work.kind !== 'documentary';
+  $('subtitles').hidden = !work.hasVideo || !['documentary', 'archive'].includes(work.kind);
   $('subtitles').href = `/api/subtitles/${slug}`;
   $('subtitles').download = `${slug}.srt`;
   $('post').hidden = !work.hasVideo;
   $('finish').hidden = work.hasVideo || !short;
   $('edit').hidden = short ? !work.hasVideo : !work.hasProject;
   $('edit').href = `/editor?slug=${slug}&v=${short ? 'short' : 'essay'}`;
+  $('report').hidden = true;
+  const { report } = await api(`/api/report/${slug}`).catch(() => ({ report: null }));
+  if (current === work && work.hasVideo && report) drawReport(report);
+}
+const REPORT_STEPS = {
+  script: 'Script', voice: 'Voice', align: 'Word timing', plan: 'Pictures and edit', render: 'Drawing the video', mix: 'Sound',
+  essay: 'Script', pictures: 'Pictures', cutouts: 'Cut-outs', edit: 'Edit', saga: 'Story', still: 'Picture', bed: 'Background sound', assemble: 'Putting it together',
+};
+const took = (ms) => ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(Math.round(ms / 1000) / 60)} min ${Math.round(ms / 1000) % 60} s`;
+/** How long it took and where the time went. */
+function drawReport(report) {
+  const steps = report.steps.filter((step) => step.ms >= 500);
+  const some = (n, one) => n > 0 ? `${n} ${one}${n === 1 ? '' : 's'}` : '';
+  const facts = [some(report.words ?? 0, 'word'), some(report.photos ?? 0, 'picture'), some(report.clips ?? 0, 'film clip'), report.bytes ? `${(report.bytes / 1e6).toFixed(1)} MB` : ''].filter(Boolean);
+  const bars = (rows) => {
+    const most = Math.max(...rows.map(([, value]) => value)) || 1;
+    return el('dl', {}, ...rows.flatMap(([name, value, text]) => {
+      const bar = el('i');
+      bar.style.width = value > 0 ? `${Math.max(2, (value / most) * 100)}%` : '0';
+      return [el('dt', { textContent: name }), el('dd', {}, el('span', { className: 'track' }, bar), el('span', { textContent: text }))];
+    }));
+  };
+  const spent = report.spending ?? [];
+  const cents = (value) => value === 0 ? 'Free' : value < 0.0001 ? 'under $0.0001' : `$${value.toFixed(value < 0.1 ? 4 : 2)}`;
+  $('report').replaceChildren(
+    ...(report.notes ?? []).map((textContent) => el('p', { className: 'notice', textContent })),
+    el('details', {},
+      el('summary', { textContent: `${report.kind === 'produce' ? 'Updated' : 'Made'} in ${took(report.totalMs)} · ${report.usd > 0 ? `${cents(report.usd)} spent` : 'nothing spent'}` }),
+      el('h2', { textContent: 'Time' }),
+      bars(steps.map((step) => [REPORT_STEPS[step.id] ?? capital(step.id), step.ms, took(step.ms)])),
+      el('h2', { textContent: 'Spending' }),
+      spent.length ? bars(spent.map((each) => [each.purpose, each.usd, cents(each.usd)])) : el('p', { className: 'quiet', textContent: report.usd > 0 ? `${cents(report.usd)} in all. This video was made before the parts were kept apart.` : 'Nothing. Everything was free, or made before and used again.' }),
+      el('p', { className: 'quiet facts', textContent: facts.join(' · ') })));
+  $('report').hidden = false;
 }
 /** A short's script and settings, back on the first page to change and make again. */
 async function startOver(slug) {
@@ -1893,9 +2429,12 @@ async function startOver(slug) {
   format = 'short';
   tab = 'script';
   drafts.script = sheet.script.fullText;
+  drafts.heading = sheet.meta.title ?? '';
+  const look = styleOf(sheet.meta.pack) ? sheet.meta.pack : sheet.meta.mode;
+  if (everyLook().some(([id]) => id === look)) keepShort(look, { ...shortOptions(look), ...optionsOf(sheet.meta) });
   const track = (sheet.music?.trackPath ?? '').split('/').pop();
   apply({
-    look: sheet.meta.mode, voice: sheet.voice?.character, art: sheet.meta.artStyle,
+    look, voice: sheet.voice?.character, art: sheet.meta.artStyle,
     caption: sheet.meta.captionScale, volume: sheet.music?.levelLufs,
     ...(status.tracks.includes(track) ? { music: track } : {}),
   });
@@ -1908,29 +2447,104 @@ $('finish').addEventListener('click', remake);
 
 /* ----------------------------------------------------------------- videos */
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`;
+const HOLD_MS = 1500;
+/**
+ * Held down, the video breaks into particles from where it is pressed. Let go
+ * early and they come back together. Holding is the confirmation.
+ */
+function holdToDelete(box, frame, remove, work) {
+  let ash = null, canvas = null, raf = 0, last = 0, gone = 0, held = false, sent = false;
+  const label = remove.querySelector('span');
+  const say = (text) => { label.textContent = text; };
+  const clear = () => { cancelAnimationFrame(raf); raf = 0; ash?.stop(); ash = null; canvas?.remove(); canvas = null; gone = 0; sent = false; box.classList.remove('going'); box.style.removeProperty('--gone'); say('Hold to delete'); };
+  const begin = (event) => {
+    const at = frame.getBoundingClientRect(), outer = box.getBoundingClientRect(), ratio = Math.min(devicePixelRatio || 1, 2);
+    const shot = el('canvas', { width: Math.round(at.width * ratio), height: Math.round(at.height * ratio) });
+    const pen = shot.getContext('2d');
+    pen.beginPath(); pen.roundRect(0, 0, shot.width, shot.height, 20 * ratio); pen.clip();
+    pen.fillStyle = '#1c1c1f'; pen.fillRect(0, 0, shot.width, shot.height);
+    const video = frame.querySelector('video');
+    if (video?.readyState > 1) {
+      video.pause();
+      const fit = Math.max(shot.width / video.videoWidth, shot.height / video.videoHeight), w = video.videoWidth * fit, h = video.videoHeight * fit;
+      pen.drawImage(video, (shot.width - w) / 2, (shot.height - h) / 2, w, h);
+    }
+    // Room for them to fly, but never past the edge of the page, which would make it scroll sideways.
+    const room = { left: Math.min(110, at.left), top: 190, right: Math.max(0, Math.min(150, document.documentElement.clientWidth - at.right)), bottom: 50 };
+    canvas = el('canvas', { className: 'ash', width: Math.round((at.width + room.left + room.right) * ratio), height: Math.round((at.height + room.top + room.bottom) * ratio) });
+    Object.assign(canvas.style, { left: `${at.left - outer.left - room.left}px`, top: `${at.top - outer.top - room.top}px`, width: `${at.width + room.left + room.right}px`, height: `${at.height + room.top + room.bottom}px` });
+    box.append(canvas);
+    const from = event?.clientX ? { x: (event.clientX - at.left) / at.width, y: (event.clientY - at.top) / at.height } : { x: 0.5, y: 0.85 };
+    ash = Motion.still.matches ? null : Motion.vanish(canvas, shot, { x: room.left, y: room.top }, from);
+    if (!ash) { canvas.remove(); canvas = null; }
+    else ash.draw(0);
+    box.classList.toggle('plain', !ash);
+    box.classList.add('going');
+    last = performance.now();
+    raf = requestAnimationFrame(step);
+  };
+  const step = (now) => {
+    const passed = Math.min(60, now - last);
+    last = now;
+    gone = Math.max(0, Math.min(1, gone + (held || sent ? passed / HOLD_MS : -passed / (HOLD_MS * 0.5))));
+    ash?.draw(gone);
+    box.style.setProperty('--gone', gone);
+    if (gone === 1) { raf = 0; sent = true; return void finish(); }
+    if (gone === 0 && !held) return clear();
+    raf = requestAnimationFrame(step);
+  };
+  const finish = guard(async () => {
+    try {
+      const { failed } = await api('/api/works/delete', { method: 'POST', json: { slugs: [work.slug] } });
+      if (failed.length > 0) throw new Error(`Could not delete it: ${failed[0].reason}`);
+    } catch (error) {
+      // Still there, so it comes back together.
+      held = sent = false; last = performance.now(); raf = requestAnimationFrame(step);
+      throw error;
+    }
+    closeGap(box, clear);
+    await Promise.all([refreshLatest(), drawRecent()]);
+  });
+  const press = (event) => { if (held || sent) return; held = true; say('Keep holding'); if (!raf) begin(event); };
+  const release = () => { if (!held) return; held = false; if (!sent) say('Hold to delete'); };
+  remove.addEventListener('pointerdown', (event) => { if (event.button !== 0) return; remove.setPointerCapture(event.pointerId); press(event); });
+  for (const each of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) remove.addEventListener(each, release);
+  remove.addEventListener('keydown', (event) => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); if (!event.repeat) press(); } });
+  remove.addEventListener('keyup', (event) => { if (event.key === ' ' || event.key === 'Enter') release(); });
+  remove.addEventListener('contextmenu', (event) => event.preventDefault());
+}
+/** The others glide into the place it left. */
+function closeGap(box, clear) {
+  const shelf = box.closest('.shelf'), others = [...document.querySelectorAll('#list .video, #list h2')].filter((each) => each !== box);
+  const before = new Map(others.map((each) => [each, each.getBoundingClientRect()]));
+  clear();
+  box.remove();
+  if (shelf && !shelf.querySelector('.video')) shelf.remove();
+  if (Motion.still.matches) return;
+  for (const [each, was] of before) {
+    const now = each.getBoundingClientRect(), x = was.left - now.left, y = was.top - now.top;
+    if (each.isConnected && (x || y)) each.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 620, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  }
+}
 function card(work) {
-  const title = plain(work.topic);
+  const title = plain(work.topic), href = `#/v/${work.slug}`;
   const frame = el('div', { className: 'frame' });
-  const link = el('a', { href: `#/v/${work.slug}` }, frame, el('b', { textContent: title }));
-  if (work.hasVideo && work.durationMs) frame.append(el('span', { className: 'time', textContent: clock(work.durationMs) }));
+  const box = el('div', { className: isLong(work) ? 'video wide' : 'video' }, frame);
   if (work.hasVideo) {
     const video = el('video', { src: videoUrl(work), preload: 'metadata', muted: true, loop: true, playsInline: true, tabIndex: -1 });
     // A still from the middle: openings are often a blank page or half a title.
     const still = () => { video.currentTime = video.duration * 0.42; };
     video.addEventListener('loadedmetadata', still);
-    link.addEventListener('mouseenter', () => { video.currentTime = 0; video.play().catch(() => {}); });
-    link.addEventListener('mouseleave', () => { video.pause(); still(); });
-    frame.prepend(video);
+    frame.addEventListener('mouseenter', () => { if (box.classList.contains('going')) return; video.currentTime = 0; video.play().catch(() => {}); });
+    frame.addEventListener('mouseleave', () => { if (box.classList.contains('going')) return; video.pause(); still(); });
+    frame.append(video);
+    if (work.durationMs) frame.append(el('span', { className: 'time', textContent: clock(work.durationMs) }));
   } else frame.append(el('div', { className: 'unfinished', textContent: 'Not finished' }));
-  const box = el('div', { className: isLong(work) ? 'video wide' : 'video' }, link);
-  const remove = el('button', { type: 'button', className: 'link', textContent: 'Delete', ariaLabel: `Delete ${title}` });
-  remove.addEventListener('click', guard(async () => {
-    if (!confirm(`Delete "${title}"? This cannot be undone.`)) return;
-    const { failed } = await api('/api/works/delete', { method: 'POST', json: { slugs: [work.slug] } });
-    if (failed.length > 0) throw new Error(`Could not delete it: ${failed[0].reason}`);
-    await Promise.all([showVideos(), drawRecent()]);
-  }));
-  box.append(el('div', { className: 'foot' }, el('span', { className: 'quiet', textContent: lookName(work.kind) }), remove));
+  const remove = el('button', { type: 'button', className: 'hold', ariaLabel: `Hold to delete ${title}` }, el('span', { textContent: 'Hold to delete' }));
+  // The whole picture opens it too; only the buttons are in the keyboard's way.
+  frame.append(el('a', { className: 'cover', href, tabIndex: -1, ariaHidden: 'true' }), el('div', { className: 'acts' }, el('a', { href, textContent: 'Open', ariaLabel: `Open ${title}` }), remove));
+  box.append(el('a', { className: 'name', href }, el('b', { textContent: title })), el('span', { className: 'quiet', textContent: lookName(work.kind) }));
+  holdToDelete(box, frame, remove, work);
   return box;
 }
 async function showVideos() {
@@ -1940,6 +2554,15 @@ async function showVideos() {
   const shelf = (name, list, wide) => list.length === 0 ? [] : [el('section', { className: 'shelf' }, el('h2', { textContent: name }), el('div', { className: wide ? 'videos wide' : 'videos' }, ...list.map(card)))];
   $('list').replaceChildren(...shelf('Short', works.filter((work) => !isLong(work)), false), ...shelf('Long', works.filter(isLong), true));
   show('videos', 'library');
+  drawLatest(newest);
+}
+async function refreshLatest() {
+  const { works } = await api('/api/works');
+  $('empty').hidden = works.length > 0;
+  const newest = works.find((work) => work.hasVideo);
+  if (!newest || $('latest').getAttribute('href') !== `#/v/${newest.slug}`) drawLatest(newest);
+}
+function drawLatest(newest) {
   $('latest').hidden = !newest;
   if (!newest) return;
   const video = el('video', { src: videoUrl(newest), muted: true, loop: true, playsInline: true, autoplay: !Motion.still.matches, tabIndex: -1 });
@@ -2123,7 +2746,7 @@ function recorder(passages, saved) {
     if (recording) return recording.stop();
     let sound;
     try { sound = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
-    catch { return note('The microphone was not allowed. Allow it in the browser, or use a recording you already have.'); }
+    catch { return problem('The microphone was not allowed. Allow it in the browser, or use a recording you already have.'); }
     const chunks = [];
     const room = new AudioContext();
     const ear = room.createAnalyser();
@@ -2196,27 +2819,64 @@ async function showSpending(data) {
 
 /* -------------------------------------------------------------- animation */
 let demo = null;
+/** Everything a copy of the app needs, and what to do about whatever is not there. */
+const HEALTH = {
+  groups: {
+    needed: ['Needed to make videos', 'Without one of these a video cannot be finished.'],
+    downloads: ['Downloaded by the app', 'These arrive by themselves the first time a video needs them, so the first one takes longer.'],
+    optional: ['Optional', 'Videos work without these. Each one adds something.'],
+  },
+  states: { ok: ['Ready', 'M5 12.5l4.5 4.5L19 7.5'], missing: ['Missing', 'M7 7l10 10M17 7L7 17'], later: ['Not yet', 'M12 5v10M7.5 11L12 15.5 16.5 11M6 19h12'], off: ['Not set up', 'M6 12h12'] },
+};
+async function showHealth() {
+  show('settings', 'system');
+  if (!$('health').firstChild) $('health').replaceChildren(el('p', { className: 'quiet', textContent: 'Checking this computer' }));
+  const { ready, groups } = await api('/api/health');
+  const again = el('button', { type: 'button', className: 'btn', textContent: 'Check again' });
+  again.addEventListener('click', guard(async () => { again.disabled = true; again.textContent = 'Checking'; try { await showHealth(); } finally { again.disabled = false; again.textContent = 'Check again'; } }));
+  const line = (item) => {
+    const [word, path] = HEALTH.states[item.state];
+    const state = el('span', { className: `health-state ${item.state}` });
+    state.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+    state.append(word);
+    const words = el('div', {}, el('b', { textContent: item.label }), el('p', { className: 'quiet', textContent: item.detail }));
+    if (item.fix) {
+      const fix = el('p', { className: 'health-fix', textContent: `${item.fix} ` });
+      if (item.link) fix.append(el('a', item.link.startsWith('#') ? { href: item.link, textContent: 'Open' } : { href: item.link, target: '_blank', rel: 'noopener', textContent: 'Get it' }));
+      words.append(fix);
+    }
+    return el('div', { className: 'key-line' }, words, state);
+  };
+  const missing = groups.find((group) => group.id === 'needed').items.filter((item) => item.state !== 'ok').length;
+  $('health').replaceChildren(
+    el('div', { className: 'health-top' }, el('div', {}, el('b', { textContent: ready ? 'Everything needed is here' : `${missing} thing${missing === 1 ? '' : 's'} to fix` }), el('span', { className: 'quiet', textContent: ready ? 'This computer can make videos.' : 'Fix what is marked Missing, then check again.' })), again),
+    ...groups.flatMap((group) => [el('h2', { textContent: HEALTH.groups[group.id][0] }), el('p', { className: 'quiet', textContent: HEALTH.groups[group.id][1] }), el('div', { className: 'key-group' }, ...group.items.map(line))]));
+}
 async function showAnimation() {
   show('settings', 'animation');
   demo?.stop();
-  demo = animate($('demo'), 'Turn words into video');
-  const draw = () => {
-    demo.play(motionKind());
-    $('kinds').replaceChildren(...MOTIONS.map(([id, name, about]) => el('label', {}, el('input', { type: 'radio', name: 'motion', value: id, checked: id === motionKind() }), el('b', { textContent: name }), about)));
+  const here = demo = animate($('demo'), 'Turn words into video');
+  let images = [], step = null;
+  const play = () => {
+    const kind = motionKind();
+    clearInterval(step);
+    here.progress(0);
+    // Particles come together once and stay. The others go round a pretend render.
+    here.pictures(kind === 'particles' ? images.slice(0, 1) : images);
+    here.play(kind);
+    if (kind === 'particles') return here.progress(1, 3);
+    let at = 0;
+    step = setInterval(() => {
+      if (here !== demo || $('settings').hidden || $('demo').offsetParent === null) return clearInterval(step);
+      here.progress(Math.min(1, at / 45));
+      at = at > 62 ? 0 : at + 1;
+    }, 300);
   };
-  draw();
-  $('kinds').oninput = () => { store.set('motion', document.querySelector('input[name="motion"]:checked').value); demo.play(motionKind()); };
-  const here = demo;
-  const images = await Promise.all(['explainer', 'painted', 'stickman'].map((id) => picture(`/app/assets/look-${id}.jpg`)));
-  // A pretend render, going round, so the choice can be seen without making a video.
-  let at = 0;
-  const step = setInterval(() => {
-    if (here !== demo || $('settings').hidden || $('demo').offsetParent === null) return clearInterval(step);
-    at += 1;
-    if (at === 8) here.pictures(images);
-    here.progress(Math.min(1, Math.max(0, (at - 8) / 45)));
-    if (at > 70) at = 8;
-  }, 300);
+  $('kinds').replaceChildren(...MOTIONS.map(([id, name, about]) => el('label', {}, el('input', { type: 'radio', name: 'motion', value: id, checked: id === motionKind() }), el('b', { textContent: name }), about)));
+  // A click rather than a change, so choosing the same one again plays it again.
+  $('kinds').onclick = (event) => { if (event.target.matches('input')) { store.set('making', event.target.value); play(); } };
+  images = await Promise.all(['explainer', 'painted', 'stickman'].map((id) => picture(`/app/assets/look-${id}.jpg`)));
+  if (here === demo) play();
 }
 
 /* --------------------------------------------------------------- channels */
@@ -2293,6 +2953,138 @@ async function showChannels() {
   $('signout').hidden = !status.account;
   show('settings', 'channels');
 }
+
+/* ------------------------------------------------------------------ store */
+async function showStore() {
+  await loadStyles();
+  show('store');
+  drawStore();
+}
+function drawStore() {
+  const card = ([id, name, about]) => {
+    const style = styleOf(id);
+    const home = atHome(id);
+    const base = style?.look ?? id;
+    const file = style?.preview ? `/app/styles/${id}/preview` : `/app/assets/look-${base}`;
+    const video = el('video', { src: `${file}.mp4`, poster: `${file}.jpg`, muted: true, loop: true, playsInline: true, autoplay: !Motion.still.matches, preload: 'metadata', tabIndex: -1 });
+    const turn = button(home ? 'On home screen' : 'Add to home screen', async () => {
+      if (home && homeLooks().length === 1) return note('Keep at least one style on your home screen.');
+      setHome(id, !home);
+      drawStore();
+      $('store-body').querySelector(`[data-style="${id}"] .btn`)?.focus();
+    }, !home);
+    turn.setAttribute('aria-pressed', String(home));
+    turn.setAttribute('aria-label', `${name}, on home screen`);
+    if (home) turn.insertAdjacentHTML('afterbegin', ICON.tick);
+    const row = el('div', { className: 'row' }, turn);
+    if (style) {
+      const drop = el('button', { type: 'button', className: 'link', textContent: 'Delete', ariaLabel: `Delete ${name}` });
+      drop.addEventListener('click', guard(async () => {
+        if (!confirm(`Delete ${name}? Its folder, styles/${id}, is removed from this computer. Videos made with it stay.`)) return;
+        await api(`/api/styles/${id}`, { method: 'DELETE' });
+        if (home) setHome(id, false);
+        if (lookOf.short === id) lookOf.short = '';
+        if (choices.look === id) choices.look = '';
+        await loadStyles();
+        drawStore();
+      }));
+      row.append(drop);
+    }
+    const facts = style && [`Built on ${lookName(style.look)}`, style.animated && 'its own animation', style.author && `by ${style.author}`, style.license].filter(Boolean).join(', ');
+    const from = style?.source && el('a', { className: 'link', href: style.source, target: '_blank', rel: 'noopener noreferrer', textContent: 'Where it is from' });
+    const item = el('article', { className: 'good' }, el('div', { className: 'frame' }, video), el('h3', { textContent: name }), el('p', { className: 'quiet', textContent: about }),
+      ...(facts && about !== facts ? [el('p', { className: 'quiet', textContent: facts })] : []), ...(from ? [el('p', {}, from)] : []), row);
+    item.dataset.style = id;
+    return item;
+  };
+  const shelf = (title, list, empty) => el('section', { className: 'shelf' }, el('h2', { textContent: title }), list.length ? el('div', { className: 'goods' }, ...list.map(card)) : el('p', { className: 'quiet', textContent: empty }));
+  const all = everyLook();
+  $('store-body').replaceChildren(
+    shelf('Added', all.filter(([id]) => styleOf(id)), 'Nothing yet. Add one from a GitHub link, or make one with Claude.'),
+    shelf('Comes with the app', all.filter(([id]) => !styleOf(id)), ''));
+}
+
+/* ------------------------------------------------------------ adding a style */
+let claude = null;      // which Claude Code this computer can open
+let sampleFile = '';    // the sample video, where Claude can find it
+/** The message, and the button that opens Claude Code with it. The folder and the words go in the link; the app itself sends nothing. */
+function drawPrompt() {
+  const repo = $('repo').value.trim();
+  const wish = $('style-wish').value.trim();
+  const study = [sampleFile && `this sample video: ${sampleFile} (use ffmpeg to look at its frames)`, repo && `this repository: ${repo}`].filter(Boolean).join(' and ');
+  const prompt = [
+    'Make a new video style for this BreezeMatic project.',
+    wish && `What I want: ${wish}`,
+    study && `Study ${study}. Look at the colours, type, pacing, camera, transitions, captions and sounds.`,
+    !wish && !study && 'Ask me first what it should look like.',
+    "Build it as one new folder in styles/, as styles/README.md explains: style.json, Look.tsx for its own animation, and a short preview.mp4 with preview.jpg. Change nothing outside that folder, so the rest of the project stays as it is. It then shows up in the app's Store by itself.",
+    "If you use somebody else's code, check its licence first and name it in style.json.",
+    'Make a test video, check it, and show me before you finish.',
+  ].filter(Boolean).join('\n\n');
+  $('style-prompt').value = prompt;
+  const open = $('style-open');
+  const q = encodeURIComponent(prompt), folder = encodeURIComponent(status.folder);
+  open.textContent = claude ? 'Open Claude Code' : 'Get the Claude app';
+  open.href = claude === 'app' ? `claude://code/new?q=${q}&folder=${folder}` : claude === 'terminal' ? `claude-cli://open?q=${q}&cwd=${folder}` : 'https://claude.com/download';
+  open.target = claude ? '' : '_blank';
+  open.rel = 'noopener';
+}
+$('add-style').addEventListener('click', () => {
+  $('repo-about').textContent = status.canWriteScripts
+    ? 'A BreezeMatic style is added free. Any other project is read by your AI key, for less than a cent, and matched to the closest look here. Its own animation does not come with it.'
+    : 'A BreezeMatic style is added free. Any other project needs an AI key in Settings to convert it, or Claude, below.';
+  $('style-about').textContent = '';
+  drawPrompt();
+  $('styler').showModal();
+  api('/api/claude').then((here) => {
+    claude = here.claude;
+    if (claude === null) $('style-about').textContent = 'Claude Code was not found on this computer. Install the Claude app, then open this window again.';
+    drawPrompt();
+  }).catch(() => {});
+});
+for (const id of ['repo', 'style-wish']) $(id).addEventListener('input', drawPrompt);
+$('sample').addEventListener('change', async () => {
+  const file = $('sample').files[0];
+  $('sample').value = '';
+  if (!file) return;
+  const label = $('sample-add').querySelector('span');
+  label.textContent = 'Adding';
+  $('style-about').textContent = '';
+  try {
+    sampleFile = (await api(`/api/styles/sample?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file })).file;
+    $('style-about').textContent = `${file.name} is added. Claude will study it.`;
+  } catch (error) { $('style-about').textContent = plainly(error.message); }
+  label.textContent = sampleFile ? 'Change the video' : 'Add a sample video';
+  drawPrompt();
+});
+$('style-open').addEventListener('click', () => {
+  if (claude) $('style-about').textContent = claude === 'app' ? 'Claude is opening. Allow the folder when it asks, then press send. The style shows up here when it is done.' : 'Claude Code is opening in a terminal. Press Enter to send. The style shows up here when it is done.';
+});
+// A style made in Claude Code is here when somebody comes back from it.
+addEventListener('focus', guard(async () => {
+  if ($('store').hidden) return;
+  const before = JSON.stringify(styles);
+  await loadStyles();
+  if (JSON.stringify(styles) !== before) drawStore();
+}));
+$('style-copy').addEventListener('click', guard(async () => { await navigator.clipboard.writeText($('style-prompt').value); $('style-copy').textContent = 'Copied'; setTimeout(() => { $('style-copy').textContent = 'Copy'; }, 2000); }));
+$('styler-close').addEventListener('click', () => $('styler').close());
+$('repo-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('repo-go').disabled = true;
+  $('repo-about').textContent = 'Reading the project';
+  try {
+    const { style, converted, left } = await api('/api/styles/repo', { method: 'POST', json: { link: $('repo').value.trim() } });
+    $('styler').close();
+    $('repo').value = '';
+    await loadStyles();
+    setHome(style.id, true);
+    if (!$('store').hidden) drawStore();
+    note(`${style.name} is added and is on your home screen${converted ? `, built on ${lookName(style.look)}` : ''}.${left ? ' It also has its own animation, which is a program, so it was not downloaded. styles/README.md says how to add it.' : ''}`);
+  } catch (error) {
+    $('repo-about').textContent = plainly(error.message);
+  } finally { $('repo-go').disabled = false; }
+});
 
 /* ---------------------------------------------------------------- posting */
 let posting = 'youtube';
@@ -2417,8 +3209,11 @@ async function showKeys() {
 }
 $('signout').addEventListener('click', guard(async () => { await api('/api/auth/signout', { method: 'POST', json: {} }); location.href = '/'; }));
 
+if (store.get('problem')?.raw) showProblem(store.get('problem'));
 guard(async () => {
   status = await api('/api/status');
+  $('topics-about').replaceChildren(...status.topicCategories.map(({ id, label }) => new Option(label, id, false, id === store.get('topics-about'))));
+  await loadStyles();
   await loadOwnVoices().catch(() => {});
   format = store.get('format') === 'long' ? 'long' : 'short';
   recall();

@@ -28,6 +28,7 @@ import sharp from 'sharp';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { AUDIO, PLAN, ROOT, assetDirs, beatSheetPath, dirs, env, workDir, hasModel } from '../config.js';
 import { readJson, writeJsonAtomic } from '../json.js';
 import { log } from '../log.js';
@@ -61,6 +62,8 @@ import {
   type BoardTheme,
   type RenderMode,
   type SubtitleMode,
+  type SfxAmount,
+  SFX_AMOUNTS,
   type SfxCue,
   type ArtStyle,
 } from '../schema.js';
@@ -101,7 +104,8 @@ import { mixVideo } from '../stages/mix.js';
 import { behind } from '../stages/stamp.js';
 import { chooseTrack, listTracks } from '../stages/music.js';
 import { MOOD_NAMES, generateScore, isMood } from '../stages/score.js';
-import { canDrawPanels } from '../stages/storybook.js';
+import { PICTURE_BRAINS, PICTURE_MAKERS, type Engines } from '../engines.js';
+import { canDrawPanels, drawers } from '../stages/storybook.js';
 import { AMBIENCE_LABELS, AMBIENCE_NAMES } from '../stages/ambience.js';
 import { SAGA_WORDS_PER_MINUTE } from '../stages/saga.js';
 import { loadSfxLibrary, resolveCue } from '../sfx.js';
@@ -154,8 +158,15 @@ import {
   useAsMain,
 } from '../stages/speedcopy.js';
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
+import { brainstorm, examples, shelf } from '../ideas.js';
+import { interestIn, popularNow, strength, type Interest } from '../interest.js';
+import { SAMPLES_DIR, claudeHere, sampleName } from './claude.js';
+import { addStyleFromRepo } from './addstyle.js';
+import { STYLES_DIR, StyleError, getStyle, listStyles, removeStyle } from './styles.js';
 import { deleteSeries, idFor, listSeries, putSeries } from './series.js';
 import { isConfigured as supabaseConfigured, resetSupabase, SupabaseNotConfiguredError } from '../supabase/client.js';
+import { checkHealth } from './health.js';
+import { readReport } from './report.js';
 import { KeyError, exportKeys, isKeyName, keyLabel, keyStates, parseKeysFile, recogniseKey, saveKeys } from '../keys.js';
 import { forgetRests } from '../providers/model.js';
 import { turnedDown } from '../providers/keycheck.js';
@@ -535,6 +546,9 @@ route('GET', /^\/api\/status$/, async (_req, res) => {
     tracks: listTracks().map((track) => track.name),
     moods: MOOD_NAMES,
     canIllustrate: canDrawPanels(),
+    /** Who can draw pictures with the keys there are. */
+    drawers: drawers(),
+    folder: dirs.root,
     tones: TONES.map((tone) => ({ id: tone.id, label: tone.label, blurb: tone.blurb })),
     defaultTone: DEFAULT_TONE,
     musicFades: { in: MUSIC_FADE_IN_MS, out: MUSIC_FADE_OUT_MS, max: MUSIC_FADE_MAX_MS },
@@ -725,6 +739,17 @@ function requireLocal(req: http.IncomingMessage): void {
     throw new HttpError(403, 'keys can only be changed from the computer the app runs on');
   }
 }
+
+/** How long a finished video took, and what is in it. Null for one made before this was kept. */
+route('GET', /^\/api\/report\/[a-z0-9-]+$/, async (_req, res, url) => {
+  sendJson(res, 200, { report: readReport(requireSlug(url.pathname.split('/')[3] ?? '')) });
+});
+
+/** What this copy of the app has, and what it still needs. */
+route('GET', /^\/api\/health$/, async (req, res) => {
+  requireLocal(req);
+  sendJson(res, 200, await checkHealth());
+});
 
 route('GET', /^\/api\/keys$/, async (req, res) => {
   requireLocal(req);
@@ -1198,6 +1223,71 @@ route('POST', /^\/api\/series$/, async (req, res) => {
   }
 });
 
+/** The added styles, each a folder under styles/. */
+route('GET', /^\/api\/styles$/, async (_req, res) => {
+  sendJson(res, 200, { styles: listStyles() });
+});
+
+route('DELETE', /^\/api\/styles\/[a-z0-9-]+$/, async (_req, res, url) => {
+  const id = url.pathname.split('/')[3] ?? '';
+  // The video being made, or one waiting, may be drawn from this folder.
+  if (activeRun() !== undefined) throw new HttpError(409, 'a video is being made. Delete the style when it is done');
+  if (getStyle(id) === null || !removeStyle(id)) throw new HttpError(404, 'that style is not here any more');
+  sendJson(res, 200, { deleted: id });
+});
+
+route('GET', /^\/app\/styles\/[a-z0-9-]+\/preview\.(jpg|mp4)$/, async (req, res, url) => {
+  const [, , , id = '', name = ''] = url.pathname.split('/');
+  const file = path.join(STYLES_DIR, id, name);
+  if (name.endsWith('.mp4')) return sendVideo(req, res, file);
+  sendFile(res, file, 'image/jpeg');
+});
+
+/** Which Claude Code this computer can open, for the button that makes a style with it. */
+route('GET', /^\/api\/claude$/, async (req, res) => {
+  requireLocal(req);
+  sendJson(res, 200, { claude: await claudeHere() });
+});
+
+/** The video a new style should look like, kept where Claude Code can open it. */
+route('POST', /^\/api\/styles\/sample$/, async (req, res, url) => {
+  requireLocal(req);
+  const name = sampleName(url.searchParams.get('name') ?? '');
+  if (name === null) throw new HttpError(400, 'choose a video file, such as an MP4');
+  fs.mkdirSync(SAMPLES_DIR, { recursive: true });
+  const file = path.join(SAMPLES_DIR, name);
+  const part = `${file}.${process.pid}.part`;
+  let total = 0;
+  try {
+    await pipeline(req, async function* (source: AsyncIterable<Buffer>) {
+      for await (const chunk of source) {
+        total += chunk.length;
+        if (total > 500_000_000) throw new HttpError(413, 'that video is larger than 500 MB. Choose a shorter one');
+        yield chunk;
+      }
+    }, fs.createWriteStream(part));
+    if (total === 0) throw new HttpError(400, 'that file is empty');
+    fs.renameSync(part, file);
+  } finally {
+    fs.rmSync(part, { force: true });
+  }
+  sendJson(res, 200, { file });
+});
+
+/** A style out of a GitHub repository: its own style file, or what the AI key makes of it. */
+route('POST', /^\/api\/styles\/repo$/, async (req, res) => {
+  const body = (await readBody(req)) as Record<string, unknown>;
+  if (typeof body['link'] !== 'string' || body['link'].length > 400) throw new HttpError(400, 'paste a link to a GitHub repository');
+  // The spending record keeps one name at a time, and a video being made has it.
+  if (activeRun() !== undefined) throw new HttpError(409, 'a video is being made. Add the style when it is done');
+  try {
+    sendJson(res, 200, await addStyleFromRepo(body['link']));
+  } catch (error) {
+    if (error instanceof StyleError) throw new HttpError(400, error.message);
+    throw error;
+  }
+});
+
 route('DELETE', /^\/api\/series\/[a-z0-9-]+$/, async (_req, res, url) => {
   const id = url.pathname.split('/')[3] ?? '';
   if (!deleteSeries(id)) throw new HttpError(404, `no preset "${id}"`);
@@ -1284,6 +1374,38 @@ route('POST', /^\/api\/topics$/, async (req, res) => {
   // and the useful part is always at the front of it.
   const hint = typeof body.hint === 'string' ? body.hint.slice(0, 200) : '';
   sendJson(res, 200, await suggestTopics(count, avoid, category, hint));
+});
+
+/** Each idea with how many people are reading about it, the strongest first. */
+async function withInterest<T extends { article: string }>(ideas: readonly T[], quick = false): Promise<(T & { interest: Interest | null })[]> {
+  const readers = await interestIn(ideas.map((each) => each.article), { quiet: quick || activeRun() !== undefined });
+  return ideas.map((each) => ({ ...each, interest: readers.get(each.article) ?? null })).sort((a, b) => strength(b.interest) - strength(a.interest));
+}
+
+/** The ideas that come with the app: free, and there without a connection, though then without numbers. `?quick` does not wait to count. */
+route('GET', /^\/api\/topics$/, async (_req, res, url) => {
+  sendJson(res, 200, { ideas: await withInterest(shelf(), url.searchParams.has('quick')) });
+});
+
+/** What is in the air today and would make a short. Empty without a key or a connection. */
+route('GET', /^\/api\/topics\/now$/, async (_req, res) => {
+  if (await isLockedOut()) throw new HttpError(401, 'sign in to continue');
+  const ideas = await popularNow({ quiet: activeRun() !== undefined || !hasModel(), subjects: CATEGORY_IDS.filter((id) => id !== 'any'), examples: examples('physics') }).catch((error: unknown) => {
+    log.warn(`topics: nothing from today (${(error as Error).message})`);
+    return [];
+  });
+  sendJson(res, 200, { ideas: await withInterest(ideas) });
+});
+
+/** New ideas from the writing model, about what the person has in mind or in the direction of one they liked. */
+route('POST', /^\/api\/topics\/brainstorm$/, async (req, res) => {
+  if (await isLockedOut()) throw new HttpError(401, 'sign in to continue');
+  const body = (await readBody(req)) as Record<string, unknown>;
+  const words = (value: unknown, most: number): string => typeof value === 'string' ? value.trim().slice(0, most) : '';
+  const category = words(body['category'], 40);
+  const avoid = Array.isArray(body['avoid']) ? body['avoid'].filter((each): each is string => typeof each === 'string').slice(-40).map((each) => each.slice(0, 140)) : [];
+  const ideas = await brainstorm({ count: 6, category: CATEGORY_IDS.includes(category) ? category : 'any', about: words(body['about'], 300), like: words(body['like'], 140), avoid });
+  sendJson(res, 200, { ideas: await withInterest(ideas) });
 });
 
 /**
@@ -1418,6 +1540,10 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
   const series = body['series'];
   if (series !== undefined && series !== null && typeof series !== 'string') {
     throw new HttpError(400, 'series must be a string or null');
+  }
+  const pack = body['pack'];
+  if (pack !== undefined && (typeof pack !== 'string' || getStyle(pack)?.look !== body['mode'])) {
+    throw new HttpError(400, 'that style is not in the Store any more. Choose another one');
   }
   const artStyle = body['artStyle'];
   if (artStyle !== undefined && !(ART_STYLES as readonly string[]).includes(artStyle as string)) {
@@ -1606,8 +1732,19 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
    * anyway. It is only honoured when the limit is set to ask; a limit set to
    * stop is a limit.
    */
+  const one = <T extends string>(name: string, all: readonly T[]): T | undefined => {
+    const value = body[name];
+    if (value !== undefined && !(all as readonly unknown[]).includes(value)) throw new HttpError(400, `${name} must be one of ${all.join(' | ')}`);
+    return value as T | undefined;
+  };
+  const maker = one('pictureMaker', PICTURE_MAKERS);
+  const finder = one('pictureFinder', PICTURE_BRAINS);
+  const checker = one('pictureChecker', PICTURE_BRAINS);
+  const engines: Partial<Engines> = { ...(maker ? { maker } : {}), ...(finder ? { finder } : {}), ...(checker ? { checker } : {}) };
   const estimate = estimateRun({
     kind: kind as string,
+    ...(maker === undefined ? {} : { maker }),
+    ...(typeof script === 'string' && script.trim() !== '' ? { beats: Math.ceil(script.split(/\s+/).filter(Boolean).length / 6) } : {}),
     ...(typeof minutes === 'number' ? { minutes } : {}),
     ...(generatedStill === true ? { generatedStill: true } : {}),
     ...(mode !== undefined ? { mode: mode as string } : {}),
@@ -1681,6 +1818,8 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
     ...(ttsProvider !== undefined ? { ttsProvider: ttsProvider as string } : {}),
     ...(subtitles !== undefined ? { subtitles: subtitles as SubtitleMode } : {}),
     ...(sfxCuesIn !== undefined ? { sfxCues: [...new Set(sfxCuesIn as SfxCue[])] } : {}),
+    ...((SFX_AMOUNTS as readonly unknown[]).includes(body['sfxAmount']) ? { sfxAmount: body['sfxAmount'] as SfxAmount } : {}),
+    ...(typeof body['sfxDb'] === 'number' && Number.isFinite(body['sfxDb']) ? { sfxDb: Math.max(-18, Math.min(12, Math.round(body['sfxDb']))) } : {}),
     ...(typeof panelTexture === 'boolean' ? { panelTexture } : {}),
     ...(typeof cloneVoice === 'string' && cloneVoice !== '' ? { cloneVoice } : {}),
     ...(typeof elevenVoice === 'string' && elevenVoice !== '' ? { elevenVoice } : {}),
@@ -1688,6 +1827,7 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
     ...(typeof bed === 'string' ? { bed } : {}),
     ...(typeof generatedStill === 'boolean' ? { generatedStill } : {}),
     ...(artStyle !== undefined ? { artStyle: artStyle as ArtStyle } : {}),
+    ...(typeof pack === 'string' ? { pack } : {}),
     ...(body['stickWorld'] === 'ai' || body['stickWorld'] === 'drawn' ? { stickWorld: body['stickWorld'] as string } : {}),
     ...(body['niche'] === 'war' || body['niche'] === 'books' ? { niche: body['niche'] as string } : {}),
     ...(typeof body['typewriter'] === 'boolean' ? { typewriter: body['typewriter'] } : {}),
@@ -1714,6 +1854,7 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
     ...(imagery !== undefined ? { imagery: imagery as ImageryMode } : {}),
     ...(imageSource !== undefined ? { imageSource: imageSource as ImageSource } : {}),
     ...(imageCount !== undefined ? { imageCount: imageCount as number } : {}),
+    engines,
     ...(style !== undefined ? { style: style as StyleName } : {}),
     variant: (variant as number | undefined) ?? 0,
     force: body['force'] === true,
@@ -1821,7 +1962,7 @@ route('GET', /^\/api\/stills\/[a-z0-9-]+\/[a-z0-9.-]+$/, async (_req, res, url) 
   sendFile(res, path.join(workDir(slug), 'stills', file), 'image/png');
 });
 
-/** The captions of a documentary reel, for uploading beside it. */
+/** The captions of a reel, for uploading beside it. */
 route('GET', /^\/api\/subtitles\/[a-z0-9-]+$/, async (_req, res, url) => {
   sendFile(res, path.join(dirs.out, `${requireSlug(url.pathname.split('/')[3] ?? '')}.srt`), 'application/x-subrip; charset=utf-8');
 });
@@ -1889,7 +2030,7 @@ function setPicture(slug: string, beatId: string, image: Choice | null): void {
       ...beat,
       background: { ...beat.background, image },
       // A reel's cut-out and crop were measured on the picture this replaces.
-      ...(beat.shot == null ? {} : { shot: { ...beat.shot, move: beat.shot.move === 'cutout' ? 'photo' as const : beat.shot.move, cutout: null, subject: null, hud: false } }),
+      ...(beat.shot == null ? {} : { shot: { ...beat.shot, move: beat.shot.move === 'cutout' ? 'photo' as const : beat.shot.move === 'clipping' ? 'copy' as const : beat.shot.move, cutout: null, subject: null, hud: false, level: undefined } }),
     } : beat)),
   });
   writeJsonAtomic(beatSheetPath(slug), next);

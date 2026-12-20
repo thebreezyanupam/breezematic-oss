@@ -6,6 +6,8 @@ import type { BeatSheet } from '../../schema.js';
 import { HAND_FONT_FAMILY } from '../font.js';
 import { PAPER } from './engine.js';
 import { PaintedCanvas } from './PaintedCanvas.js';
+import { Atmosphere } from '../Atmosphere.js';
+import { TitleCard } from '../TitleCard.js';
 
 /**
  * The painted mode: a storybook that paints itself while it is read.
@@ -129,7 +131,7 @@ const PaintedBeat: React.FC<{
   );
 };
 
-export const PaintedVideo: React.FC<{ sheet: BeatSheet }> = ({ sheet }) => {
+export const PaintedVideo: React.FC<{ sheet: BeatSheet; fontFamily: string }> = ({ sheet, fontFamily }) => {
   const { fps } = useVideoConfig();
   const total = Math.round((sheet.meta.durationMs / 1000) * fps);
   return (
@@ -145,8 +147,10 @@ export const PaintedVideo: React.FC<{ sheet: BeatSheet }> = ({ sheet }) => {
           </Sequence>
         );
       })}
+      <Atmosphere sheet={sheet} />
       <Grain />
       <Vignette />
+      <TitleCard sheet={sheet} fontFamily={fontFamily} />
     </AbsoluteFill>
   );
 };

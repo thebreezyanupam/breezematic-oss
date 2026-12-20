@@ -324,7 +324,7 @@ function cells() {
   if (plates.length) return plates.map((plate) => ({ startMs: plate.startMs, endMs: plate.endMs, file: plate.file }));
   return (stickman.length ? stickman : lines).map(({ startMs, endMs }) => ({ startMs, endMs, file: null }));
 }
-const PICTURED = ['explainer', 'cinema', 'storybook', 'documentary'];
+const PICTURED = ['explainer', 'cinema', 'storybook', 'documentary', 'archive'];
 const hasPictures = () => long ? doc.scene.plates.length > 0 : PICTURED.includes(doc.meta.mode);
 const isClip = (file) => /\.(mp4|webm|mov)$/i.test(file ?? '');
 
@@ -1071,7 +1071,7 @@ function drawSound() {
   const counts = {};
   for (const cue of long ? doc.audio.cues : doc.sfx) { const kind = long ? cue.kind : cue.cue; counts[kind] = (counts[kind] ?? 0) + 1; }
   // A reel's effects are part of its cut, so they are not switched one by one.
-  const kinds = look() === 'documentary' ? [] : Object.keys(CUES).filter((kind) => counts[kind]);
+  const kinds = ['documentary', 'archive'].includes(look()) ? [] : Object.keys(CUES).filter((kind) => counts[kind]);
   const off = new Set(long ? doc.audio.cuesOff ?? [] : Object.keys(CUES).filter((kind) => !doc.meta.sfxCues.includes(kind)));
   return [
     part('Music', el('div', {}, rows)),
@@ -1273,7 +1273,7 @@ function lost(title, why) {
       tracks = [...status.moods, ...status.tracks];
       choices = (await api(`/api/pictures/${slug}`).catch(() => ({ choices: [] }))).choices;
       mixedFor = behind === 'sound' ? null : soundKey();
-      $('title').textContent = capital(doc.meta.topic.replace(/ \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary)\)$/, ''));
+      $('title').textContent = capital(doc.meta.topic.replace(/ \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)(?: · [a-z0-9-]+)?\)$/, ''));
     }
     document.title = `${$('title').textContent}, editor`;
     $('back').href = `/app#/v/${slug}`;

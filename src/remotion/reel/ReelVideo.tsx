@@ -3,6 +3,8 @@ import { REEL, REEL_FADE_MS, REEL_SILENCE_MS, type ReelTransition } from '../../
 import { beatRng } from '../../rng.js';
 import type { BeatSheet } from '../../schema.js';
 import { Grain } from '../Grain.js';
+import { Atmosphere } from '../Atmosphere.js';
+import { TitleCard } from '../TitleCard.js';
 import { DISPLAY_FONT_FAMILY, LABEL_FONT_FAMILY } from '../font.js';
 import { easeInOut, easeOut, msToFrame, ramp } from '../explainer/theme.js';
 import { OVERLAP, framings } from './camera.js';
@@ -217,6 +219,7 @@ export const ReelVideo: React.FC<{ sheet: BeatSheet; fontFamily: string }> = ({ 
             </Sequence>
           );
         })}
+        <Atmosphere sheet={sheet} />
         {/* Over every shot, so words stay still and sharp while the pictures move under them. */}
         {sheet.meta.subtitles === 'none' ? null : sheet.beats.map((beat, index) =>
           beat.shot == null ? null : (
@@ -227,11 +230,12 @@ export const ReelVideo: React.FC<{ sheet: BeatSheet; fontFamily: string }> = ({ 
         )}
         {drop === null ? null : (
           <Sequence from={titleFrom} durationInFrames={Math.max(1, titleTo - titleFrom)} name="title">
-            <Title title={drop.title} label={drop.label} seed={seed} />
+            <Title title={sheet.meta.title || drop.title} label={drop.label} seed={seed} />
           </Sequence>
         )}
       </AbsoluteFill>
       {blocks > 0 && active !== null ? <Blocks amount={blocks} after={frame >= active.frame} seed={active.seed} /> : null}
+      <TitleCard sheet={sheet} fontFamily={fontFamily} />
       <Grain opacity={0.13} />
       {fade > 0 ? <AbsoluteFill style={{ backgroundColor: '#000000', opacity: fade }} /> : null}
     </AbsoluteFill>

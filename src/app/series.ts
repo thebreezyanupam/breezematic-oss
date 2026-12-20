@@ -56,6 +56,8 @@ export const seriesSchema = z
     settings: z
       .object({
         mode: z.enum(RENDER_MODES).optional(),
+        /** An added style, by its folder under styles/. `mode` is then the look it is built on. */
+        pack: z.string().max(64).optional(),
         imagery: z.enum(IMAGERY_MODES).optional(),
         imageSource: z.enum(IMAGE_SOURCES).optional(),
         effect: z.enum(EFFECT_NAMES).optional(),
@@ -71,6 +73,8 @@ export const seriesSchema = z
         panelTexture: z.boolean().optional(),
         tone: z.string().max(40).optional(),
         music: z.string().max(200).optional(),
+        /** The look's own settings on the Create page: its effect, its sounds, its captions. */
+        options: z.record(z.string().max(40), z.union([z.string().max(40), z.number()])).optional(),
       })
       .strict()
       .default({}),

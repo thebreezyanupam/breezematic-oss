@@ -157,11 +157,13 @@ export const Storybook: React.FC<{
   captionScale: number;
   /** The shader field to lay over the panel, or null to leave it clean. */
   effect: EffectName | null;
+  /** How much of it shows, 0 to 1. 0 is the amount each effect has always had. */
+  strength: number;
   /** The panel after this one, brought in over the tail so it lands on the cut. */
   next?: NextPanel | null;
   /** The face the caption is drawn in, decided by the video's language. */
   fontFamily?: string;
-}> = ({ beat, seed, durationInFrames, subtitles, captionScale, effect, next, fontFamily }) => {
+}> = ({ beat, seed, durationInFrames, subtitles, captionScale, effect, strength, next, fontFamily }) => {
   const frame = useCurrentFrame();
   const progress = durationInFrames <= 1 ? 0 : frame / (durationInFrames - 1);
 
@@ -259,7 +261,7 @@ export const Storybook: React.FC<{
           style={{
             position: 'absolute',
             inset: 0,
-            opacity: (TEXTURE[effect] ?? TEXTURE_DEFAULT).opacity,
+            opacity: strength === 0 ? (TEXTURE[effect] ?? TEXTURE_DEFAULT).opacity : strength * 0.85,
             mixBlendMode: (TEXTURE[effect] ?? TEXTURE_DEFAULT).blend,
             pointerEvents: 'none',
           }}

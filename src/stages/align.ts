@@ -1,7 +1,9 @@
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { downloadWhisperModel, installWhisperCpp, transcribe } from '@remotion/install-whisper-cpp';
+import { downloadWhisperModel, installWhisperCpp, type TranscriptionJson } from '@remotion/install-whisper-cpp';
 import { MODELS, whisperDirs } from '../config.js';
 import { cache } from '../cache.js';
 import { log } from '../log.js';
@@ -62,7 +64,7 @@ export async function ensureWhisper(): Promise<string> {
 }
 
 // Where @remotion/install-whisper-cpp looks for the binary (whisper.cpp >= 1.7.4).
-function whisperExecutable(): string {
+export function whisperExecutable(): string {
   const name = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
   return path.join(path.resolve(whisperDirs.install), 'build', 'bin', name);
 }
@@ -84,6 +86,49 @@ function normalizeWindowsLayout(): void {
   log.debug(`mirrored whisper binaries into ${expected}`);
 }
 
+/**
+ * Runs whisper.cpp on a recording.
+ *
+ * Not the package's own transcribe(): that starts the program sharing this
+ * process's console, and when the app outlives the window it was started from
+ * there is no console left to share. Windows then refuses to start it at all,
+ * with exit code 3221225794 (0xC0000142), on every video until the app is
+ * restarted. windowsHide gives it a console of its own.
+ */
+async function transcribe(audioPath: string, whisperPath: string, model: string, languageId: string): Promise<TranscriptionJson<true>> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'breezematic-align-'));
+  const output = path.join(dir, 'heard');
+  const args = [
+    '-f', path.resolve(audioPath),
+    '-m', path.resolve(whisperDirs.models, `ggml-${model}.bin`),
+    '--output-file', output, '--output-json', '-ojf',
+    '--max-len', '1',
+    // whisper.cpp names its large models with dots here and dashes everywhere else.
+    '--dtw', model.startsWith('large-') ? model.replaceAll('-', '.') : model,
+    '-l', languageId.toLowerCase(),
+  ];
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(whisperExecutable(), args, { cwd: path.resolve(whisperPath), windowsHide: true });
+      let said = '';
+      const hear = (data: Buffer): void => {
+        said = (said + data.toString('utf8')).slice(-4_000);
+      };
+      child.stdout.on('data', hear);
+      child.stderr.on('data', hear);
+      child.on('error', (error) => reject(new Error(`whisper.cpp could not be started: ${error.message}`)));
+      child.on('close', (code) => {
+        // It sometimes writes a good transcript and still exits with an error.
+        if (fs.existsSync(`${output}.json`)) resolve();
+        else reject(new Error(`whisper.cpp wrote no transcript (exit code ${code}): ${said.trim()}`));
+      });
+    });
+    return JSON.parse(fs.readFileSync(`${output}.json`, 'utf8')) as TranscriptionJson<true>;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function listen(audioPath: string, languageId: string): Promise<HeardWord[]> {
   const whisperPath = await ensureWhisper();
   const spoken = language(languageId);
@@ -103,16 +148,7 @@ async function listen(audioPath: string, languageId: string): Promise<HeardWord[
     log.info(`align: listening in ${spoken.label} with the ${model} model`);
   }
 
-  const result = await transcribe({
-    inputPath: audioPath,
-    whisperPath,
-    whisperCppVersion: MODELS.align.whisperCppVersion,
-    model,
-    modelFolder: whisperDirs.models,
-    tokenLevelTimestamps: true,
-    printOutput: false,
-    language: spoken.whisper.language,
-  });
+  const result = await transcribe(audioPath, whisperPath, model, spoken.whisper.language);
 
   const heard: HeardWord[] = [];
   for (const item of result.transcription) {

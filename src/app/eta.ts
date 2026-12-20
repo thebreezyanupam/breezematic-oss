@@ -60,9 +60,13 @@ export function expected(job: EtaJob, samples: readonly Sample[]): Map<string, n
         return step === 'align' || step === 'mix' || each.look === job.look;
       };
       const same = like.filter((each) => each.steps[step] !== undefined && comparable(each)).slice(-5);
+      // The newest is the truth. One much slower or faster than it was another version of the app, or a bad day.
+      const newest = same.at(-1);
+      const rate = (each: Sample): number => each.steps[step]! / guess(each.words);
+      const recent = same.filter((each) => rate(each) <= rate(newest!) * 2.5 && rate(each) >= rate(newest!) / 2.5);
       if (same.length === 0) return [step, guess(job.words) * (step === 'voice' ? (SLOW_VOICE[job.engine] ?? 1) : 1)];
       // What it took before, scaled to the length of this one.
-      return [step, usual(same.map((each) => (each.steps[step]! * guess(job.words)) / guess(each.words)))];
+      return [step, usual(recent.map((each) => (each.steps[step]! * guess(job.words)) / guess(each.words)))];
     }),
   );
 }
@@ -136,8 +140,8 @@ export class Eta {
     return later + Math.max(should - spent, spent * 0.15);
   }
 
-  /** Remembers how long everything took. Never throws: this is a nicety. */
-  finish(now = Date.now()): void {
+  /** Remembers how long everything took, and says so. Never throws: this is a nicety. */
+  finish(now = Date.now()): Record<string, number> {
     this.close(now);
     this.step = null;
     try {
@@ -145,6 +149,7 @@ export class Eta {
     } catch {
       // The next estimate is a little worse, and the video is fine.
     }
+    return { ...this.steps };
   }
 
   private close(now: number): void {

@@ -3,235 +3,155 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>BreezeMatic — Documentation</title>
-<meta name="description" content="BreezeMatic turns a topic into a finished vertical video — written, voiced, timed, painted or typeset, and mixed — on your own computer. Free and open source." />
+<title>BreezeMatic: turn words into video</title>
+<meta name="description" content="BreezeMatic turns a script or an idea into a finished video, read aloud, timed to the word, illustrated and mixed, on your own computer. Free and open source." />
 <meta property="og:title" content="BreezeMatic" />
-<meta property="og:description" content="A sentence in, a finished short out. Free, open source, local-first." />
-<meta property="og:image" content="frame.jpg" />
-<meta name="theme-color" content="#ffffff" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='10' y='5' width='12' height='22' rx='3' fill='none' stroke='%2318181b' stroke-width='2.5'/%3E%3C/svg%3E" />
+<meta property="og:description" content="A script in, a finished video out. Free, open source, on your own computer." />
+<meta property="og:image" content="https://breezematic-oss.vercel.app/app.jpg" />
+<meta name="theme-color" content="#000000" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23ffb35c'/%3E%3Cstop offset='.55' stop-color='%23e2456b'/%3E%3Cstop offset='1' stop-color='%238a4be0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='10' fill='url(%23g)'/%3E%3Cpath d='M10 13v6M16 9v14M22 12v8' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E" />
 <style>
-  @font-face {
-    font-family: 'Inter';
-    src: url('font.woff2') format('woff2');
-    font-weight: 100 900;
-    font-display: swap;
-  }
+  /* The app's own look: whichever sample is in front lights the page, and everything else is glass over that light. */
+  @font-face { font-family: 'InterDisplay'; src: url('display.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: 'Inter'; src: url('font.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
   :root {
-    color-scheme: light;
-    --bg: #ffffff;
-    --bg-2: #fafafa;
-    --code: #f6f6f7;
-    --ink: #18181b;
-    --ink-2: #52525b;
-    --ink-3: #8e8e96;
-    --line: #ececef;
-    --line-2: #e2e2e6;
-    --accent: #c9604a;
-    --accent-soft: #fbefeb;
+    color-scheme: dark;
+    --ink: #f5f5f7; --ink-2: rgba(235, 235, 245, 0.72); --ink-3: rgba(235, 235, 245, 0.56);
+    --fill: rgba(120, 120, 128, 0.36); --rule: rgba(255, 255, 255, 0.11); --glass: rgba(34, 34, 38, 0.58);
+    --edge: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    --display: 'InterDisplay', 'Inter', system-ui, sans-serif;
     --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
-    --top: 56px;
-    --side: 248px;
+    --ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
   }
   *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-padding-top: calc(var(--top) + 16px); }
-  body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 400 15px/1.65 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    letter-spacing: -0.005em; -webkit-font-smoothing: antialiased;
-  }
-  a { color: inherit; }
-  img { display: block; max-width: 100%; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  ::selection { background: var(--accent-soft); }
+  html { background: #000; scroll-padding-top: 28px; scrollbar-color: #48484a transparent; }
+  body { margin: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; min-height: 100vh; overflow-x: clip; color: var(--ink); font: 400 15px/1.6 'Inter', system-ui, sans-serif; letter-spacing: -0.011em; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-underline-offset: 3px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  img, video { display: block; max-width: 100%; }
+  :focus-visible { outline: 3px solid rgba(255, 255, 255, 0.6); outline-offset: 3px; }
+  ::selection { background: rgba(255, 180, 84, 0.45); }
 
-  /* ---------- top bar ---------- */
-  .top {
-    position: sticky; top: 0; z-index: 20; height: var(--top);
-    display: flex; align-items: center; gap: 16px; padding: 0 20px;
-    background: rgba(255, 255, 255, 0.86); backdrop-filter: saturate(160%) blur(10px); -webkit-backdrop-filter: saturate(160%) blur(10px);
-    border-bottom: 1px solid var(--line);
-  }
-  .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15px; text-decoration: none; letter-spacing: -0.015em; }
-  .brand i { width: 9px; height: 15px; border: 1.7px solid var(--ink); border-radius: 2.5px; }
-  .brand small { font: 500 11px var(--mono); color: var(--ink-3); border: 1px solid var(--line-2); border-radius: 5px; padding: 1px 6px; letter-spacing: 0; }
-  .top nav { margin-left: auto; display: flex; align-items: center; gap: 18px; font-size: 13.5px; color: var(--ink-2); }
-  .top nav a { text-decoration: none; }
-  .top nav a:hover { color: var(--ink); }
-  .gh { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 8px; color: var(--ink) !important; font-weight: 500; }
-  .gh:hover { background: var(--bg-2); }
-  .gh svg { width: 15px; height: 15px; }
-  .menu { display: none; height: 32px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--bg); font: 500 13px 'Inter', sans-serif; color: var(--ink); cursor: pointer; }
+  #room { position: fixed; inset: -12%; width: 124%; height: 124%; z-index: 0; filter: blur(70px) saturate(2) brightness(0.68); opacity: 0.62; pointer-events: none; }
+  #scrim { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: radial-gradient(120% 90% at 55% 22%, transparent 20%, rgba(0, 0, 0, 0.72) 100%), linear-gradient(transparent 40%, rgba(0, 0, 0, 0.55)); }
 
-  /* ---------- layout ---------- */
-  .layout { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
-  aside {
-    position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto;
-    padding: 24px 16px 40px 20px; border-right: 1px solid var(--line);
-  }
-  aside h4 { margin: 18px 0 6px 10px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
-  aside h4:first-child { margin-top: 0; }
-  aside a {
-    display: block; padding: 5px 10px; border-radius: 6px; font-size: 13.5px; color: var(--ink-2); text-decoration: none;
-    border-left: 2px solid transparent; transition: background .15s, color .15s;
-  }
-  aside a:hover { background: var(--bg-2); color: var(--ink); }
-  aside a.on { color: var(--ink); font-weight: 500; background: var(--bg-2); border-left-color: var(--accent); border-radius: 0 6px 6px 0; }
+  /* ---------- sidebar ---------- */
+  #side { position: sticky; top: 12px; height: calc(100vh - 24px); margin-left: 12px; z-index: 8; display: flex; flex-direction: column; border-radius: 34px; background: #0e0e11; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.26), 0 24px 60px -18px rgba(0, 0, 0, 0.75); overflow: hidden; isolation: isolate; }
+  #side-light { position: absolute; inset: -18%; width: 136%; height: 136%; z-index: -2; filter: blur(34px) saturate(2.6) brightness(0.66); }
+  #side::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(rgba(8, 8, 11, 0.62), rgba(8, 8, 11, 0.62) 48%, rgba(8, 8, 11, 0.42)); box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.3), inset 1.5px 0 1px rgba(255, 255, 255, 0.1); }
+  .logo { display: flex; align-items: center; gap: 12px; font: 700 21px/1 var(--display); letter-spacing: -0.04em; text-decoration: none; white-space: nowrap; }
+  .mark { position: relative; width: 38px; height: 38px; border-radius: 12px; flex: none; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 3px; box-shadow: 0 6px 18px -4px rgba(255, 110, 70, 0.6); background: #ff8a3d; }
+  .mark::before { content: ''; position: absolute; inset: -60%; background: conic-gradient(#ffd08a, #ff8a3d, #e2456b, #8a4be0, #ff8a3d, #ffd08a); filter: blur(5px); animation: churn 9s linear infinite; }
+  .mark i { position: relative; width: 4px; height: 18px; border-radius: 2px; background: #fff; animation: breathe 1.5s ease-in-out infinite alternate; }
+  .mark i:nth-child(1) { animation-delay: -0.9s; }
+  .mark i:nth-child(3) { animation-delay: -0.4s; }
+  @keyframes churn { to { transform: rotate(360deg); } }
+  @keyframes breathe { from { transform: scaleY(0.34); } }
+  #side .logo { padding: 22px 20px 0; }
+  #side nav { position: relative; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-top: 22px; padding: 0 14px 14px; }
+  #side h4 { margin: 18px 0 4px; padding: 0 16px; font-size: 12.5px; font-weight: 550; letter-spacing: 0; color: rgba(255, 255, 255, 0.66); }
+  #side h4:first-of-type { margin-top: 0; }
+  #side nav a { position: relative; display: flex; align-items: center; height: 39px; padding: 0 16px; border-radius: 15px; text-decoration: none; color: rgba(255, 255, 255, 0.92); font: 650 18px/1 var(--display); letter-spacing: -0.032em; white-space: nowrap; transition: color 0.22s, background 0.2s; }
+  #side nav a:not(.on):hover { background: rgba(255, 255, 255, 0.12); }
+  #side nav a.on { color: #000; }
+  #pill { position: absolute; left: 14px; right: 14px; top: 0; height: 39px; border-radius: 15px; background: #fff; box-shadow: 0 10px 28px -8px rgba(255, 255, 255, 0.45); transform: translateY(var(--y, 0)); transition: transform 0.6s var(--spring); }
+  #side .git { margin: 0 14px 14px; }
+  .phone-top { display: none; }
 
-  main { padding: 40px 48px 80px; min-width: 0; }
-  .doc { max-width: 760px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; background: var(--fill); border-radius: 99px; box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.14); padding: 10px 20px; font-weight: 550; line-height: 1.4; text-decoration: none; white-space: nowrap; backdrop-filter: blur(20px); transition: background 0.25s, transform 0.45s var(--spring); }
+  .btn:hover { background: rgba(142, 142, 150, 0.46); }
+  .btn:active { transform: scale(0.955); }
+  .btn.main { background: #fff; color: #000; font-weight: 600; }
+  .btn.main:hover { background: #e6e6ea; }
+  .btn svg { width: 17px; height: 17px; }
 
-  /* ---------- intro ---------- */
-  .eyebrow { font: 500 12px var(--mono); color: var(--accent); letter-spacing: .02em; }
-  h1 { margin: 8px 0 12px; font-size: 34px; line-height: 1.15; letter-spacing: -0.03em; font-weight: 650; }
-  .lead { font-size: 17px; line-height: 1.6; color: var(--ink-2); margin: 0 0 20px; max-width: 62ch; }
-  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; }
-  .btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 500; text-decoration: none; border: 1px solid var(--line-2); transition: background .15s, transform .15s; }
-  .btn:hover { transform: translateY(-1px); }
-  .btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .btn.dark:hover { background: #2b2b30; }
-  .btn:not(.dark):hover { background: var(--bg-2); }
-  /* the picture, shown open in an editor */
-  .editor { margin: 0; border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 32px -12px rgba(0,0,0,.12); }
-  .ed-bar { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); background: var(--bg-2); font: 12px var(--mono); color: var(--ink-3); }
-  .ed-bar .dots { display: flex; gap: 6px; }
-  .ed-bar .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); }
-  .ed-file { color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ed-meta { margin-left: auto; white-space: nowrap; }
-  .ed-body { display: grid; grid-template-columns: minmax(0, 1fr) 200px; align-items: stretch; }
-  .ed-player { position: relative; background: #111; min-height: 190px; }
-  .ed-player img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .ed-controls { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(20,20,22,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font: 11px var(--mono); }
-  .ed-controls svg { width: 11px; height: 11px; flex: none; }
-  .ed-controls b { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); }
-  .ed-controls b i { display: block; width: 26.3%; height: 100%; border-radius: inherit; background: #fff; }
-  .ed-panel { margin: 0; padding: 6px 14px; border-left: 1px solid var(--line); font-size: 12.5px; display: flex; flex-direction: column; justify-content: center; }
-  .ed-panel div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
-  .ed-panel div:last-child { border-bottom: 0; }
-  .ed-panel dt { font: 500 10.5px var(--mono); color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
-  .ed-panel dd { margin: 0; color: var(--ink); font-weight: 500; white-space: nowrap; }
-  .ed-panel mark { background: #f6d548; color: var(--ink); padding: 0 3px; border-radius: 2px; }
-  .ed-time { position: relative; padding: 8px 12px 10px; border-top: 1px solid var(--line); background: var(--bg-2); display: grid; gap: 5px; }
-  .trk { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; font: 10.5px var(--mono); color: var(--ink-3); }
-  .lane { height: 16px; border-radius: 4px; }
-  .clips { display: flex; gap: 3px; }
-  .clips i { border-radius: 4px; background: #d9dde6; }
-  .clips i.on { background: #9fb3c8; }
-  .wave { background: repeating-linear-gradient(90deg, #e3a998 0 2px, transparent 2px 4px); -webkit-mask: radial-gradient(60% 120% at 30% 50%, #000 40%, rgba(0,0,0,.45) 100%); mask: radial-gradient(60% 120% at 30% 50%, #000 40%, rgba(0,0,0,.45) 100%); background-color: #f8e7e2; }
-  .music { background: linear-gradient(90deg, #e6e1f2, #d9d2ee 40%, #e6e1f2); }
-  .head { position: absolute; top: 4px; bottom: 4px; width: 2px; margin-left: 12px; background: var(--accent); border-radius: 1px; }
-  .head::before { content: ''; position: absolute; top: -2px; left: -4px; width: 10px; height: 6px; border-radius: 2px; background: var(--accent); }
+  /* ---------- the first screen ---------- */
+  main { position: relative; z-index: 1; min-width: 0; padding-bottom: 80px; }
+  #introduction { --h: clamp(260px, 46vh, 460px); --w: calc(var(--h) * 9 / 16); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 36px 0 44px; overflow-x: clip; text-align: center; }
+  h1 { margin: 0 0 14px; padding: 0 20px; font: 700 clamp(38px, 4.6vw, 66px)/1.02 var(--display); letter-spacing: -0.038em; text-wrap: balance; }
+  .lead { margin: 0 0 30px; padding: 0 20px; max-width: 60ch; font-size: 17px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+  .deck { position: relative; width: 100%; height: var(--h); perspective: 1500px; }
+  .deck button { position: absolute; left: 50%; top: 0; width: var(--w); height: 100%; margin-left: calc(var(--w) / -2); padding: 0; border: 0; border-radius: 26px; overflow: hidden; background: #141416; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.24), 0 34px 70px -20px rgba(0, 0, 0, 0.85); transition: transform 0.8s var(--ease), opacity 0.6s; }
+  .deck video { width: 100%; height: 100%; object-fit: cover; }
+  .deck button::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--dim, 0); transition: opacity 0.6s; pointer-events: none; }
+  .now { min-height: 60px; margin: 18px 0 20px; padding: 0 20px; color: var(--ink-2); }
+  .now b { display: block; font: 650 24px/1.25 var(--display); letter-spacing: -0.028em; color: var(--ink); }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 20px; }
 
-  /* ---------- prose ---------- */
-  section { padding-top: 36px; }
-  section + section { border-top: 1px solid var(--line); margin-top: 36px; }
-  h2 { margin: 0 0 10px; font-size: 22px; line-height: 1.3; letter-spacing: -0.02em; font-weight: 600; }
-  h2 a.anchor { text-decoration: none; color: var(--ink-3); opacity: 0; margin-left: 6px; font-weight: 400; transition: opacity .15s; }
-  h2:hover a.anchor { opacity: 1; }
-  p { margin: 0 0 12px; color: var(--ink-2); }
-  p strong, li strong { color: var(--ink); font-weight: 600; }
-  ul, ol { margin: 0 0 12px; padding-left: 20px; color: var(--ink-2); }
-  li { margin: 4px 0; }
-  code { font-family: var(--mono); font-size: 12.8px; background: var(--code); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; color: var(--ink); }
-
-  .pre { position: relative; margin: 12px 0 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--code); overflow: hidden; }
-  .pre .bar { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); font: 11.5px var(--mono); color: var(--ink-3); }
-  .pre button { font: 500 12px 'Inter', sans-serif; color: var(--ink-2); background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
-  .pre button:hover { color: var(--ink); }
-  pre { margin: 0; padding: 14px 16px; overflow-x: auto; font: 13px/1.75 var(--mono); color: var(--ink); }
+  /* ---------- the rest ---------- */
+  .doc { width: 100%; max-width: 980px; margin: 0 auto; padding: 0 clamp(20px, 4vw, 48px); display: grid; gap: 22px; }
+  section { min-width: 0; padding: clamp(24px, 3.4vw, 40px); border-radius: 30px; background: var(--glass); backdrop-filter: blur(40px) saturate(1.7); box-shadow: var(--edge); }
+  h2 { margin: 0 0 12px; font: 680 clamp(26px, 2.6vw, 34px)/1.15 var(--display); letter-spacing: -0.032em; }
+  h2 a.anchor { text-decoration: none; color: var(--ink-3); opacity: 0; margin-left: 8px; font-weight: 450; transition: opacity 0.15s; }
+  h2:hover a.anchor, h2 a.anchor:focus-visible { opacity: 1; }
+  p { margin: 0 0 14px; color: var(--ink-2); max-width: 72ch; }
+  section > :last-child { margin-bottom: 0; }
+  strong, b { color: var(--ink); font-weight: 600; }
+  ul { margin: 0 0 14px; padding-left: 20px; color: var(--ink-2); }
+  li { margin: 6px 0; }
+  code { font: 13px var(--mono); background: rgba(255, 255, 255, 0.1); border-radius: 7px; padding: 2px 7px; color: var(--ink); overflow-wrap: anywhere; }
+  .pre { margin: 18px 0; border-radius: 20px; background: rgba(0, 0, 0, 0.46); box-shadow: var(--edge); overflow: hidden; }
+  .pre .bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 20px; font-size: 13px; color: var(--ink-3); }
+  .pre button { border: 0; border-radius: 99px; padding: 6px 15px; font-size: 13.5px; font-weight: 550; background: var(--fill); }
+  .pre button:hover { background: rgba(142, 142, 150, 0.46); }
+  pre { margin: 0; padding: 8px 20px 20px; overflow-x: auto; font: 13.5px/1.8 var(--mono); color: var(--ink); }
   pre .c { color: var(--ink-3); }
+  .table-wrap { overflow-x: auto; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th { text-align: left; font-weight: 500; font-size: 13px; color: var(--ink-3); padding: 0 16px 9px 0; white-space: nowrap; }
+  td { border-top: 0.5px solid var(--rule); padding: 13px 16px 13px 0; color: var(--ink-2); vertical-align: top; }
+  td:first-child { color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .tag { display: inline-block; font-size: 12.5px; font-weight: 550; padding: 2px 11px; border-radius: 99px; background: rgba(255, 255, 255, 0.12); color: var(--ink); white-space: nowrap; }
+  .tag.free { background: rgba(92, 214, 130, 0.2); color: #a5f0bd; }
+  .tag.paid { background: rgba(255, 180, 84, 0.2); color: #ffd39a; }
+  .note { display: flex; gap: 12px; margin: 18px 0; padding: 16px 20px; border-radius: 20px; background: rgba(255, 255, 255, 0.08); color: var(--ink-2); }
+  .steps { list-style: none; padding: 0; counter-reset: s; margin: 18px 0; display: grid; gap: 14px; }
+  .steps li { position: relative; padding-left: 44px; margin: 0; color: var(--ink-2); }
+  .steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: -2px; width: 29px; height: 29px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); display: grid; place-items: center; font-size: 13.5px; font-weight: 650; color: var(--ink); }
+  .shot { margin: 18px 0 22px; }
+  .shot img { width: 100%; height: auto; border-radius: 20px; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.24), 0 34px 70px -30px #000; }
+  .credit { font-size: 13px; color: var(--ink-3); }
+  .foot { padding: 14px 4px 0; font-size: 13px; color: var(--ink-3); }
 
-  table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 13.5px; }
-  th { text-align: left; font-weight: 600; color: var(--ink); padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
-  td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); color: var(--ink-2); vertical-align: top; }
-  td:first-child { color: var(--ink); font-weight: 500; white-space: nowrap; }
-  td code { white-space: nowrap; }
-  .tag { display: inline-block; font: 500 11px var(--mono); padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--ink-2); white-space: nowrap; }
-  .tag.free { color: #2f6b3b; background: #eef7ef; border-color: #d6ebd8; }
-  .tag.paid { color: #8a4a2f; background: var(--accent-soft); border-color: #f2d9cf; }
-  .table-wrap { overflow-x: auto; }
-
-  .note { display: flex; gap: 10px; margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--bg-2); font-size: 14px; color: var(--ink-2); }
-  .note b { color: var(--ink); }
-
-  .steps { list-style: none; padding: 0; counter-reset: s; margin: 12px 0 16px; }
-  .steps li { position: relative; padding: 0 0 12px 34px; margin: 0; }
-  .steps li::before {
-    counter-increment: s; content: counter(s); position: absolute; left: 0; top: 1px;
-    width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--bg);
-    display: grid; place-items: center; font: 500 11px var(--mono); color: var(--ink-2);
-  }
-  .steps li::after { content: ''; position: absolute; left: 11px; top: 26px; bottom: 2px; width: 1px; background: var(--line); }
-  .steps li:last-child::after { display: none; }
-  .steps b { color: var(--ink); font-weight: 600; }
-
-  .foot { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-3); }
-  .foot a { color: var(--ink-2); }
-
-  @media (prefers-reduced-motion: reduce) { .btn:hover { transform: none; } }
-
-  /* ---------- small screens ---------- */
   @media (max-width: 900px) {
-    .layout { grid-template-columns: minmax(0, 1fr); }
-    .menu { display: inline-flex; align-items: center; }
-    .top { gap: 12px; padding: 0 16px; }
-    .top nav a.hide-sm { display: none; }
-    aside {
-      position: fixed; z-index: 15; top: var(--top); left: 0; bottom: 0; width: min(300px, 86vw); height: auto;
-      background: var(--bg); transform: translateX(-100%); transition: transform .25s ease; box-shadow: 0 10px 40px rgba(0,0,0,.08);
-    }
-    body.nav-open aside { transform: none; }
-    main { padding: 28px 16px 64px; }
-    .ed-body { grid-template-columns: minmax(0, 1fr); }
-    .ed-player { min-height: 0; aspect-ratio: 1310 / 549; }
-    .ed-panel { border-left: 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; }
-    .ed-panel div:nth-last-child(2) { border-bottom: 0; }
-    .ed-meta { display: none; }
-    h1 { font-size: 28px; }
+    html { scroll-padding-top: 78px; }
+    body { grid-template-columns: minmax(0, 1fr); }
+    .phone-top { position: sticky; top: 0; z-index: 7; display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(24px); }
+    .phone-top button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; border-radius: 14px; }
+    .phone-top button svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+    .phone-top .mark { width: 32px; height: 32px; border-radius: 10px; }
+    #side { position: fixed; left: 0; top: 12px; width: min(300px, calc(100vw - 48px)); visibility: hidden; transform: translateX(calc(-100% - 24px)); transition: transform 0.5s var(--ease), visibility 0.5s; }
+    body.nav-open #side { visibility: visible; transform: none; }
+    #shade { position: fixed; inset: 0; z-index: 7; border: 0; background: rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+    body.nav-open #shade { opacity: 1; pointer-events: auto; }
+    #introduction { --h: min(50vh, 108vw); min-height: calc(100vh - 64px); padding: 20px 0 40px; }
     .lead { font-size: 16px; }
+    .doc { padding: 0 12px; gap: 14px; }
+    section { padding: 24px 20px; border-radius: 26px; }
+    td:first-child { white-space: normal; min-width: 92px; }
+    td, th { padding-right: 12px; }
   }
+  @media (min-width: 901px) { #shade { display: none; } }
 
-  /* loading screen: a frame rendering, then out of the way */
-  .loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--bg); transition: opacity .4s ease, visibility .4s; animation: loader-out .4s 4s forwards; }
+  .loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; transition: opacity 0.5s, visibility 0.5s; animation: loader-out 0.5s 4s forwards; }
   .loader.done { opacity: 0; visibility: hidden; }
-  .loader-box { display: grid; justify-items: center; gap: 14px; }
-  .loader-frame { position: relative; width: 44px; height: 78px; border: 2px solid var(--ink); border-radius: 7px; display: grid; place-items: center; overflow: hidden; }
-  .loader-frame::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent, var(--accent-soft)); transform: translateY(100%); animation: loader-fill 1.4s ease-in-out infinite; }
-  .loader-frame svg { position: relative; z-index: 1; width: 14px; height: 14px; color: var(--ink); }
-  .loader-track { position: relative; width: 120px; height: 3px; border-radius: 2px; background: var(--line-2); overflow: hidden; }
-  .loader-track i { position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: inherit; background: var(--accent); animation: loader-head 1.4s ease-in-out infinite; }
-  .loader-label { font: 500 11.5px var(--mono); color: var(--ink-3); letter-spacing: .04em; }
-  @keyframes loader-fill { 50% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
-  @keyframes loader-head { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  .loader .mark { width: 76px; height: 76px; border-radius: 24px; gap: 6px; }
+  .loader .mark i { width: 8px; height: 36px; border-radius: 4px; }
   @keyframes loader-out { to { opacity: 0; visibility: hidden; } }
-  @media (prefers-reduced-motion: reduce) { .loader-frame::after, .loader-track i { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: 0.01s !important; animation-iteration-count: 1 !important; } }
 </style>
 </head>
 <body>
 
-<div class="loader" id="loader" aria-hidden="true">
-  <div class="loader-box">
-    <div class="loader-frame"><svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg></div>
-    <div class="loader-track"><i></i></div>
-    <div class="loader-label">Rendering…</div>
-  </div>
-</div>
+<div class="loader" id="loader" aria-hidden="true"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span></div>
+<canvas id="room" width="24" height="24" aria-hidden="true"></canvas><div id="scrim"></div>
 
-<header class="top">
-  <button class="menu" id="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
-  <a class="brand" href="#introduction"><i></i>BreezeMatic <small>docs</small></a>
-  <nav aria-label="Site">
-    <a class="hide-sm" href="#quick-start">Quick start</a>
-    <a class="hide-sm" href="#looks">Looks</a>
-    <a class="gh" href="https://github.com/thebreezyanupam/breezematic-oss">
-      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>
-      GitHub
-    </a>
-  </nav>
-</header>
-
-<div class="layout">
-  <aside id="side" aria-label="Contents">
+<aside id="side" aria-label="Contents">
+  <canvas id="side-light" width="24" height="24" aria-hidden="true"></canvas>
+  <a class="logo" href="#introduction"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>BreezeMatic</a>
+  <nav>
+    <i id="pill"></i>
     <h4>Getting started</h4>
     <a href="#introduction">Introduction</a>
     <a href="#quick-start">Quick start</a>
@@ -239,63 +159,42 @@
     <a href="#keys">Keys</a>
     <h4>Making videos</h4>
     <a href="#looks">Looks</a>
-    <a href="#how-it-works">How it works</a>
+    <a href="#store">Store and new styles</a>
     <a href="#the-app">The app</a>
-    <a href="#your-own-script">Your own script</a>
+    <a href="#scripts-and-ideas">Scripts and ideas</a>
+    <a href="#how-it-works">How it works</a>
     <a href="#command-line">Command line</a>
     <h4>Reference</h4>
     <a href="#data">Data &amp; privacy</a>
     <a href="#license">License</a>
-  </aside>
+  </nav>
+  <a class="btn git" href="https://github.com/thebreezyanupam/breezematic-oss"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>GitHub</a>
+</aside>
+<div class="phone-top"><button type="button" id="menu" aria-label="Open the menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button><a class="logo" href="#introduction"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>BreezeMatic</a></div>
+<button type="button" id="shade" aria-label="Close the menu" tabindex="-1"></button>
 
-  <main>
-    <div class="doc">
+<main>
+  <div id="introduction">
+    <h1>Turn words into video</h1>
+    <p class="lead">Paste a script. BreezeMatic reads it aloud, times every word, finds or draws the pictures, and mixes the sound, all on your own computer. Free and open source.</p>
+    <div class="deck" id="deck" role="group" aria-label="Sample videos, one for each look">
+        <button type="button" data-name="Dark Archive" data-about="Photocopies, dark sets and words on strings" aria-label="Dark Archive"><video src="look-archive.mp4" poster="look-archive.jpg" muted loop playsinline preload="metadata" tabindex="-1"></video></button>
+        <button type="button" data-name="Kinetic documentary" data-about="Fast cuts on the words, for reels" aria-label="Kinetic documentary"><video src="look-documentary.mp4" poster="look-documentary.jpg" muted loop playsinline preload="metadata" tabindex="-1"></video></button>
+        <button type="button" data-name="Whiteboard" data-about="Handwriting and drawings" aria-label="Whiteboard"><video src="look-whiteboard.mp4" poster="look-whiteboard.jpg" muted loop playsinline preload="metadata" tabindex="-1"></video></button>
+        <button type="button" data-name="Painted" data-about="Watercolour, painted live" aria-label="Painted"><video src="look-painted.mp4" poster="look-painted.jpg" muted loop playsinline preload="metadata" tabindex="-1"></video></button>
+        <button type="button" data-name="Illustrations" data-about="A drawn scene for every line" aria-label="Illustrations"><video src="look-storybook.mp4" poster="look-storybook.jpg" muted loop playsinline preload="metadata" tabindex="-1"></video></button>
+    </div>
+    <p class="now" id="now" aria-live="polite"></p>
+    <div class="actions"><a class="btn main" href="#quick-start">Get started</a><a class="btn" href="https://github.com/thebreezyanupam/breezematic-oss"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>View on GitHub</a></div>
+  </div>
 
-      <div class="intro" id="introduction">
-        <div class="eyebrow">Introduction</div>
-        <h1>BreezeMatic</h1>
-        <p class="lead">A sentence in, a finished short out. BreezeMatic turns a topic into a vertical video — written, voiced, timed to the word, painted or typeset, and mixed — on your own computer. Free and open source.</p>
-        <div class="actions">
-          <a class="btn dark" href="#quick-start">Get started →</a>
-          <a class="btn" href="https://github.com/thebreezyanupam/breezematic-oss">View on GitHub</a>
-        </div>
-        <figure class="editor" aria-label="A video open in BreezeMatic">
-          <div class="ed-bar">
-            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="ed-file">the-oldest-story.mp4</span>
-            <span class="ed-meta">1920 × 1080 · 30 fps · 2:36</span>
-          </div>
-          <div class="ed-body">
-            <div class="ed-player">
-              <img src="frame.jpg" width="1310" height="549" alt="A watercolour boy in round glasses holding a wand, with the caption: The same story humans have been telling for thousands of years." />
-              <div class="ed-controls" aria-hidden="true">
-                <svg viewBox="0 0 12 12"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>
-                <span>0:41</span><b><i></i></b><span>2:36</span>
-              </div>
-            </div>
-            <dl class="ed-panel">
-              <div><dt>Look</dt><dd>Explainer</dd></div>
-              <div><dt>Art style</dt><dd>Watercolour</dd></div>
-              <div><dt>Pictures</dt><dd>Generated</dd></div>
-              <div><dt>Voice</dt><dd>Local</dd></div>
-              <div><dt>Captions</dt><dd><mark>Word</mark> highlight</dd></div>
-              <div><dt>Music</dt><dd>Ambient</dd></div>
-            </dl>
-          </div>
-          <div class="ed-time" aria-hidden="true">
-            <div class="trk"><span>Pictures</span><div class="lane clips"><i style="flex:3"></i><i style="flex:2"></i><i class="on" style="flex:4"></i><i style="flex:2"></i><i style="flex:3"></i><i style="flex:5"></i></div></div>
-            <div class="trk"><span>Voice</span><div class="lane wave"></div></div>
-            <div class="trk"><span>Music</span><div class="lane music"></div></div>
-            <div class="head" style="left:calc(64px + (100% - 64px) * 0.263)"></div>
-          </div>
-        </figure>
-      </div>
-
+  <div class="doc">
       <section id="quick-start">
         <h2>Quick start<a class="anchor" href="#quick-start" aria-label="Link to this section">#</a></h2>
-        <p>Clone the repository, install, check the machine, and open the app.</p>
+        <p>Copy these into a terminal. They get the project, install it, and open the app.</p>
         <div class="pre"><div class="bar"><span>terminal</span><button type="button" data-copy>Copy</button></div>
 <pre><span class="c"># clone and install</span>
+corepack enable
 git clone https://github.com/thebreezyanupam/breezematic-oss.git
 cd breezematic-oss
 pnpm install
@@ -306,9 +205,9 @@ pnpm cli doctor
 <span class="c"># open the app at http://localhost:4747/app</span>
 pnpm cli app</pre></div>
         <ol class="steps">
-          <li><b>Add keys if you want them.</b> Open <strong>Settings → Keys</strong>. Every key is optional; without any, BreezeMatic still renders, narrates with a local voice, and mixes.</li>
-          <li><b>Make a video.</b> On <strong>Create</strong>, type a topic, pick a look and a voice, and press <strong>Generate video</strong>.</li>
-          <li><b>Find it.</b> The finished MP4 lands in <code>out/</code> and in the <strong>Library</strong>.</li>
+          <li><b>Check your computer.</b> <strong>Settings → System</strong> lists what the app needs and how to add anything missing.</li>
+          <li><b>Make a video.</b> On <strong>Create</strong>, click a look, paste a script, and press <strong>Create</strong>. No account or key is needed.</li>
+          <li><b>Find it.</b> The finished MP4 is on the <strong>Videos</strong> page and in the <code>out/</code> folder.</li>
         </ol>
       </section>
 
@@ -323,84 +222,96 @@ pnpm cli app</pre></div>
             <tr><td>Chrome or Chromium</td><td>Remotion draws every frame in it.</td></tr>
           </tbody>
         </table></div>
-        <p>No GPU is needed. Models (the local voice, word timing, depth and pose) download on first use and are kept in the project folder.</p>
+        <p>No graphics card is needed. The voice, the word timing and the picture checker download on first use and are kept in the project folder.</p>
       </section>
 
       <section id="keys">
         <h2>Keys<a class="anchor" href="#keys" aria-label="Link to this section">#</a></h2>
-        <p>Each key switches one feature on. Add them in <strong>Settings → Keys</strong> — every row links to where you get it — or in <code>.env</code>. They are stored in <code>.local/keys.json</code> and take effect without a restart.</p>
+        <p>Every key is optional. Paste one into <strong>Settings → Keys</strong> and the app works out which company it belongs to. Keys stay on your computer, in <code>.local/keys.json</code>.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>Service</th><th>Turns on</th><th>Cost</th></tr></thead>
           <tbody>
-            <tr><td>Gemini</td><td>Script writing, art direction, the Gemini voices</td><td><span class="tag free">free tier</span></td></tr>
+            <tr><td>Gemini</td><td>Writes scripts, picks pictures and film, and adds the Gemini voices</td><td><span class="tag free">free tier</span></td></tr>
+            <tr><td>Claude or OpenAI</td><td>Writes scripts, and picks pictures and film</td><td><span class="tag paid">paid</span></td></tr>
+            <tr><td>Cloudflare</td><td>Draws the Illustrations look, and fills in where the free archives have no picture</td><td><span class="tag free">free plan</span></td></tr>
+            <tr><td>fal.ai</td><td>Pictures made for the video, about a third of a cent each</td><td><span class="tag paid">paid</span></td></tr>
             <tr><td>Pexels</td><td>Stock video clips</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Freesound</td><td>The sound-effect library</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Cloudflare</td><td>Generated pictures, about 130 a day</td><td><span class="tag free">free plan</span></td></tr>
-            <tr><td>fal.ai</td><td>Generated pictures and your cloned voice</td><td><span class="tag paid">paid</span></td></tr>
-            <tr><td>ElevenLabs</td><td>The most expressive voices</td><td><span class="tag paid">paid</span></td></tr>
-            <tr><td>Supabase</td><td>Optional sign-in and history synced between computers</td><td><span class="tag free">free tier</span></td></tr>
+            <tr><td>Freesound</td><td>More sound effects</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>ElevenLabs</td><td>More voices</td><td><span class="tag paid">paid</span></td></tr>
+            <tr><td>Supabase</td><td>Optional sign-in, and history synced between computers</td><td><span class="tag free">free tier</span></td></tr>
           </tbody>
         </table></div>
-        <div class="note"><span>↗</span><span><b>Moving computers?</b> <strong>Export keys</strong> in Settings saves them all as one <code>.env</code> file; <strong>Import keys</strong> puts them back.</span></div>
+        <p>For each short you choose who finds, draws and checks the pictures: your AI key, or your own computer for free. <strong>Settings → Spending</strong> shows what each part has cost, by the app's own estimate.</p>
+        <div class="note"><span>↗</span><span><b>Moving computers?</b> <code>pnpm cli keys export</code> saves every key as one file, and <code>pnpm cli keys import</code> puts them back.</span></div>
       </section>
 
       <section id="looks">
         <h2>Looks<a class="anchor" href="#looks" aria-label="Link to this section">#</a></h2>
-        <p>The look decides how a video is drawn. The topic, voice and timing work the same in all of them.</p>
+        <p>The look decides how a video is drawn. Short videos are vertical, 1080 × 1920, and come with five.</p>
         <div class="table-wrap"><table>
           <thead><tr><th>Look</th><th>What it does</th><th>Cost</th></tr></thead>
           <tbody>
-            <tr><td>Painted</td><td>Every beat painted live in watercolour and ink while it is read, words handwritten underneath.</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Explainer</td><td>Pictures with camera moves; counters, charts, maps and definitions on the facts. Has an art style.</td><td><span class="tag">free or paid</span></td></tr>
-            <tr><td>Kinetic type</td><td>Large animated words over a photograph or clip, cut to the beat.</td><td><span class="tag">free or paid</span></td></tr>
-            <tr><td>Cinematic</td><td>Snap zooms, recuts, slow motion on the line that matters, a film grade.</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Stick figure</td><td>A character acts out each beat in a drawn world.</td><td><span class="tag free">free</span></td></tr>
-            <tr><td>Whiteboard</td><td>Writing and drawings appear under the pen.</td><td><span class="tag">free or paid</span></td></tr>
-            <tr><td>Storybook</td><td>An illustrated panel per beat, one character throughout.</td><td><span class="tag paid">paid</span></td></tr>
+            <tr><td>Dark Archive</td><td>Photocopied case files and dark 3D sets in turn, huge words behind the subject, captions hung on strings.</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>Kinetic documentary</td><td>Fast cuts on the words, cut-outs, big numbers and archive pictures. Made for reels.</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>Whiteboard</td><td>Handwriting and drawings appear under the pen.</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>Painted</td><td>Watercolour, painted live while it is read.</td><td><span class="tag free">free</span></td></tr>
+            <tr><td>Illustrations</td><td>A drawn scene for every line. Needs a Cloudflare, Gemini or fal.ai key.</td><td><span class="tag">free or paid</span></td></tr>
           </tbody>
         </table></div>
-        <p>Long videos (16:9 essays and ambient readings) are under <strong>Create → Long video</strong>.</p>
+        <p>Each look has its own settings: a background effect (gradient, clouds, fluid, aurora or static), captions, sound effects, and an optional title on the video.</p>
+        <p><strong>Long</strong> videos are widescreen, in three looks: Cinematic, Storybook and Stick figure. Long also makes sleep stories.</p>
       </section>
 
-      <section id="how-it-works">
-        <h2>How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
-        <p>Every video passes through the same stages, and every stage reads one file — the beat sheet — that you can open and edit.</p>
+      <section id="store">
+        <h2>Store and new styles<a class="anchor" href="#store" aria-label="Link to this section">#</a></h2>
+        <p>The <strong>Store</strong> lists every style. Choose which ones are on your home screen, and add your own in two ways.</p>
         <ol class="steps">
-          <li><b>Script.</b> Written from your topic, or your own text split into beats.</li>
-          <li><b>Voice.</b> Local and free, or Gemini, ElevenLabs, or your own cloned voice.</li>
-          <li><b>Timing.</b> whisper.cpp pins every word to the moment it is said.</li>
-          <li><b>Plan.</b> Cuts, emphasis and layout written to <code>work/&lt;slug&gt;/beatsheet.json</code>.</li>
-          <li><b>Pictures.</b> Openly licensed photos and clips, generated stills, or painted scenes.</li>
-          <li><b>Render.</b> Remotion draws 1080 × 1920 at 30 fps; type is measured so it never clips.</li>
-          <li><b>Mix.</b> Music ducked under the voice, sound on the cuts, mastered to −14 LUFS.</li>
-          <li><b>Publish.</b> Optional, to YouTube or a Facebook Page, with a drafted description.</li>
+          <li><b>From a GitHub link.</b> A BreezeMatic style is added as it is, for free. Any other project is read by your AI key and matched to the closest look. Only settings are brought in, never code.</li>
+          <li><b>With Claude.</b> Describe the style or add a sample video, and press <strong>Open Claude Code</strong>. The Claude app opens on your project with the request already written. Press send, and the finished style shows up in the Store.</li>
         </ol>
+        <p>Every added style is one folder in <code>styles/</code>, so your copy of the project can have new styles without any other file changing. <a href="https://github.com/thebreezyanupam/breezematic-oss/blob/main/styles/README.md">How a style is made</a>.</p>
       </section>
 
       <section id="the-app">
         <h2>The app<a class="anchor" href="#the-app" aria-label="Link to this section">#</a></h2>
+        <figure class="shot"><img src="app.jpg" width="1600" height="1000" loading="lazy" alt="The Create page: the looks in a row with Kinetic documentary in front, and a box for the script underneath." /></figure>
         <div class="table-wrap"><table>
           <thead><tr><th>Screen</th><th>What it is for</th></tr></thead>
           <tbody>
-            <tr><td>Create</td><td>Short video (9:16) or long video (16:9): topic, look, voice and reader.</td></tr>
-            <tr><td>Library</td><td>Everything you have made, filtered by short or long form and where it was posted.</td></tr>
-            <tr><td>Presets</td><td>Saved settings — look, pictures, voice, captions, music — to reuse. Never a topic or script.</td></tr>
-            <tr><td>Voices</td><td>Record a clip to clone your own voice.</td></tr>
-            <tr><td>Performance</td><td>Views, likes and comments of what you posted, in charts.</td></tr>
-            <tr><td>Spending</td><td>What paid services cost, by week and by kind, and your limits.</td></tr>
-            <tr><td>Settings</td><td>Keys, connected channels, and delete everything.</td></tr>
+            <tr><td>Create</td><td>Choose a look, a voice, music and captions, and paste a script. You see the time left while a video is made, and a short report when it is done.</td></tr>
+            <tr><td>Videos</td><td>Everything you have made. Download it, change it in the editor, or post it to YouTube or a Facebook Page and see how it performs.</td></tr>
+            <tr><td>Store</td><td>Every style, and which ones are on your home screen.</td></tr>
+            <tr><td>Voices</td><td>Hear every voice, and copy your own from a short recording. It is free, reads English, and the recording stays on your computer.</td></tr>
+            <tr><td>Settings</td><td>Channels, keys, spending, the animation shown while a video is made, and a check of what the app needs.</td></tr>
           </tbody>
         </table></div>
       </section>
 
-      <section id="your-own-script">
-        <h2>Your own script<a class="anchor" href="#your-own-script" aria-label="Link to this section">#</a></h2>
-        <p>Paste a script under <strong>Create → Advanced</strong>. <strong>Make video-ready</strong> splits it into beats without changing a word.</p>
+      <section id="scripts-and-ideas">
+        <h2>Scripts and ideas<a class="anchor" href="#scripts-and-ideas" aria-label="Link to this section">#</a></h2>
+        <p><strong>My script</strong> reads what you paste and keeps every word. <strong>Write it for me</strong> writes one from an idea, with an AI key.</p>
+        <p>If you have no idea yet, the app suggests topics and shows how many people are reading about each one on Wikipedia right now:</p>
         <ul>
-          <li><strong>Trim to under a minute</strong> drops whole sentences from the middle if it runs long.</li>
-          <li><strong>Keep every word</strong> splits it into beats and drops nothing, however long it runs.</li>
+          <li><strong>Rising now</strong> has topics getting more readers than usual.</li>
+          <li><strong>Good any time</strong> has strong topics that do not depend on the news.</li>
+          <li><strong>Anniversaries</strong> has events with a date coming up.</li>
+          <li><strong>Brainstorm with AI</strong> comes up with new ones from whatever you have in mind.</li>
         </ul>
-        <p>Script tone is switched off while your own script is pasted — it is read as written.</p>
+      </section>
+
+      <section id="how-it-works">
+        <h2>How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+        <p>Every video passes through the same stages, and every stage reads one file, the beat sheet, that you can open and edit.</p>
+        <ol class="steps">
+          <li><b>Script.</b> Written from your topic, or your own text split into beats.</li>
+          <li><b>Voice.</b> Free on your computer, your own copied voice included, or from Gemini or ElevenLabs.</li>
+          <li><b>Timing.</b> whisper.cpp pins every word to the moment it is said.</li>
+          <li><b>Plan.</b> Cuts, emphasis and layout written to <code>work/&lt;slug&gt;/beatsheet.json</code>.</li>
+          <li><b>Pictures.</b> Photos and film from free archives, checked against each line, or pictures drawn for it.</li>
+          <li><b>Render.</b> Remotion draws 1080 × 1920 at 30 fps; type is measured so it never clips.</li>
+          <li><b>Mix.</b> Music ducked under the voice, sound on the cuts, mastered to −14 LUFS.</li>
+          <li><b>Publish.</b> Optional, to YouTube or a Facebook Page, with a drafted description.</li>
+        </ol>
       </section>
 
       <section id="command-line">
@@ -435,10 +346,11 @@ pnpm cli mix --topic "How honeybees make honey"</pre></div>
             <tr><td><code>work/</code></td><td>Projects: scripts, beat sheets, narration, pictures, credits.</td></tr>
             <tr><td><code>out/</code></td><td>Finished MP4s.</td></tr>
             <tr><td><code>.local/</code></td><td>Your keys and the local database of history and preferences.</td></tr>
+            <tr><td><code>styles/</code></td><td>The styles you have added.</td></tr>
             <tr><td><code>.cache/</code></td><td>Saved stage results and channel connections.</td></tr>
           </tbody>
         </table></div>
-        <p>The app listens on <code>localhost</code> only and refuses requests from other websites. <strong>Settings → Delete everything</strong> removes what you choose, for good.</p>
+        <p>The app listens on <code>localhost</code> only and refuses requests from other websites. Pictures are searched for online, and a key you add sends what it needs to that company.</p>
       </section>
 
       <section id="license">
@@ -446,51 +358,108 @@ pnpm cli mix --topic "How honeybees make honey"</pre></div>
         <p>BreezeMatic is free software under the <strong>GNU AGPL v3</strong>, with an additional permission for use with Remotion.</p>
         <div class="note"><span>!</span><span><b>Remotion has its own licence.</b> It is free for individuals, non-profits and companies of up to three people; larger companies need a <a href="https://www.remotion.dev/license">company licence</a>.</span></div>
         <p>Fonts, icons and every dependency's licence are listed in <code>THIRD_PARTY_NOTICES.md</code>. Pictures, footage, music and sounds fetched for a video keep their own licences; credits are written next to each video.</p>
+        <p class="credit">Photos in the sample videos on this page: <a href="https://commons.wikimedia.org/wiki/File:Boston_Back_Bay_reflection.jpg">Boston Back Bay reflection</a> by Robbie Shade and <a href="https://commons.wikimedia.org/wiki/File:Monotrilho_de_SP_(2).jpg">Monotrilho de SP (2)</a> by Governo de São Paulo, both <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, cropped and recoloured. Drawings in Painted are based on icons from <a href="https://game-icons.net">game-icons.net</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>. The others are in the public domain or drawn by AI.</p>
       </section>
 
-      <div class="foot">
-        <span>BreezeMatic — free and open source</span>
-        <span>Painted with <a href="https://github.com/acamposuribe/p5.brush">p5.brush</a></span>
-      </div>
-    </div>
-  </main>
-</div>
+      <div class="foot">BreezeMatic is free and open source.</div>
+  </div>
+</main>
 
 <script>
-  // The loading screen leaves once the page and its picture are in, after a short beat.
-  const loader = document.getElementById('loader');
+  const $ = (id) => document.getElementById(id);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // The loading screen leaves once the page is in, after a short beat.
   const shownAt = performance.now();
-  const hideLoader = () => setTimeout(() => loader.classList.add('done'), Math.max(0, 700 - (performance.now() - shownAt)));
+  const hideLoader = () => setTimeout(() => $('loader').classList.add('done'), Math.max(0, 600 - (performance.now() - shownAt)));
   if (document.readyState === 'complete') hideLoader(); else addEventListener('load', hideLoader);
 
-  // The sidebar marks the section you are reading.
-  const links = [...document.querySelectorAll('aside a')];
-  const targets = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+  // The samples stand in a row, turned towards the one in front. Click one, use the arrow keys, or swipe.
+  const deck = $('deck');
+  const cards = [...deck.children];
+  let front = 1, inView = true;
+  function place() {
+    const width = cards[0].offsetWidth;
+    cards.forEach((card, i) => {
+      let gap = (i - front + cards.length) % cards.length;
+      if (gap > cards.length / 2) gap -= cards.length;
+      const far = Math.abs(gap), side = Math.sign(gap);
+      card.style.transform = `translate3d(${(gap * 0.84 + side * 0.22) * width}px, 0, ${-far * width * 0.5}px) rotateY(${-side * 24}deg)`;
+      card.style.zIndex = 10 - far;
+      card.style.setProperty('--dim', Math.min(0.6, far * 0.3));
+      card.setAttribute('aria-pressed', String(far === 0));
+      const clip = card.firstElementChild;
+      if (inView && !still && far < 2) clip.play().catch(() => {}); else clip.pause();
+    });
+    $('now').replaceChildren(Object.assign(document.createElement('b'), { textContent: cards[front].dataset.name }), cards[front].dataset.about);
+  }
+  const turn = (by) => { front = (front + by + cards.length) % cards.length; place(); };
+  let from = null, swiped = false;
+  cards.forEach((card, i) => card.addEventListener('click', () => { if (swiped) return; front = i; place(); }));
+  deck.addEventListener('pointerdown', (event) => { from = event.clientX; swiped = false; });
+  addEventListener('pointerup', (event) => {
+    if (from !== null && Math.abs(event.clientX - from) > 36) { swiped = true; turn(event.clientX < from ? 1 : -1); }
+    from = null;
+  });
+  addEventListener('pointercancel', () => { from = null; });
+  deck.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    event.preventDefault();
+    turn(event.key === 'ArrowRight' ? 1 : -1);
+    cards[front].focus();
+  });
+  addEventListener('resize', place);
+  new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; place(); }).observe(deck);
+  place();
+
+  // The sample in front lights the page and the sidebar. The last colours stay when it is scrolled away.
+  const lights = ['room', 'side-light'].map((id) => $(id).getContext('2d'));
+  function glow(strength) {
+    const clip = cards[front].firstElementChild;
+    if (clip.readyState < 2) return;
+    for (const pen of lights) {
+      pen.globalAlpha = strength;
+      pen.drawImage(clip, 0, 0, 24, 24);
+    }
+  }
+  for (const pen of lights) {
+    pen.fillStyle = '#100a14'; pen.fillRect(0, 0, 24, 24);
+    for (const [x, y, colour] of [[19, 3, '#7a2f3c'], [5, 8, '#27406f'], [14, 20, '#4a2f78']]) {
+      const spot = pen.createRadialGradient(x, y, 0, x, y, 13);
+      spot.addColorStop(0, colour); spot.addColorStop(1, 'transparent');
+      pen.fillStyle = spot; pen.fillRect(0, 0, 24, 24);
+    }
+  }
+  if (!still) setInterval(() => { if (inView && !document.hidden) glow(0.08); }, 100);
+
+  // The sidebar marks the part you are reading.
+  const links = [...document.querySelectorAll('#side nav a')];
+  const targets = links.map((link) => document.querySelector(link.getAttribute('href')));
   const mark = () => {
-    let current = targets[0];
-    for (const t of targets) if (t.getBoundingClientRect().top < 120) current = t;
-    // At the very bottom the last short sections can't reach the top: mark the last one.
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) current = targets[targets.length - 1];
-    links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + current.id));
+    let current = 0;
+    targets.forEach((target, i) => { if (target.getBoundingClientRect().top < innerHeight * 0.3) current = i; });
+    // The last short parts cannot reach the top.
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) current = targets.length - 1;
+    links.forEach((link, i) => { link.classList.toggle('on', i === current); i === current ? link.setAttribute('aria-current', 'true') : link.removeAttribute('aria-current'); });
+    $('pill').style.setProperty('--y', `${links[current].offsetTop}px`);
   };
   addEventListener('scroll', mark, { passive: true });
+  addEventListener('resize', mark);
+  document.fonts.ready.then(mark);
   mark();
 
-  // On small screens the sidebar is a drawer.
-  const menu = document.getElementById('menu');
-  menu.addEventListener('click', () => {
-    const open = document.body.classList.toggle('nav-open');
-    menu.setAttribute('aria-expanded', String(open));
-  });
-  links.forEach((a) => a.addEventListener('click', () => { document.body.classList.remove('nav-open'); menu.setAttribute('aria-expanded', 'false'); }));
+  // On small screens the sidebar slides in.
+  const open = (on) => { document.body.classList.toggle('nav-open', on); $('menu').setAttribute('aria-expanded', String(on)); };
+  $('menu').addEventListener('click', () => open(true));
+  $('shade').addEventListener('click', () => open(false));
+  addEventListener('keydown', (event) => { if (event.key === 'Escape') open(false); });
+  links.forEach((link) => link.addEventListener('click', () => open(false)));
 
   // Copy a code block without its comments.
   for (const button of document.querySelectorAll('[data-copy]')) {
     button.addEventListener('click', async () => {
-      const text = button.closest('.pre').querySelector('pre').innerText
-        .split('\n').filter((l) => l.trim() && !l.trim().startsWith('#')).join('\n');
-      try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; }
-      catch { button.textContent = 'Select to copy'; }
+      const text = button.closest('.pre').querySelector('pre').innerText.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#')).join('\n');
+      try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch { button.textContent = 'Select to copy'; }
       setTimeout(() => { button.textContent = 'Copy'; }, 1500);
     });
   }

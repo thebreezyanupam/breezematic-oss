@@ -11,7 +11,10 @@ import { Stickman } from './Stickman.js';
 import { Storybook, type NextPanel } from './Storybook.js';
 import { ExplainerVideo } from './explainer/ExplainerVideo.js';
 import { PaintedVideo } from './painted/PaintedVideo.js';
+import { ArchiveVideo } from './archive/ArchiveVideo.js';
+import { packLook } from './packs.js';
 import { ReelVideo } from './reel/ReelVideo.js';
+import { TitleCard } from './TitleCard.js';
 import {
   beatWords,
   type Beat,
@@ -41,6 +44,8 @@ const BeatScene: React.FC<{
   textured: boolean;
   /** Storybook only: lay the effect field over the panels. */
   panelTexture: boolean;
+  /** 0 is the amount each look has always used. */
+  effectStrength: number;
   boardTheme: BoardTheme;
   boardContent: BoardContent;
   boardImagery: BoardImagery;
@@ -53,7 +58,7 @@ const BeatScene: React.FC<{
   fontFamily: string;
   /** The stick figure's scene in the beat before, for the change-of-place move. */
   previousScene?: string | null;
-}> = ({ beat, seed, effect, imagery, style, captionScale, subtitles, mode, textured, panelTexture, boardTheme, boardContent, boardImagery, words, index, durationInFrames, nextPanel, previousScene, fontFamily }) => {
+}> = ({ beat, seed, effect, imagery, style, captionScale, subtitles, mode, textured, panelTexture, effectStrength, boardTheme, boardContent, boardImagery, words, index, durationInFrames, nextPanel, previousScene, fontFamily }) => {
   const displayWords = beatWords(beat.lines);
   const emphasisWord =
     beat.emphasisWordIndex === null ? null : (displayWords[beat.emphasisWordIndex] ?? null);
@@ -76,6 +81,7 @@ const BeatScene: React.FC<{
           effect={effect}
           seed={seed}
           textured={textured}
+          strength={effectStrength}
           theme={boardTheme}
           content={boardContent}
           imagery={boardImagery}
@@ -120,6 +126,7 @@ const BeatScene: React.FC<{
           // before this existed renders exactly as it did: every sheet ever
           // written carries an effect, and most of them never meant it to show.
           effect={panelTexture ? effect : null}
+          strength={effectStrength}
         />
       ) : null}
       {onStage ? (
@@ -182,6 +189,10 @@ export const KineticVideo: React.FC<{ sheet: BeatSheet }> = ({ sheet }) => {
   const fontReady = useInterFont();
   const fontFamily = familyForLanguage(language(sheet.meta.language).font);
 
+  // An added style that draws itself.
+  const Pack = packLook(sheet.meta.pack);
+  if (Pack !== null) return fontReady ? <Pack sheet={sheet} fontFamily={fontFamily} /> : null;
+
   // The explainer is its own edit: its transitions, captions and plug span
   // beats, so it cannot be one more branch inside a single beat's scene.
   if (sheet.meta.mode === 'explainer') {
@@ -191,9 +202,12 @@ export const KineticVideo: React.FC<{ sheet: BeatSheet }> = ({ sheet }) => {
   if (sheet.meta.mode === 'documentary') {
     return fontReady ? <ReelVideo sheet={sheet} fontFamily={fontFamily} /> : null;
   }
+  if (sheet.meta.mode === 'archive') {
+    return fontReady ? <ArchiveVideo sheet={sheet} fontFamily={fontFamily} /> : null;
+  }
   // The painted mode paints its own scenes and writes its own words.
   if (sheet.meta.mode === 'painted') {
-    return fontReady ? <PaintedVideo sheet={sheet} /> : null;
+    return fontReady ? <PaintedVideo sheet={sheet} fontFamily={fontFamily} /> : null;
   }
 
   return (
@@ -227,6 +241,7 @@ export const KineticVideo: React.FC<{ sheet: BeatSheet }> = ({ sheet }) => {
               mode={sheet.meta.mode}
               textured={sheet.meta.boardTexture}
               panelTexture={sheet.meta.panelTexture}
+              effectStrength={sheet.meta.effectStrength}
               boardTheme={sheet.meta.boardTheme}
               boardContent={sheet.meta.boardContent}
               boardImagery={sheet.meta.boardImagery}
@@ -243,6 +258,7 @@ export const KineticVideo: React.FC<{ sheet: BeatSheet }> = ({ sheet }) => {
         );
       })}
       <Grain />
+      {fontReady ? <TitleCard sheet={sheet} fontFamily={fontFamily} /> : null}
     </AbsoluteFill>
   );
 };

@@ -143,6 +143,7 @@ export async function writeShotQueries(options: {
       },
       async () => {
         const response = await generate({
+          purpose: 'Choosing what to search for',
           model: MODELS.llm.script,
           systemInstruction:
             'You choose stock footage for vertical short videos. You return JSON and nothing ' +

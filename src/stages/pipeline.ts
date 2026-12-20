@@ -1,4 +1,4 @@
-import { REEL_TAIL_MS } from '../reel.js';
+import { REEL_TAIL_MS, isReel } from '../reel.js';
 import { reelSheet, reelTiming, reelVoice } from './reel.js';
 import path from 'node:path';
 import { withoutLook, workSlug } from '../workslug.js';
@@ -22,6 +22,7 @@ import {
   type ImageSource,
   type StyleName,
   type SubtitleMode,
+  type SfxAmount,
   type ArtStyle,
   type SfxCue,
   type TemplateName,
@@ -50,7 +51,9 @@ import { directStickman } from './action.js';
 import { phrasesOf, timedWar } from './stickworld.js';
 
 import { paintSettings, type StickBeat, type StickWorld } from './stickworld.js';
-import { ART_DIRECTION as STORY_ART, canDrawPanels, generatePanels } from './storybook.js';
+import { addNote, engines } from '../engines.js';
+import { usedUp } from '../providers/cloudflare.js';
+import { ART_DIRECTION as STORY_ART, canDrawPanels, drawers, generatePanels, type Drawer } from './storybook.js';
 import { directGraphics } from './graphics.js';
 import { directPainting, writePaintCredits } from './paintdirect.js';
 import { readConnection } from '../providers/youtube.js';
@@ -204,6 +207,72 @@ export function pictureChoicesPath(slug: string): string {
  * search: when the check could not run, or found no subject and there is a
  * model to ask instead.
  */
+type Lines = { topic: string; script: string; beatTexts: readonly string[]; seed: number; force: boolean };
+
+/** What a drawn picture is made of, where it has to sit among photographs and film. */
+const FILM_STILL: Record<string, string> = {
+  archive: 'Cinematic film still: photographic, one hard light in deep shadow, muted cold colour with a little warm light, fine film grain',
+  documentary: 'Cinematic documentary photograph: natural directional light, rich real texture, restrained colour, shallow depth of field',
+};
+
+/** Who was asked to draw, if they can. A choice that cannot be carried out is said, not swapped for another bill. */
+function chosenDrawer(): Drawer | undefined {
+  const { maker } = engines();
+  if (maker === 'auto' || maker === 'archives') return undefined;
+  if (!drawers().includes(maker)) throw new Error(`Pictures cannot be drawn with ${DRAWER_NAMES[maker]}: its key is missing or not right. Check it in Settings, or choose another way to get pictures.`);
+  return maker;
+}
+const DRAWER_NAMES: Record<Drawer, string> = { cloudflare: 'Cloudflare', gemini: 'Gemini', fal: 'fal.ai' };
+
+/** A video that is meant to be pictures does not get finished without them. */
+function enoughDrawn(images: readonly (BeatImage | null)[], texts: readonly string[], problem: string | undefined): void {
+  const wanted = texts.filter((text) => text.trim() !== '').length;
+  const drawn = images.filter((image) => image !== null).length;
+  if (drawn * 2 < wanted) {
+    throw new Error(`Your video was stopped, because ${drawn === 0 ? 'its pictures' : `${wanted - drawn} of its ${wanted} pictures`} could not be drawn. ${problem ?? 'Try again in a few minutes.'}`);
+  }
+  if (drawn < wanted) addNote(`${wanted - drawn} of ${wanted} pictures could not be drawn.`);
+}
+
+async function drawnPictures(options: Lines & { mode: string }, drawer: Drawer): Promise<{ images: (BeatImage | null)[]; problem?: string }> {
+  return generatePanels({
+    topic: options.topic, script: options.script, beatTexts: options.beatTexts, seed: options.seed, force: options.force, drawer,
+    ...(drawer === 'gemini' ? { memory: options.topic, memoryVariant: options.mode } : {}),
+    // The archive shows its pictures in a wide frame, where a tall drawing loses its head.
+    frame: { ...(options.mode === 'archive' ? { width: 1472, height: 832, orientation: 'landscape' as const } : { width: 832, height: 1472, orientation: 'portrait' as const }), kind: 'short', medium: FILM_STILL[options.mode] ?? FILM_STILL['documentary']! },
+  });
+}
+
+/**
+ * The pictures of a documentary: real ones, drawn ones, or real ones with the
+ * gaps drawn. A subject somebody made up has no photographs, and is drawn
+ * whole rather than illustrated with whatever shares a word with it.
+ */
+async function reelPictures(options: Lines & { mode: string; beatMs: readonly number[]; slug: string }): Promise<(BeatImage | null)[] | null> {
+  const chosen = chosenDrawer();
+  if (chosen !== undefined) {
+    const { images, problem } = await drawnPictures(options, chosen);
+    enoughDrawn(images, options.beatTexts, problem);
+    return images;
+  }
+  const empty = usedUp();
+  if (empty !== null && engines().maker === 'auto') addNote('Cloudflare\'s free drawing for today is used up, so this video has only real pictures.');
+  const free = engines().maker === 'auto' && empty === null && drawers().includes('cloudflare');
+  let madeUp = false;
+  const found = await stockPictures({ ...options, invented: () => { madeUp = true; return free; } });
+  if (madeUp && !free) {
+    addNote('This subject is made up, so free archives have few real pictures of it. For pictures that match, choose drawn pictures and make it again.');
+  }
+  if (!free) return found;
+  const images = found ?? options.beatTexts.map(() => null);
+  const gaps = options.beatTexts.map((text, index) => (images[index] == null ? text : ''));
+  if (gaps.every((text) => text.trim() === '')) return images;
+  const { images: drawn, problem } = await drawnPictures({ ...options, beatTexts: gaps }, 'cloudflare');
+  if (problem !== undefined) addNote(`Some pictures could not be drawn. ${problem}`);
+  const all = images.map((image, index) => image ?? drawn[index] ?? null);
+  return all.some((image) => image !== null) ? all : null;
+}
+
 async function stockPictures(options: {
   topic: string;
   script: string;
@@ -211,9 +280,11 @@ async function stockPictures(options: {
   beatMs: readonly number[];
   force: boolean;
   slug: string;
+  invented?: () => boolean;
 }): Promise<(BeatImage | null)[] | null> {
   const matched = await matchedImages(options);
   if (matched === null) return null;
+  if (matched.stopped === true) return matched.images;
   if (matched.choices.length === 0 && hasModel()) return null;
   writeJsonAtomic(pictureChoicesPath(options.slug), matched.choices);
   const empty = matched.images.filter((image) => image === null).length;
@@ -304,6 +375,8 @@ export type ProduceOptions = {
   subtitles?: SubtitleMode;
   /** Storybook only: the drawing style every panel shares. */
   artStyle?: ArtStyle;
+  /** An added style, by its folder under styles/. `mode` is the look it is built on. */
+  pack?: string;
   /**
    * The stick figure's world: drawn scenes (free), or backgrounds painted for
    * the story's actual places, one per place (about a third of a cent each).
@@ -313,6 +386,13 @@ export type ProduceOptions = {
   panelTexture?: boolean;
   /** Which sound-effect cues are audible. The sheet records the rest anyway. */
   sfxCues?: readonly SfxCue[];
+  /** For the looks that make their own sounds, and how loud any short's sounds are. */
+  sfxAmount?: SfxAmount;
+  sfxDb?: number;
+  /** How much of the effect shows, 0 to 1. */
+  effectStrength?: number;
+  /** Shown in the video. */
+  title?: string;
   /** Which cloned voice reads it, when the engine is 'clone'. */
   cloneVoice?: string;
   /**
@@ -386,14 +466,20 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   const imagery =
     mode === 'whiteboard' || mode === 'stickman' || mode === 'painted'
       ? 'off'
-      : mode === 'cinema' || mode === 'storybook' || mode === 'explainer' || mode === 'documentary'
+      : mode === 'cinema' || mode === 'storybook' || mode === 'explainer' || isReel(mode)
         ? 'blend'
         : (options.imagery ?? DEFAULT_IMAGERY);
 
   // Nothing below is cheap, and a missing key for the pictures is the operator's
   // to fix. Fail before a minute of narration has been synthesised for a video
   // that would come out with no images in it.
+  const drawer = mode === 'storybook' || isReel(mode) ? chosenDrawer() : undefined;
+  // Said before the voice is recorded, not after.
+  const empty = drawer === 'cloudflare' || (mode === 'storybook' && drawer === undefined && drawers()[0] === 'cloudflare') ? usedUp() : null;
+  if (empty !== null) throw new Error(empty);
   if (imagery !== 'off' && (mode === 'storybook' ? !canDrawPanels() : imageSource === 'ai')) assertImageProvider();
+  // Gemini charges for every picture, so it only ever draws when it was chosen.
+  if (mode === 'storybook' && drawer === undefined && drawers()[0] === 'gemini') throw new Error('Choose who draws the pictures first. Gemini can, for about 4 cents each, or a Cloudflare key draws them free.');
   if (imagery !== 'off' && imageSource === 'ai-free') assertFreeImageProvider();
 
   // A cut into a photograph is still a cut, so this is a warning rather than a
@@ -439,7 +525,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     // script rather than being the one part that differs every render.
     seed,
   });
-  const reading = mode === 'documentary' ? await reelVoice(read, slug) : read;
+  const reading = isReel(mode) ? await reelVoice(read, slug) : read;
 
   stage('align');
   const alignment = await alignWords({
@@ -451,7 +537,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
   });
 
   // A reel puts its two long pauses back where the edit wants them, and cuts by the phrase.
-  const reel = mode === 'documentary' ? reelTiming(reading.audioPath, script.fullText, alignment.words) : null;
+  const reel = isReel(mode) ? reelTiming(reading.audioPath, script.fullText, alignment.words, mode === 'archive') : null;
   const voice = reel === null ? reading : { ...reading, durationMs: reading.durationMs + reel.addedMs };
   const words = reel?.words ?? alignment.words;
 
@@ -490,7 +576,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
      * frame. The explainer holds on for a moment after, which is what lets the
      * frame settle and the music fade instead of the whole thing being cut off.
      */
-    durationMs: voice.durationMs + (mode === 'explainer' ? OUTRO_MS : mode === 'documentary' ? REEL_TAIL_MS : 0),
+    durationMs: voice.durationMs + (mode === 'explainer' ? OUTRO_MS : isReel(mode) ? REEL_TAIL_MS : 0),
     // A painting needs a few seconds to come in, so painted beats are whole sentences too.
     ...(mode === 'explainer' || mode === 'painted' ? { beatMs: EXPLAINER_BEAT_MS, cut: 'sentence' as const } : {}),
     ...(reel === null ? {} : { beatMs: { min: 0, max: Infinity }, cut: 'sentence' as const }),
@@ -509,8 +595,13 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     captionScale: options.captionScale ?? CAPTION_SCALE.default,
     subtitles: options.subtitles ?? 'burned',
     artStyle: options.artStyle ?? 'auto',
+    pack: options.pack ?? null,
     panelTexture: options.panelTexture ?? false,
     sfxCues: options.sfxCues ?? DEFAULT_SFX_CUES,
+    ...(options.sfxAmount === undefined ? {} : { sfxAmount: options.sfxAmount }),
+    ...(options.sfxDb === undefined ? {} : { sfxDb: options.sfxDb }),
+    ...(options.effectStrength === undefined ? {} : { effectStrength: options.effectStrength }),
+    ...(options.title === undefined ? {} : { title: options.title.slice(0, 80) }),
     series: options.series ?? null,
     mode,
     boardTexture: options.boardTexture ?? false,
@@ -558,7 +649,8 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     const supplied = chooseOwn(slug, panelTexts.length);
     const found = supplied;
 
-    const { images: drawn } = await generatePanels({
+    const { images: drawn, problem } = await generatePanels({
+      ...(drawer === undefined ? {} : { drawer, ...(drawer === 'gemini' ? { memory: subject, memoryVariant: options.artStyle ?? 'auto' } : {}) }),
       topic: subject,
       script: script.fullText,
       // A beat that already has a picture is not drawn, and not paid for.
@@ -569,6 +661,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     });
 
     const panels = panelTexts.map((_, index) => found[index] ?? drawn[index] ?? null);
+    enoughDrawn(panels, panelTexts, problem);
     writeCredits(slug, panels);
     return {
       ...planned,
@@ -697,7 +790,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
               force: options.force,
               longestBeatMs: longestBeat(planned.sheet),
             })
-          : await stockPictures({ topic: subject, script: script.fullText, beatTexts, beatMs: planned.sheet.beats.map((beat) => beat.endMs - beat.startMs), force: options.force, slug }) ??
+          : await (reel === null ? stockPictures : reelPictures)({ topic: subject, script: script.fullText, beatTexts, beatMs: planned.sheet.beats.map((beat) => beat.endMs - beat.startMs), force: options.force, slug, seed, mode }) ??
             await chooseImages({
               topic: subject,
               seed,

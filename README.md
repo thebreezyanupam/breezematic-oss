@@ -9,11 +9,9 @@ publish it.
 
 **Website:** https://breezematic-oss.vercel.app
 
-| Kinetic documentary | Motion graphics | Kinetic | Painted |
+| Dark Archive | Kinetic documentary | Whiteboard | Painted |
 |---|---|---|---|
-| ![Kinetic documentary](src/app/assets/look-documentary.jpg) | ![Motion graphics](src/app/assets/look-explainer.jpg) | ![Kinetic](src/app/assets/look-kinetic.jpg) | ![Painted](src/app/assets/look-painted.jpg) |
-| **Cinematic** | **Stick figure** | **Whiteboard** | |
-| ![Cinematic](src/app/assets/look-cinema.jpg) | ![Stick figure](src/app/assets/look-stickman.jpg) | ![Whiteboard](src/app/assets/look-whiteboard.jpg) | |
+| ![Dark Archive](src/app/assets/look-archive.jpg) | ![Kinetic documentary](src/app/assets/look-documentary.jpg) | ![Whiteboard](src/app/assets/look-whiteboard.jpg) | ![Painted](src/app/assets/look-painted.jpg) |
 
 ## Start
 
@@ -27,7 +25,8 @@ pnpm cli app
 ```
 
 Open http://localhost:4747/app, paste a script, pick a look and press **Create**. No account
-or key is needed. `pnpm cli doctor` checks that everything is in place.
+or key is needed. **Settings, System** lists everything the app needs and says how to add what is
+missing. `pnpm cli doctor` does the same in the terminal.
 
 The first video takes longer, because the voice, the speech timing model and the picture
 checker are downloaded once and then kept.
@@ -36,18 +35,23 @@ With Docker: `docker compose build`, then `docker compose up app`.
 
 ## What you can make
 
-**Short** videos are vertical, 1080 × 1920. There are eight looks:
+**Short** videos are vertical, 1080 × 1920. There are five looks:
 
 | look | what it is |
 |---|---|
+| **Dark Archive** | photocopied case files and dark 3D sets in turn, huge words behind the subject, captions hung on strings |
 | **Kinetic documentary** | fast cuts on the words, cut-outs, big numbers and archive pictures, made for reels |
-| **Motion graphics** | real pictures with charts, counters and maps |
-| **Kinetic** | big type that moves with the voice |
-| **Illustrations** | a drawn scene for every line (needs a Cloudflare or fal.ai key) |
-| **Painted** | watercolour, painted live |
-| **Cinematic** | film cuts, zooms and grade |
-| **Stick figure** | a character acts it out |
 | **Whiteboard** | handwriting and drawings |
+| **Painted** | watercolour, painted live |
+| **Illustrations** | a drawn scene for every line (needs a Cloudflare, Gemini or fal.ai key) |
+
+More styles live in the **Store**. Add one from a GitHub link, or have Claude make one, and put
+the ones you want on the home screen. Each added style is a folder of its own in
+[`styles/`](styles/README.md), so a copy of this project can have new styles without any other
+file changing.
+
+Each look has its own **Style settings**: a background effect (gradient, clouds, fluid, aurora or
+static) and its strength, captions, sound effects and their volume. A title on the video is optional.
 
 **Long** videos are widescreen, with three looks: Cinematic, Storybook and Stick figure. Long
 also makes sleep stories.
@@ -56,10 +60,12 @@ also makes sleep stories.
 
 - **Create** takes your script, or writes one from an idea if you have added an AI key. Choose
   the look, voice, background music and caption size. While a video is made you see the time
-  left, and its progress stays in the sidebar. If the app is closed part way, it carries on
+  left, and its progress stays in the sidebar. When it is done, a short report says how long each
+  step took. If the app is closed part way, it carries on
   with the video when you start it again.
 - **Videos** holds everything you have made. Download a video, post it to YouTube or a Facebook
   Page, or open it in the **editor** to change it and make it again.
+- **Store** has every style. Choose which are on the home screen, and add or delete your own.
 - **Voices** plays every voice and holds the ones you have copied.
 - **Settings** has your channels, keys, spending and the animation shown while a video is made.
 
@@ -78,7 +84,7 @@ company it belongs to.
 |---|---|
 | **Gemini**, **Claude** or **OpenAI** | writes scripts from an idea and picks the pictures and film; any one is enough |
 | **fal.ai** | pictures made for the video instead of found, about 2¢ for a short |
-| **Cloudflare** | draws the Illustrations look |
+| **Cloudflare** | draws the Illustrations look, and fills in where the free archives have no picture |
 | **Pexels**, **ElevenLabs**, **Freesound** | stock footage, more voices, more sound effects |
 
 With more than one AI key, Gemini is asked first, then Claude, then OpenAI, and the next one
@@ -94,7 +100,7 @@ BreezeMatic searches Wikipedia, Wikimedia Commons, the Internet Archive, NASA, t
 Openverse. It uses only public domain and CC BY work, and writes the credits each video owes to
 `work/<video>/credits.txt`. Include them when you publish.
 
-- **With a Gemini, Claude or OpenAI key** (Kinetic documentary), the model plans a search for
+- **With a Gemini, Claude or OpenAI key** (Kinetic documentary and Dark Archive), the model plans a search for
   each line, looks at what came back, and chooses the picture or clip that shows it.
 - **Without one**, a small vision model on your computer (CLIP, about 150 MB) compares pictures
   with the script and drops those that do not show the subject.
@@ -138,7 +144,7 @@ src/
   app/            the local server and its pages
   stages/         the pipeline; pipeline.ts puts the stages together
   providers/      the AI, voice, picture and publishing services
-  remotion/       what each look draws; reel/ is Kinetic documentary
+  remotion/       what each look draws; reel/ is Kinetic documentary, archive/ is Dark Archive
   cli.ts          the command line
 tests/            the test suite
 ```

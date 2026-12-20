@@ -180,7 +180,8 @@ export function keyStates(): KeyState[] {
     return {
       ...field,
       set,
-      shown: !set ? '' : field.secret ? hint(value) : value,
+      // A value that is not what the box is for may well be a secret.
+      shown: !set ? '' : field.secret || (field.name === 'CLOUDFLARE_ACCOUNT_ID' && !/^[0-9a-f]{32}$/i.test(value)) ? hint(value) : value,
       source: !set ? null : saved[field.name] === value ? 'app' : 'env',
     };
   });
@@ -225,6 +226,15 @@ function check(name: KeyName, value: string): string {
   if (/\s/.test(value)) throw new KeyError(`${name}: a key has no spaces in it — check the paste`);
   const whose = recogniseKey(value);
   if (whose !== null && whose !== name) throw new KeyError(`that is a ${keyLabel(whose)} key, not a ${keyLabel(name)} one`);
+  if (name === 'CLOUDFLARE_ACCOUNT_ID') {
+    // The address of any page of the dashboard has it in it.
+    const id = /(?:^|\/)([0-9a-f]{32})(?:$|[/?#])/i.exec(value)?.[1];
+    if (id === undefined) throw new KeyError('that is not a Cloudflare account ID. It is 32 letters and digits, and the Workers AI page shows it');
+    return id.toLowerCase();
+  }
+  if (name === 'CLOUDFLARE_API_TOKEN' && (/^[0-9a-f]{32}$/i.test(value) || value.startsWith('cfk_'))) {
+    throw new KeyError(value.startsWith('cfk_') ? 'that is your key for the whole Cloudflare account. Make a token with the Workers AI template instead' : 'that looks like the account ID. The token is the other one');
+  }
   if (name === 'SUPABASE_URL') {
     if (!/^https:\/\/[^\s/]+/.test(value)) throw new KeyError('the Supabase URL starts with https://');
     return value.replace(/\/+$/, '');

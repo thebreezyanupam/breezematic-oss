@@ -235,6 +235,7 @@ export async function directPainting(options: {
         { v: DIRECTION_VERSION, model: MODELS.llm.script, topic: options.topic, script: options.script, beats: options.beatTexts, seed: options.seed, icons: names.length },
         async () => {
           const response = await generate({
+            purpose: 'Directing the painting',
             model: MODELS.llm.script,
             systemInstruction: 'You are the art director of a hand-painted storybook video. You return JSON and nothing else.',
             prompt: request(options.topic, options.script, options.beatTexts, names),

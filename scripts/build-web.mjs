@@ -10,8 +10,10 @@ import { fileURLToPath } from 'node:url';
  * patched -- the app's local page signs people in, and this one never does.
  *
  *   src/web/index.html   the page
- *   src/web/frame.jpg    a frame from a BreezeMatic video, shown in the editor
- *   font.woff2           Inter, the one typeface
+ *   src/web/app.jpg      the Create page
+ *   look-*.mp4, .jpg     the app's own samples, one for each look
+ *   font.woff2           Inter, for reading
+ *   display.woff2        Inter Display, for headings, as in the app
  */
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,8 +24,12 @@ const OUT = path.join(ROOT, 'web');
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 fs.copyFileSync(path.join(SRC, 'index.html'), path.join(OUT, 'index.html'));
-fs.copyFileSync(path.join(SRC, 'frame.jpg'), path.join(OUT, 'frame.jpg'));
+fs.copyFileSync(path.join(SRC, 'app.jpg'), path.join(OUT, 'app.jpg'));
+for (const look of ['archive', 'documentary', 'whiteboard', 'painted', 'storybook']) {
+  for (const type of ['mp4', 'jpg']) fs.copyFileSync(path.join(ROOT, 'src', 'app', 'assets', `look-${look}.${type}`), path.join(OUT, `look-${look}.${type}`));
+}
 fs.copyFileSync(FONT, path.join(OUT, 'font.woff2'));
+fs.copyFileSync(path.join(ROOT, 'src', 'app', 'assets', 'inter-display.woff2'), path.join(OUT, 'display.woff2'));
 
 for (const name of fs.readdirSync(OUT)) {
   console.log(`${name.padEnd(16)} ${Math.round(fs.statSync(path.join(OUT, name)).size / 1024)} KB`);

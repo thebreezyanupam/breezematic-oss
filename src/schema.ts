@@ -48,8 +48,11 @@ export const STYLE_NAMES = ['editorial', 'brutalist', 'whisper', 'highlight', 'o
  *
  * "documentary" is the fast reel edit: a new shot every phrase, cut on the
  * words, with every word on screen (src/reel.ts).
+ *
+ * "archive" is the case file: photocopies on paper with one red mark, dark sets
+ * with a huge word standing behind the subject, and captions hung on strings.
  */
-export const RENDER_MODES = ['kinetic', 'whiteboard', 'cinema', 'stickman', 'storybook', 'explainer', 'painted', 'documentary'] as const;
+export const RENDER_MODES = ['kinetic', 'whiteboard', 'cinema', 'stickman', 'storybook', 'explainer', 'painted', 'documentary', 'archive'] as const;
 
 /**
  * How the words appear over a drawn panel.
@@ -167,6 +170,10 @@ const slug = z
   .string()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be lowercase kebab-case');
 
+export const SFX_AMOUNTS = ['full', 'big', 'off'] as const;
+export type SfxAmount = (typeof SFX_AMOUNTS)[number];
+const sfxAmount = z.enum(SFX_AMOUNTS);
+
 export const metaSchema = z
   .object({
     topic: z.string().min(1),
@@ -198,6 +205,12 @@ export const metaSchema = z
     /** Storybook only: the drawing style every panel shares. */
     artStyle: artStyle.default('auto'),
     /**
+     * An added style, by its folder under styles/. `mode` is the look it is
+     * built on, which draws it when the style has no animation of its own or
+     * is not here any more.
+     */
+    pack: z.string().max(64).nullable().default(null),
+    /**
      * Storybook only: lay the effect field over the panels.
      *
      * Off by default for the same reason the whiteboard's texture is: a clean
@@ -225,6 +238,14 @@ export const metaSchema = z
     sfxCues: z.array(sfxCue).default(['whoosh', 'riser']),
     /** The war channel's sound effects, all together, up or down from where they sit, in dB. */
     warSfxDb: z.number().min(-24).max(12).default(0),
+    /** The looks that make their own sounds: all of them, only the big moments, or none. */
+    sfxAmount: sfxAmount.default('full'),
+    /** A short's sound effects, all together, up or down from where they sit, in dB. */
+    sfxDb: z.number().min(-18).max(12).default(0),
+    /** How much of the effect shows. 0 leaves a look as it was made, which every older sheet was. */
+    effectStrength: z.number().min(0).max(1).default(0),
+    /** Shown in the video when there is one. Not the topic, which names the folder. */
+    title: z.string().max(80).default(''),
     /**
      * Which series this was made in, by id, or null for a one-off. Recorded on
      * the sheet rather than kept in a side list so a video cannot be separated
@@ -454,7 +475,7 @@ export const beatSchema = z
       .array(z.object({ text: z.string().min(1), startMs: ms, endMs: ms }).strict())
       .nullable()
       .default(null),
-    /** Documentary only: what this phrase's shot is. */
+    /** Documentary and archive only: what this phrase's shot is. */
     shot: reelShotSchema.nullable().optional(),
   })
   .strict()
@@ -486,7 +507,7 @@ export const beatSheetSchema = z
     music: musicSchema,
     beats: z.array(beatSchema).min(1),
     sfx: z.array(sfxSchema),
-    /** Documentary only: the title drop and the turn. */
+    /** Documentary and archive only: the title drop and the turn. */
     reel: reelSchema.nullable().optional(),
   })
   .strict()

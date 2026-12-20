@@ -69,6 +69,22 @@ async function load(task: 'depth-estimation' | 'background-removal', model: stri
 /** What transformers.js hands back for an image: raw pixels and their layout. */
 type RawImage = { data: Uint8Array | Uint8ClampedArray; width: number; height: number; channels: number };
 
+/**
+ * The subject of a picture, as the model sees it. The last answer is kept:
+ * where a subject stands and what it looks like cut out are asked one after
+ * the other about the same picture, and each asking takes several seconds.
+ */
+let separated: { key: string; matte: Promise<RawImage | undefined> } | null = null;
+function separate(source: string): Promise<RawImage | undefined> {
+  const key = `${source}|${fs.statSync(source).mtimeMs}`;
+  if (separated?.key !== key) {
+    const matte = load('background-removal', CUTOUT_MODEL).then(async (remove) => ((await remove(source)) as RawImage[])[0]);
+    separated = { key, matte };
+    matte.catch(() => { separated = null; });
+  }
+  return separated.matte;
+}
+
 /* ------------------------------------------------------------------ depth -- */
 
 /**
@@ -314,9 +330,7 @@ export async function cutOutSubject(
 ): Promise<CutResult> {
   let matte: RawImage;
   try {
-    const remove = await load('background-removal', CUTOUT_MODEL);
-    const result = (await remove(source)) as RawImage[];
-    const first = result[0];
+    const first = await separate(source);
     if (first === undefined) return { ok: false, why: 'the model returned nothing' };
     matte = first;
   } catch (error) {
@@ -416,9 +430,7 @@ export async function subjectMatte(
 ): Promise<SubjectMatte | { ok: false; why: string }> {
   let matte: RawImage;
   try {
-    const remove = await load('background-removal', CUTOUT_MODEL);
-    const result = (await remove(source)) as RawImage[];
-    const first = result[0];
+    const first = await separate(source);
     if (first === undefined) return { ok: false, why: 'the model returned nothing' };
     matte = first;
   } catch (error) {

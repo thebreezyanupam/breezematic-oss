@@ -25,8 +25,10 @@ import { SFX_CUES, type BeatSheet } from '../schema.js';
 import { picturePath } from './render.js';
 import { planWarSound, writeWarCredits } from './warsound.js';
 import { planExplainerSound } from './explainsound.js';
+import { ARCHIVE_SFX_LUFS, archiveMusicGain, archiveSounds } from './archivesound.js';
 import { mixReel } from './reelsound.js';
-import { reelSrt } from '../reel.js';
+import { withMadeSounds } from './madesfx.js';
+import { isReel, reelSrt } from '../reel.js';
 import { DUCK_DB } from './essaysound.js';
 import type { StickBeat } from './stickworld.js';
 
@@ -371,7 +373,6 @@ export async function mixVideo(sheet: BeatSheet, options: { force: boolean }): P
   // milliseconds away from meta.durationMs, and the audio has to follow it.
   const durationMs = await probeVideoDurationMs(picture);
 
-  const library = loadSfxLibrary();
   /**
    * The sheet keeps every cue the plan could justify; this is where the ones
    * the author switched off stop being audible. Filtering here rather than at
@@ -384,7 +385,9 @@ export async function mixVideo(sheet: BeatSheet, options: { force: boolean }): P
     const off = SFX_CUES.filter((cue) => !sheet.meta.sfxCues.includes(cue));
     log.info(`sfx: ${off.join(', ')} switched off (${muted} cue(s) not mixed)`);
   }
-  const placements = placeCues(library, wanted);
+  const library = await withMadeSounds(loadSfxLibrary(), wanted.map((entry) => entry.cue));
+  const trim = sheet.meta.sfxDb;
+  const placements = placeCues(library, trim === 0 ? wanted : wanted.map((entry) => ({ ...entry, gainDb: entry.gainDb + trim })));
   if (placements.length === 0 && wanted.length > 0) {
     log.warn(`no samples in ${library.dir}: mixing ${wanted.length} cue(s) as silence`);
   }
@@ -432,9 +435,13 @@ export async function mixVideo(sheet: BeatSheet, options: { force: boolean }): P
   let sfx: string | undefined;
   let summed: string;
   let placed = placements.length;
-  if (sheet.meta.mode === 'documentary') {
+  if (isReel(sheet.meta.mode)) {
     // A reel's music is arranged round its title and its turn, and its effects are its own.
-    ({ music, sfx, summed, placed } = await mixReel(sheet, { durationMs, dir: workDir(sheet.meta.slug) }));
+    ({ music, sfx, summed, placed } = await mixReel(sheet, {
+      durationMs,
+      dir: workDir(sheet.meta.slug),
+      ...(sheet.meta.mode === 'archive' ? { sounds: archiveSounds(sheet), sfxLufs: ARCHIVE_SFX_LUFS, music: archiveMusicGain(sheet, durationMs) } : {}),
+    }));
     fs.mkdirSync(dirs.out, { recursive: true });
     const lines = sheet.beats.flatMap((beat) => beat.shot?.lines ?? []);
     fs.writeFileSync(path.join(dirs.out, `${sheet.meta.slug}.srt`), reelSrt(lines, durationMs));

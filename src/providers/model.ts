@@ -65,6 +65,7 @@ export async function generate(request: ModelRequest): Promise<ModelResponse> {
         model,
         detail: `${round(answer.inputTokens)} in / ${round(answer.outputTokens)} out`,
         usd: priceOf(model, answer.inputTokens, answer.outputTokens),
+        purpose: request.purpose,
       });
       // Some models wrap JSON in a code fence however they are asked not to.
       const text = answer.text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/, '$1');

@@ -12,6 +12,8 @@ export type ModelRequest = {
   images?: readonly { bytes: Buffer; mime: string }[];
   /** Writing that is worth more thought than sorting and labelling. */
   careful?: boolean;
+  /** What the answer is for, in the spending record. */
+  purpose?: string;
 };
 
 export type ModelResponse = {
