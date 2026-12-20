@@ -171,6 +171,10 @@
   .face > img.on { opacity: 1; }
   .screen > .light { position: absolute; left: -75%; top: -32%; width: 250%; height: 164%; filter: blur(64px) saturate(1.5); opacity: 0.5; pointer-events: none; z-index: -1; -webkit-mask: radial-gradient(closest-side, #000 10%, transparent); mask: radial-gradient(closest-side, #000 10%, transparent); }
   .stage > .screen > .light { display: none; }
+  /* Only the particles: no frame, and nothing behind them. */
+  .screen.bare > .face { background: none; box-shadow: none; }
+  .screen.bare > .light { display: none; }
+  .swarm { position: absolute; pointer-events: none; max-width: none; }
   .stage > div { position: relative; z-index: 1; }
   .face > .dye { filter: blur(7px) saturate(1.15); opacity: 0.92; }
   .word { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; font: 600 clamp(40px, 6vw, 92px)/0.95 var(--display); letter-spacing: -0.05em; text-align: center; white-space: pre-line; }
@@ -1317,7 +1321,7 @@ const deck = {
 }
 
 const MOTIONS = [
-  ['particles', 'Particles', 'A faint shade of your video, filled in one particle at a time'],
+  ['particles', 'Particles', 'They fly in from everywhere and gather until they are your video'],
   ['ascii', 'ASCII', 'All 0 at the start, the words of your script along the way, all 1 when it is done'],
   ['fluid', 'Fluid', 'The original: colour drifting under glass'],
   ['gallery', 'Gallery', 'Your pictures, one after another'],
@@ -1335,7 +1339,7 @@ function animate(host, text, tag = '') {
   const glow = host.id === 'reel' ? room.paint : Motion.light(host.querySelector('.light'));
   const lines = phrases(text);
   let engine = null, timer = null, again = null, images = [], kind = '', done = 0, at = 0, said = text;
-  const halt = () => { clearInterval(timer); engine?.stop(); engine = again = null; face.replaceChildren(); };
+  const halt = () => { clearInterval(timer); engine?.stop(); engine = again = null; host.classList.remove('bare'); face.replaceChildren(); };
   const gallery = () => {
     if (images.length === 0) {
       // Nothing to hang yet, so the title waits on the wall a word at a time.
@@ -1378,9 +1382,11 @@ function animate(host, text, tag = '') {
   };
   const particles = () => {
     const canvas = el('canvas'), tints = FLUIDS[tag] ?? FLUIDS.other;
-    face.replaceChildren(canvas);
-    engine = Motion.particles(canvas, { after: glow, tints });
-    if (!engine) return gallery();
+    canvas.className = 'swarm';
+    host.append(canvas);
+    host.classList.add('bare');
+    engine = Motion.particles(canvas, { frame: face, field: host.closest('.motion-demo, main'), tints });
+    if (!engine) { canvas.remove(); host.classList.remove('bare'); return gallery(); }
     const card = Motion.poster(text, shape(host), tints);
     cycle(() => images.length ? images[at % images.length] : card, () => images.length ? 7000 : 0);
   };

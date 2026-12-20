@@ -2,7 +2,7 @@
  * What moves on the screen while a video is being made.
  *
  * glyphs  pictures drawn in characters: all 0 at first, then the words of the script, all 1 when it is done
- * particles  a shade of the video, filled in one particle at a time
+ * particles  nothing but particles, which fly in and gather until they are the video
  * vanish  the opposite: a picture that breaks into particles and blows away
  * fluid   the original animation: coloured dye carried by a small fluid solver
  * light   the glow the screen throws on the room behind it
@@ -33,7 +33,7 @@ const GLYPH_VERT = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1
 const GLYPH_FRAG = `
 precision highp float;
 uniform vec2 uRes, uCell, uSizeA, uSizeB, uPointer, uPage;
-uniform float uTime, uMix, uDone, uOnes, uCount;
+uniform float uTime, uMix, uDone, uOnes, uCount, uPull;
 uniform sampler2D uA, uB, uAtlas, uText;
 float hash(vec2 v) { v = fract(v * vec2(123.34, 456.21)); v += dot(v, v + 45.32); return fract(v.x * v.y); }
 float noise(vec2 v) {
@@ -47,7 +47,10 @@ vec2 cover(vec2 uv, vec2 size) {
 vec3 picture(vec2 uv, float m) { return mix(texture2D(uA, cover(uv, uSizeA)).rgb, texture2D(uB, cover(uv, uSizeB)).rgb, m); }
 void main() {
   vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  vec2 cell = floor(f / uCell), local = fract(f / uCell), uv = f / uRes;
+  // The pointer is a magnet: the letters near it lean in towards it.
+  vec2 off = f - uPointer * uRes; float reach_ = 0.24 * min(uRes.x, uRes.y);
+  f += off * uPull * 0.62 * exp(-dot(off, off) / (reach_ * reach_));
+  vec2 cell = floor(f / uCell), local = fract(f / uCell);
   vec2 mid = (cell + 0.5) * uCell / uRes, q = uCell / uRes * 0.27;
   float h = hash(cell + 1.7), k = hash(cell * 1.31 + 4.1);
   float m = smoothstep(h * 0.7, h * 0.7 + 0.3, uMix);
@@ -81,10 +84,7 @@ void main() {
   vec3 ascii = vec3(0.016, 0.024, 0.028) + ink * mix(mix(zero, word, turned), last, one) + lit * mix(mix(0.05, 0.2, turned), 0.3, one);
   ascii += vec3(1.0, 0.36, 0.1) * exp(-max(age, 0.0) * 260.0) * turned * ink * step(uDone, 0.999) * 0.6;
   ascii += ring * vec3(1.0, 0.8, 0.5) * (ink + 0.15);
-
-  // Under the pointer the characters become the picture itself.
-  float near = 1.0 - smoothstep(0.1, 0.2, length((mid - uPointer) * vec2(1.0, uRes.y / uRes.x)) + (h - 0.5) * 0.07);
-  gl_FragColor = vec4(mix(ascii, picture(uv, m), near), 1.0);
+  gl_FragColor = vec4(ascii, 1.0);
 }`;
 
 function atlas(letters) {
@@ -118,7 +118,7 @@ function glyphs(canvas, { text = 'BreezeMatic', after = () => {} } = {}) {
   const place = gl.getAttribLocation(p, 'p');
   gl.enableVertexAttribArray(place);
   gl.vertexAttribPointer(place, 2, gl.FLOAT, false, 0, 0);
-  const u = Object.fromEntries(['uRes', 'uCell', 'uSizeA', 'uSizeB', 'uPointer', 'uPage', 'uTime', 'uMix', 'uDone', 'uOnes', 'uCount', 'uA', 'uB', 'uAtlas', 'uText'].map((name) => [name, gl.getUniformLocation(p, name)]));
+  const u = Object.fromEntries(['uRes', 'uCell', 'uSizeA', 'uSizeB', 'uPointer', 'uPage', 'uTime', 'uMix', 'uDone', 'uOnes', 'uCount', 'uPull', 'uA', 'uB', 'uAtlas', 'uText'].map((name) => [name, gl.getUniformLocation(p, name)]));
   let a = { t: surface(gl), w: 1, h: 1 }, b = { t: surface(gl), w: 1, h: 1 };
   const signs = surface(gl), script = surface(gl), PAGE = [128, 64];
   for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
@@ -137,7 +137,8 @@ function glyphs(canvas, { text = 'BreezeMatic', after = () => {} } = {}) {
   write(text);
 
   let time = Math.random() * 60, mix = 1, done = 0, want = 0, ones = 0;
-  const pointer = { x: -9, y: -9 };
+  const pointer = { x: 0.5, y: 0.5, on: false }, seen = { x: 0.5, y: 0.5 };
+  let pull = 0;
   const draw = () => {
     const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
     if (w > 0 && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
@@ -149,7 +150,7 @@ function glyphs(canvas, { text = 'BreezeMatic', after = () => {} } = {}) {
     gl.uniform2f(u.uCell, cell, cell * 1.6);
     gl.uniform2f(u.uPage, ...PAGE);
     gl.uniform2f(u.uSizeA, a.w, a.h); gl.uniform2f(u.uSizeB, b.w, b.h);
-    gl.uniform2f(u.uPointer, pointer.x, pointer.y);
+    gl.uniform2f(u.uPointer, seen.x, seen.y); gl.uniform1f(u.uPull, pull);
     gl.uniform1f(u.uTime, time); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uCount, count);
     gl.uniform1f(u.uDone, done); gl.uniform1f(u.uOnes, ones);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -159,8 +160,10 @@ function glyphs(canvas, { text = 'BreezeMatic', after = () => {} } = {}) {
     const box = canvas.getBoundingClientRect();
     pointer.x = (event.clientX - box.left) / box.width;
     pointer.y = (event.clientY - box.top) / box.height;
+    pointer.on = true;
+    if (pull < 0.02) Object.assign(seen, { x: pointer.x, y: pointer.y });
   };
-  const leave = () => { pointer.x = pointer.y = -9; };
+  const leave = () => { pointer.on = false; };
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerleave', leave);
 
@@ -170,6 +173,9 @@ function glyphs(canvas, { text = 'BreezeMatic', after = () => {} } = {}) {
     if (still.matches || canvas.clientWidth === 0) return;
     time += dt;
     mix = Math.min(1, mix + dt * 1.1);
+    const lag = 1 - Math.exp(-dt * 3.2);
+    seen.x += (pointer.x - seen.x) * lag; seen.y += (pointer.y - seen.y) * lag;
+    pull += ((pointer.on ? 1 : 0) - pull) * (1 - Math.exp(-dt * 1.8));
     done = glide(done, want, dt);
     ones = want >= 1 ? Math.min(1, ones + dt / 1.5) : 0;
     draw();
@@ -232,157 +238,170 @@ function surface(gl) {
   return t;
 }
 
-const ROOM_VERT = 'void main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }';
-/** The empty canvas: near black, two slow lights, and a fine lattice that shows where the light passes. */
-const ROOM_FRAG = `
-uniform vec2 uRes, uSizeA, uSizeB; uniform float uTime, uRatio, uMix; uniform vec3 uTintA, uTintB; uniform sampler2D uA, uB; out vec4 o;
-vec2 cover(vec2 uv, vec2 size) { float s = uRes.x / uRes.y, i = size.x / size.y; return (uv - 0.5) * (s > i ? vec2(1.0, i / s) : vec2(s / i, 1.0)) + 0.5; }
-vec3 picture(vec2 uv) { return mix(texture(uA, cover(uv, uSizeA)).rgb, texture(uB, cover(uv, uSizeB)).rgb, uMix); }
-void main() {
-  vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y), uv = f / uRes, q = (uv - 0.5) * uRes / min(uRes.x, uRes.y);
-  vec2 a = vec2(0.34 * sin(uTime * 0.11), -0.42 + 0.22 * cos(uTime * 0.09)), b = vec2(-0.36 * cos(uTime * 0.08), 0.5 + 0.2 * sin(uTime * 0.13));
-  float la = exp(-dot(q - a, q - a) * 2.6), lb = exp(-dot(q - b, q - b) * 2.2);
-  vec3 c = vec3(0.022, 0.022, 0.028) + uTintA * la * 0.2 + uTintB * lb * 0.17;
-  float gap = 15.0 * uRatio;
-  vec2 g = (fract(f / gap) - 0.5) * gap;
-  float dot_ = 1.0 - smoothstep(0.55 * uRatio, 1.15 * uRatio, length(g));
-  float sweep = exp(-pow((fract(uTime * 0.07) * 2.6 - 0.8 - (uv.x * 0.35 + uv.y)) * 4.5, 2.0));
-  c += dot_ * (0.045 + 0.1 * (la + lb) + 0.34 * sweep) * mix(vec3(1.0), uTintA + 0.35, 0.4);
-  // The shade of the video itself, waiting to be filled in.
-  vec2 d = 2.5 * uRatio / uRes;
-  vec3 s = 0.25 * (picture(uv + d) + picture(uv - d) + picture(uv + vec2(d.x, -d.y)) + picture(uv + vec2(-d.x, d.y)));
-  s = mix(vec3(dot(s, vec3(0.3, 0.55, 0.15))), s, 0.45);
-  c += s * (0.17 + 0.2 * sweep);
-  c *= 1.0 - 0.35 * smoothstep(0.35, 1.05, length(uv - 0.5) * 1.5);
-  o = vec4(c + (hash(f + fract(uTime)) - 0.5) / 160.0, 1.0);
-}`;
-const DUST_VERT = `
+const SWARM_VERT = `
 in float aLanded;
-uniform vec2 uRes, uPointer; uniform float uCell, uTime, uMix, uRatio; uniform int uCols, uCount;
-out vec2 vUv; out float vT, vSoft, vMix, vHot;
+uniform vec2 uRes, uPointer; uniform vec4 uFrame; uniform float uCell, uTime, uMix, uRatio, uPull, uWhole, uEcho; uniform int uCols, uCount;
+out vec2 vUv; out float vT, vSoft, vMix, vHot, vFade;
 void main() {
   int i = gl_VertexID; bool loose = i >= uCount;
   vec2 g = vec2(i % uCols, i / uCols);
   float h = hash(g + 1.7), k = hash(g.yx + 8.3), r = hash(g + 31.1);
-  vec2 home = (g + 0.5) * uCell;
-  vec2 dust = vec2(h + 0.06 * sin(uTime * (0.15 + 0.2 * k) + r * 6.3), fract(k - uTime * (0.008 + 0.03 * r)) * 1.1 - 0.05) * uRes;
-  float t = loose ? 0.0 : min(1.0, aLanded), e = t * t * (3.0 - 2.0 * t); e = 1.0 - pow(1.0 - e, 1.6);
-  float m = smoothstep(h * 0.6, h * 0.6 + 0.4, uMix), puff = sin(m * 3.14159) * step(0.999, t);
-  float turn = noise(home * 0.006 / uRatio + uTime * 0.12) * 12.6;
-  vec2 way = vec2(cos(turn), sin(turn));
-  vec2 pos = mix(dust, home, e) + way * (sin(e * 3.14159) * (40.0 + 70.0 * r) + puff * 9.0) * uRatio;
-  vec2 off = pos - uPointer; float far = length(off) / (62.0 * uRatio), push = exp(-far * far) * step(0.0, uPointer.x);
-  pos += off / max(1.0, length(off)) * push * (14.0 + 26.0 * h) * uRatio;
-  float big = pow(r, 14.0);
-  float flying = (2.2 + 2.6 * r) * uRatio;
+  vec2 home = uFrame.xy + (g + 0.5) * uCell, centre = uFrame.xy + 0.5 * uFrame.zw;
+  float t = clamp(aLanded - uEcho, 0.0, 1.0), e = pow(t * t * (3.0 - 2.0 * t), 1.2);
+  vec2 pos; float size;
+  if (loose) {
+    // A few that never land: they circle, drawn to the same place.
+    float turn = h * 6.2832 + (uTime - uEcho * 1.4) * (0.1 + 0.26 * k), reach = mix(0.42, 1.0, r) * max(uFrame.z, uFrame.w) * (0.62 + 0.1 * sin(uTime * 0.3 + k * 9.0));
+    pos = centre + vec2(cos(turn), sin(turn)) * reach;
+    size = (1.1 + 1.7 * k * k) * uRatio;
+  } else {
+    // In from all around, turning as it comes, the way water finds a drain.
+    vec2 from = centre + vec2(cos(h * 6.2832), sin(h * 6.2832)) * (0.42 + 0.5 * k) * length(uRes) * 0.62;
+    float bend = (1.0 - e) * (0.9 + 0.8 * r), c = cos(bend), s = sin(bend);
+    pos = home + mat2(c, s, -s, c) * (from - home) * (1.0 - e);
+    float puff = sin(smoothstep(h * 0.6, h * 0.6 + 0.4, uMix) * 3.14159) * step(1.0, aLanded);
+    float way = noise(home * 0.006 / uRatio + uTime * 0.12) * 12.6;
+    pos += vec2(cos(way), sin(way)) * (sin(e * 3.14159) * 22.0 + puff * 7.0) * uRatio;
+    pos += vec2(sin(uTime * 2.1 + h * 40.0), cos(uTime * 1.7 + k * 40.0)) * 0.45 * uRatio * (1.0 - uWhole) * step(1.0, aLanded);
+    size = mix((1.7 + 1.9 * r) * uRatio, uCell * mix(1.1, 1.0, uWhole), smoothstep(0.86, 1.0, t)) * (1.0 - 0.3 * puff);
+  }
+  // The pointer is a magnet: near it they lean in, without leaving a hole behind.
+  vec2 off = uPointer - pos; float near = uPull * exp(-dot(off, off) / pow(105.0 * uRatio, 2.0));
+  pos += off * 0.4 * near;
+  size *= 1.0 + 0.55 * near;
+  vec2 rim = min(pos, uRes - pos) / (70.0 * uRatio);
+  vFade = mix(clamp(min(rim.x, rim.y), 0.0, 1.0), 1.0, loose ? 0.0 : smoothstep(0.8, 1.0, t)) * (uEcho > 0.0 ? 0.42 * (1.0 - uEcho * 7.0) : 1.0);
+  vSoft = loose ? 0.25 + 0.5 * h : -1.0;
   vHot = loose ? 0.0 : clamp(1.0 - (aLanded - 1.0) / 0.7, 0.0, 1.0) * step(1.0, aLanded);
-  gl_PointSize = loose ? (1.2 + 1.6 * h * h + 15.0 * big) * uRatio : mix(flying, uCell, smoothstep(0.72, 1.0, t)) * (1.0 - 0.45 * max(puff, push));
-  vSoft = loose ? (big > 0.2 ? 0.1 : 0.22 + 0.5 * k * (0.6 + 0.4 * sin(uTime * (1.0 + r) + h * 6.3))) : -1.0;
-  vT = t * (1.0 - max(puff, push) * 0.2); vMix = m; vUv = home / uRes;
-  gl_Position = vec4(pos / uRes * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+  vT = t; vMix = smoothstep(h * 0.6, h * 0.6 + 0.4, uMix); vUv = (g + 0.5) * uCell / uFrame.zw;
+  // Only what is moving has a trail, and what has not set out is not there.
+  bool gone = !loose && (t <= 0.0 || (uEcho > 0.0 && aLanded >= 1.0));
+  gl_PointSize = size;
+  gl_Position = gone ? vec4(2.0, 2.0, 0.0, 1.0) : vec4(pos / uRes * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
 }`;
-const DUST_FRAG = `
-in vec2 vUv; in float vT, vSoft, vMix, vHot;
-uniform vec2 uRes, uSizeA, uSizeB; uniform float uCell; uniform vec3 uTintA; uniform sampler2D uA, uB; out vec4 o;
-vec2 cover(vec2 uv, vec2 size) { float s = uRes.x / uRes.y, i = size.x / size.y; return (uv - 0.5) * (s > i ? vec2(1.0, i / s) : vec2(s / i, 1.0)) + 0.5; }
+const SWARM_FRAG = `
+in vec2 vUv; in float vT, vSoft, vMix, vHot, vFade;
+uniform vec4 uFrame; uniform vec2 uSizeA, uSizeB; uniform float uCell, uWhole, uRound; uniform vec3 uTint; uniform sampler2D uA, uB; out vec4 o;
+vec2 cover(vec2 uv, vec2 size) { float s = uFrame.z / uFrame.w, i = size.x / size.y; return (uv - 0.5) * (s > i ? vec2(1.0, i / s) : vec2(s / i, 1.0)) + 0.5; }
 void main() {
-  vec2 at = gl_PointCoord - 0.5; float round_ = 1.0 - smoothstep(0.28, 0.5, length(at));
-  if (vSoft >= 0.0) { o = vec4(mix(vec3(1.0), uTintA, 0.45) * round_ * vSoft, 0.0); return; }
-  vec2 uv = vUv + at * uCell / uRes;
+  vec2 at = gl_PointCoord - 0.5; float disc = 1.0 - smoothstep(0.36, 0.5, length(at));
+  if (vSoft >= 0.0) { o = vec4(mix(vec3(1.0), uTint, 0.4) * disc * vSoft * vFade, 0.0); return; }
+  vec2 uv = vUv + at * uCell / uFrame.zw;
   vec3 c = mix(texture(uA, cover(uv, uSizeA)).rgb, texture(uB, cover(uv, uSizeB)).rgb, vMix);
-  float a = mix(round_, 1.0, smoothstep(0.8, 1.0, vT)) * smoothstep(0.0, 0.22, vT);
-  float air = 1.0 - smoothstep(0.55, 1.0, vT);
-  c = mix(c, c * 1.1 + uTintA * 0.35 + 0.3, air) + (uTintA * 0.3 + 0.35) * vHot * vHot;
-  o = vec4(c * a, a * (1.0 - 0.55 * air));
+  float air = 1.0 - smoothstep(0.7, 1.0, vT);
+  float a = mix(disc, 1.0, uWhole * step(1.0, vT)) * smoothstep(0.0, 0.16, vT) * vFade;
+  // The corners are round, like the video's.
+  vec2 q = abs(uv - 0.5) * uFrame.zw - 0.5 * uFrame.zw + uRound;
+  a *= mix(1.0 - smoothstep(-1.0, 0.5, length(max(q, 0.0)) - uRound), 1.0, air);
+  c = mix(c, c * 1.15 + uTint * 0.25 + 0.28, air) + (uTint * 0.2 + 0.3) * vHot * vHot;
+  o = vec4(c * a, a * (1.0 - 0.6 * air));
 }`;
 
 /**
- * A faint shade of the video, filled in one particle at a time: the share that
- * has landed is the share that is made. Null when this machine cannot draw it.
+ * Nothing behind it and no frame: particles fly in from all over and gather in
+ * one place, growing from the middle, until they are the video. The share that
+ * has landed is the share that is made.
+ * frame: where the video will be. field: how far they may fly.
+ * Null when this machine cannot draw it.
  */
-function particles(canvas, { after = () => {}, tints = ['#7c5cff', '#38c0f0'] } = {}) {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
-  if (gl === null) return null;
-  const behind = shaders(gl, ROOM_VERT, ROOM_FRAG), dust = shaders(gl, DUST_VERT, DUST_FRAG);
-  if (!behind || !dust) return null;
-  const [tintA, tintB] = tints.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));
+function particles(canvas, { frame, field, tints = ['#7c5cff', '#38c0f0'] }) {
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: true, premultipliedAlpha: true });
+  const swarm = gl && shaders(gl, SWARM_VERT, SWARM_FRAG);
+  if (!swarm) return null;
+  const { p, u } = swarm;
+  const tint = [1, 3, 5].map((i) => parseInt(tints[0].slice(i, i + 2), 16) / 255);
   // Past 1 a particle has landed and its light is going out.
-  const LOOSE = 160, COLD = 1.7;
-  const buffer = gl.createBuffer(), slot = gl.getAttribLocation(dust.p, 'aLanded');
-  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  const LOOSE = 260, COLD = 1.7, NEVER = 9;
+  gl.useProgram(p);
+  const slot = gl.getAttribLocation(p, 'aLanded');
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, 1, gl.FLOAT, false, 0, 0);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   let a = { t: surface(gl), w: 1, h: 1 }, b = { t: surface(gl), w: 1, h: 1 };
-  let cols = 0, count = 0, cell = 1, ratio = 1, landed = new Float32Array(LOOSE), order = new Float32Array(0), speed = new Float32Array(0);
-  let time = Math.random() * 60, mix = 1, made = 0, want = 0;
-  const pointer = { x: -999, y: -999 }, seen = { x: -999, y: -999 };
+  let shape = '', box = [0, 0, 1, 1], cols = 1, count = 0, cell = 1, ratio = 1, landed = new Float32Array(LOOSE), order = new Float32Array(0), speed = new Float32Array(0);
+  let time = Math.random() * 60, mix = 1, made = 0, want = 0, whole = 0, pull = 0;
+  const pointer = { x: 0, y: 0, on: false }, seen = { x: 0, y: 0 };
 
   const size = () => {
-    const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * r), h = Math.round(canvas.clientHeight * r);
-    if (w === 0 || (canvas.width === w && canvas.height === h && count > 0)) return;
-    canvas.width = w; canvas.height = h; ratio = r;
-    cell = Math.max(3, Math.round(Math.sqrt(canvas.clientWidth * canvas.clientHeight / 11000) * r));
+    const inner = frame.getBoundingClientRect(), outer = field.getBoundingClientRect();
+    if (inner.width === 0) return;
+    const now = [inner.width, inner.height, outer.width, outer.height, inner.left - outer.left, inner.top - outer.top].map(Math.round).join();
+    if (now === shape) return;
+    shape = now;
+    // Plenty of dots, but never more than a small graphics card likes while it is also drawing the video.
+    ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.5e6 / (outer.width * outer.height)));
+    canvas.width = Math.round(outer.width * ratio); canvas.height = Math.round(outer.height * ratio);
+    Object.assign(canvas.style, { left: `${outer.left - inner.left}px`, top: `${outer.top - inner.top}px`, width: `${outer.width}px`, height: `${outer.height}px` });
+    const w = inner.width * ratio, h = inner.height * ratio;
+    box = [Math.round((inner.left - outer.left) * ratio), Math.round((inner.top - outer.top) * ratio), w, h];
+    cell = Math.max(2, Math.round(Math.sqrt(inner.width * inner.height / 21000) * ratio));
     cols = Math.ceil(w / cell); count = cols * Math.ceil(h / cell);
     speed = Float32Array.from({ length: count }, Math.random);
-    // Each has its own turn, loosely in patches, so shapes appear rather than noise.
+    const radius = parseFloat(getComputedStyle(frame).borderRadius) * ratio || 0;
+    // It grows from the middle, with a ragged edge.
     const turn = Float32Array.from(speed, (_, i) => {
-      const x = (i % cols) / cols, y = Math.floor(i / cols) * cell / h;
-      return Math.random() + 0.5 * Math.sin(x * 7 + 2 * Math.sin(y * 5)) * Math.sin(y * 9 + 1.4) - 0.35 * y;
+      const x = (i % cols + 0.5) * cell / w - 0.5, y = (Math.floor(i / cols) + 0.5) * cell / h - 0.5, round = Math.atan2(y, x);
+      const past = Math.hypot(Math.max(0, Math.abs(x) * w - w / 2 + radius), Math.max(0, Math.abs(y) * h - h / 2 + radius)) - radius;
+      if (past > cell) return NEVER;
+      return Math.hypot(x, y) * (1 + 0.16 * Math.sin(round * 3 + 1) + 0.11 * Math.sin(round * 7 + 4)) + Math.random() ** 2 * 0.2;
     });
-    order = new Float32Array(count);
-    Array.from(turn.keys()).sort((i, j) => turn[i] - turn[j]).forEach((i, rank) => { order[i] = (rank + 1) / count; });
+    const real = Array.from(turn.keys()).filter((i) => turn[i] !== NEVER).sort((i, j) => turn[i] - turn[j]);
+    order = new Float32Array(count).fill(NEVER);
+    real.forEach((i, rank) => { order[i] = (rank + 1) / real.length; });
     landed = new Float32Array(count + LOOSE);
     for (let i = 0; i < count; i++) landed[i] = order[i] <= made ? COLD : 0;
     gl.bufferData(gl.ARRAY_BUFFER, landed, gl.DYNAMIC_DRAW);
+    gl.uniform1f(u.uRound, radius);
   };
   const draw = () => {
     gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     [a.t, b.t].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
-    for (const { p, u } of [behind, dust]) {
-      gl.useProgram(p);
-      gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 1);
-      gl.uniform2f(u.uRes, canvas.width, canvas.height);
-      gl.uniform2f(u.uSizeA, a.w, a.h); gl.uniform2f(u.uSizeB, b.w, b.h);
-      gl.uniform1f(u.uTime, time); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uRatio, ratio);
-      gl.uniform3fv(u.uTintA, tintA);
-    }
-    gl.disable(gl.BLEND);
-    gl.useProgram(behind.p);
-    gl.disableVertexAttribArray(slot);
-    gl.uniform3fv(behind.u.uTintB, tintB);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(dust.p);
-    gl.enableVertexAttribArray(slot); gl.vertexAttribPointer(slot, 1, gl.FLOAT, false, 0, 0);
+    gl.uniform1i(u.uA, 0); gl.uniform1i(u.uB, 1);
+    gl.uniform2f(u.uRes, canvas.width, canvas.height); gl.uniform4f(u.uFrame, ...box);
+    gl.uniform2f(u.uSizeA, a.w, a.h); gl.uniform2f(u.uSizeB, b.w, b.h);
+    gl.uniform1f(u.uTime, time); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uRatio, ratio); gl.uniform1f(u.uCell, cell); gl.uniform1f(u.uWhole, whole);
+    gl.uniform1i(u.uCols, cols); gl.uniform1i(u.uCount, count); gl.uniform3fv(u.uTint, tint);
+    gl.uniform2f(u.uPointer, seen.x * ratio, seen.y * ratio); gl.uniform1f(u.uPull, pull);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, landed);
-    gl.uniform1i(dust.u.uCols, cols); gl.uniform1i(dust.u.uCount, count); gl.uniform1f(dust.u.uCell, cell);
-    gl.uniform2f(dust.u.uPointer, seen.x * ratio, seen.y * ratio);
-    gl.drawArrays(gl.POINTS, 0, count + (still.matches ? 0 : LOOSE));
-    after(canvas);
+    for (const echo of still.matches ? [0] : [0.09, 0.06, 0.03, 0]) {
+      gl.uniform1f(u.uEcho, echo);
+      gl.drawArrays(gl.POINTS, 0, count + (still.matches ? 0 : LOOSE));
+    }
   };
   const settle = () => {
     if (!still.matches) return;
     size();
-    if (count === 0) return;
-    mix = 1; made = want;
+    mix = 1; made = want; whole = made >= 1 ? 1 : 0;
     for (let i = 0; i < count; i++) landed[i] = order[i] <= made ? COLD : 0;
     draw();
   };
-  const move = (event) => { const box = canvas.getBoundingClientRect(); pointer.x = event.clientX - box.left; pointer.y = event.clientY - box.top; if (seen.x < 0) Object.assign(seen, pointer); };
-  const leave = () => { pointer.x = pointer.y = seen.x = seen.y = -999; };
-  canvas.addEventListener('pointermove', move);
-  canvas.addEventListener('pointerleave', leave);
+  const move = (event) => {
+    const at = canvas.getBoundingClientRect();
+    pointer.x = event.clientX - at.left; pointer.y = event.clientY - at.top; pointer.on = true;
+    if (pull < 0.02) Object.assign(seen, { x: pointer.x, y: pointer.y });
+  };
+  const leave = () => { pointer.on = false; };
+  addEventListener('pointermove', move, { passive: true });
+  document.documentElement.addEventListener('pointerleave', leave);
+  let since = 1;
   const stop = ticker((dt) => {
-    if (still.matches || canvas.clientWidth === 0) return;
-    size();
+    if (still.matches || frame.clientWidth === 0) return;
+    // The page can move things about without changing their size.
+    if ((since += dt) > 0.4) { since = 0; size(); }
+    if (count === 0) return;
     time += dt; mix = Math.min(1, mix + dt * 0.7);
-    seen.x += (pointer.x - seen.x) * 0.25; seen.y += (pointer.y - seen.y) * 0.25;
+    const lag = 1 - Math.exp(-dt * 3.2);
+    seen.x += (pointer.x - seen.x) * lag; seen.y += (pointer.y - seen.y) * lag;
+    pull += ((pointer.on ? 1 : 0) - pull) * (1 - Math.exp(-dt * 1.8));
     made = glide(made, want, dt);
-    const hurry = want >= 1 ? 1.7 : 1;
-    for (let i = 0; i < count; i++) landed[i] = order[i] <= made ? Math.min(COLD, landed[i] + dt * hurry / (1.1 + speed[i] * 0.9)) : Math.max(0, Math.min(1, landed[i]) - dt / (0.3 + speed[i] * 0.4));
+    whole = made >= 1 ? Math.min(1, whole + dt / 1.6) : Math.max(0, whole - dt * 2);
+    const hurry = want >= 1 ? 2 : 1;
+    for (let i = 0; i < count; i++) landed[i] = order[i] <= made ? Math.min(COLD, landed[i] + dt * hurry / (1.6 + speed[i] * 1.5)) : Math.max(0, Math.min(1, landed[i]) - dt / (0.5 + speed[i] * 0.5));
     draw();
   });
-  const watcher = new ResizeObserver(settle);
-  watcher.observe(canvas);
+  const watcher = new ResizeObserver(() => { since = 1; settle(); });
+  watcher.observe(frame); watcher.observe(field);
   return {
     /** The next picture takes over from this one, particle by particle. */
     picture(source) {
@@ -395,7 +414,7 @@ function particles(canvas, { after = () => {}, tints = ['#7c5cff', '#38c0f0'] } 
     },
     /** How much of the video is made, 0 to 1. */
     to(value) { want = value; settle(); },
-    stop() { stop(); watcher.disconnect(); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerleave', leave); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
+    stop() { stop(); watcher.disconnect(); removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); gl.getExtension('WEBGL_lose_context')?.loseContext(); canvas.remove(); },
   };
 }
 
