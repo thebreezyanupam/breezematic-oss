@@ -9,7 +9,7 @@
 <meta property="og:description" content="A script in, a finished video out. Free, open source, on your own computer." />
 <meta property="og:image" content="https://breezematic-oss.vercel.app/app.jpg" />
 <meta name="theme-color" content="#000000" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23ffb35c'/%3E%3Cstop offset='.55' stop-color='%23e2456b'/%3E%3Cstop offset='1' stop-color='%238a4be0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='10' fill='url(%23g)'/%3E%3Cpath d='M10 13v6M16 9v14M22 12v8' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' gradientUnits='userSpaceOnUse' x1='60' y1='120' x2='400' y2='380'%3E%3Cstop stop-color='%23ffb35c'/%3E%3Cstop offset='.55' stop-color='%23ff5a3c'/%3E%3Cstop offset='1' stop-color='%23e2366e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='116' fill='%230b0b0d'/%3E%3Cpath transform='translate(34 0)' d='M60 150 H186 L384 256 L186 362 V236' fill='none' stroke='url%28%23g%29' stroke-width='58' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
 <style>
   /* The app's own look: whichever sample is in front lights the page, and everything else is glass over that light. */
   @font-face { font-family: 'InterDisplay'; src: url('display.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
@@ -41,13 +41,14 @@
   #side-light { position: absolute; inset: -18%; width: 136%; height: 136%; z-index: -2; filter: blur(34px) saturate(2.6) brightness(0.66); }
   #side::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(rgba(8, 8, 11, 0.62), rgba(8, 8, 11, 0.62) 48%, rgba(8, 8, 11, 0.42)); box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.3), inset 1.5px 0 1px rgba(255, 255, 255, 0.1); }
   .logo { display: flex; align-items: center; gap: 12px; font: 700 21px/1 var(--display); letter-spacing: -0.04em; text-decoration: none; white-space: nowrap; }
-  .mark { position: relative; width: 38px; height: 38px; border-radius: 12px; flex: none; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 3px; box-shadow: 0 6px 18px -4px rgba(255, 110, 70, 0.6); background: #ff8a3d; }
-  .mark::before { content: ''; position: absolute; inset: -60%; background: conic-gradient(#ffd08a, #ff8a3d, #e2456b, #8a4be0, #ff8a3d, #ffd08a); filter: blur(5px); animation: churn 9s linear infinite; }
-  .mark i { position: relative; width: 4px; height: 18px; border-radius: 2px; background: #fff; animation: breathe 1.5s ease-in-out infinite alternate; }
-  .mark i:nth-child(1) { animation-delay: -0.9s; }
-  .mark i:nth-child(3) { animation-delay: -0.4s; }
+  .mark { position: relative; width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center; background: #0b0b0d; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 18px -6px rgba(255, 90, 60, 0.6); }
+  .mark svg, #side .logo .mark svg, .phone-top .logo .mark svg { width: 72%; height: 72%; fill: none; stroke: url(#gust); stroke-width: 58; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  /* The gust draws itself in, as the page opens and when the pointer comes to it. */
+  .mark path { stroke-dasharray: 702; animation: gust 1.1s cubic-bezier(0.32, 0.72, 0, 1) both; }
+  .logo:hover .mark path { animation: gust-again 1.1s cubic-bezier(0.32, 0.72, 0, 1) both; }
+  @keyframes gust { from { stroke-dashoffset: 702; } }
+  @keyframes gust-again { from { stroke-dashoffset: 702; } }
   @keyframes churn { to { transform: rotate(360deg); } }
-  @keyframes breathe { from { transform: scaleY(0.34); } }
   #side .logo { padding: 22px 20px 0; }
   #side nav { position: relative; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-top: 22px; padding: 0 14px 14px; }
   #side h4 { margin: 18px 0 4px; padding: 0 16px; font-size: 12.5px; font-weight: 550; letter-spacing: 0; color: rgba(255, 255, 255, 0.66); }
@@ -153,20 +154,20 @@
 
   .loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; transition: opacity 0.5s, visibility 0.5s; animation: loader-out 0.5s 4s forwards; }
   .loader.done { opacity: 0; visibility: hidden; }
-  .loader .mark { width: 76px; height: 76px; border-radius: 24px; gap: 6px; }
-  .loader .mark i { width: 8px; height: 36px; border-radius: 4px; }
+  .loader .mark { width: 88px; height: 88px; border-radius: 26px; }
+  .loader .mark path { animation: gust 1.2s cubic-bezier(0.32, 0.72, 0, 1) infinite alternate; }
   @keyframes loader-out { to { opacity: 0; visibility: hidden; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation-duration: 0.01s !important; animation-iteration-count: 1 !important; } }
 </style>
 </head>
 <body>
 
-<div class="loader" id="loader" aria-hidden="true"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span></div>
+<div class="loader" id="loader" aria-hidden="true"><span class="mark" aria-hidden="true"><svg viewBox="-34 0 512 512"><defs><linearGradient id="gust" gradientUnits="userSpaceOnUse" x1="60" y1="120" x2="400" y2="380"><stop offset="0" stop-color="#ffb35c"/><stop offset=".55" stop-color="#ff5a3c"/><stop offset="1" stop-color="#e2366e"/></linearGradient></defs><path d="M60 150 H186 L384 256 L186 362 V236"/></svg></span></div>
 <canvas id="room" width="24" height="24" aria-hidden="true"></canvas><div id="scrim"></div>
 
 <aside id="side" aria-label="Contents">
   <canvas id="side-light" width="24" height="24" aria-hidden="true"></canvas>
-  <a class="logo" href="#introduction"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>BreezeMatic</a>
+  <a class="logo" href="#introduction"><span class="mark" aria-hidden="true"><svg viewBox="-34 0 512 512"><defs><linearGradient id="gust" gradientUnits="userSpaceOnUse" x1="60" y1="120" x2="400" y2="380"><stop offset="0" stop-color="#ffb35c"/><stop offset=".55" stop-color="#ff5a3c"/><stop offset="1" stop-color="#e2366e"/></linearGradient></defs><path d="M60 150 H186 L384 256 L186 362 V236"/></svg></span>BreezeMatic</a>
   <nav>
     <i id="pill"></i>
     <h4>Getting started</h4>
@@ -187,7 +188,7 @@
   </nav>
   <a class="btn git" href="https://github.com/thebreezyanupam/breezematic-oss"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>GitHub</a>
 </aside>
-<div class="phone-top"><button type="button" id="menu" aria-label="Open the menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button><a class="logo" href="#introduction"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>BreezeMatic</a></div>
+<div class="phone-top"><button type="button" id="menu" aria-label="Open the menu" aria-expanded="false" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button><a class="logo" href="#introduction"><span class="mark" aria-hidden="true"><svg viewBox="-34 0 512 512"><defs><linearGradient id="gust" gradientUnits="userSpaceOnUse" x1="60" y1="120" x2="400" y2="380"><stop offset="0" stop-color="#ffb35c"/><stop offset=".55" stop-color="#ff5a3c"/><stop offset="1" stop-color="#e2366e"/></linearGradient></defs><path d="M60 150 H186 L384 256 L186 362 V236"/></svg></span>BreezeMatic</a></div>
 <button type="button" id="shade" aria-label="Close the menu" tabindex="-1"></button>
 
 <main>
