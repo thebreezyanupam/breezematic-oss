@@ -19,8 +19,21 @@ export type AlignResult = {
 type CachedTranscript = { heard: HeardWord[] };
 
 export async function ensureWhisper(): Promise<string> {
-  fs.mkdirSync(whisperDirs.install, { recursive: true });
+  // Never pre-create the install folder: installWhisperCpp treats an existing
+  // folder as "already installed" and, with printOutput off, silently skips the
+  // download -- leaving an empty folder and a spawn ENOENT at transcribe time.
+  // A leftover folder with no executable (an earlier failed or skipped install)
+  // is removed so the next install actually runs.
+  fs.mkdirSync(path.dirname(whisperDirs.install), { recursive: true });
   fs.mkdirSync(whisperDirs.models, { recursive: true });
+  normalizeWindowsLayout();
+  if (
+    fs.existsSync(whisperDirs.install) &&
+    !fs.existsSync(whisperExecutable())
+  ) {
+    log.info('whisper.cpp folder has no executable; reinstalling');
+    fs.rmSync(whisperDirs.install, { recursive: true, force: true });
+  }
 
   const install = await installWhisperCpp({
     version: MODELS.align.whisperCppVersion,
@@ -46,6 +59,12 @@ export async function ensureWhisper(): Promise<string> {
 
   normalizeWindowsLayout();
   return whisperDirs.install;
+}
+
+// Where @remotion/install-whisper-cpp looks for the binary (whisper.cpp >= 1.7.4).
+function whisperExecutable(): string {
+  const name = process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli';
+  return path.join(path.resolve(whisperDirs.install), 'build', 'bin', name);
 }
 
 function normalizeWindowsLayout(): void {
