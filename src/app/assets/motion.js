@@ -231,7 +231,7 @@ function surface(gl) {
 const WAKE = 64, WAKE_MOST = 38;
 function wake(gl, unit, { most: limit = WAKE_MOST, reach = 62, grip = 0.34 } = {}) {
   const texture = surface(gl), want = new Float32Array(WAKE * WAKE * 2), now = new Float32Array(WAKE * WAKE * 2), bytes = new Uint8Array(WAKE * WAKE * 4).fill(128);
-  let last = null, due = [], moving = false;
+  let last = null, due = [], moving = false, stirred = false;
   const move = (event) => { due.push([event.clientX, event.clientY]); };
   const leave = () => { last = null; due = []; };
   addEventListener('pointermove', move, { passive: true });
@@ -245,6 +245,8 @@ function wake(gl, unit, { most: limit = WAKE_MOST, reach = 62, grip = 0.34 } = {
     /** Where the pointer is on the screen, or null. */
     get at() { return last; },
     get moving() { return moving; },
+    /** Whether it moved since the last step. */
+    get stirred() { return stirred; },
     step(dt, to) {
       const box = to.getBoundingClientRect(), fade = Math.exp(-dt * 1.5), ease = 1 - Math.exp(-dt * 5);
       for (const [x, y] of due) {
@@ -263,6 +265,7 @@ function wake(gl, unit, { most: limit = WAKE_MOST, reach = 62, grip = 0.34 } = {
         }
         last = [x, y];
       }
+      stirred = due.length > 0;
       due = [];
       if (!moving) return;
       let most = 0;
@@ -294,8 +297,8 @@ function particles(canvas, { frame, field }) {
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   let a = surface(gl), b = surface(gl), shown = [null, null];
-  const PULL = 26, trail = wake(gl, 2, { most: PULL, reach: 36, grip: 0.14 });
-  let shape = '', whole = [1, 1], cols = 1, count = 0, radius = 0, time = 0, mix = 1, made = 0, want = 0, since = 1, pulls = 0, hover = 0, pace = 0, scale = 1;
+  const PULL = 34, trail = wake(gl, 2, { most: PULL, reach: 38, grip: 0.2 });
+  let shape = '', whole = [1, 1], cols = 1, count = 0, radius = 0, time = 0, mix = 1, made = 0, want = 0, since = 1, pulls = 0, hover = 0, pace = 0, scale = 1, stir = 0;
   const seen = [0, 0];
 
   /** The picture as the video will show it: cropped to its shape, with its round corners. */
@@ -345,7 +348,7 @@ function particles(canvas, { frame, field }) {
     [a, b].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
     // It sets out from where the last of them can still be seen, so it is never an empty page.
     gl.uniform1f(u.uGone, 0.62 * (1 - made)); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uMix, mix); gl.uniform1f(u.uHover, hover); gl.uniform2f(u.uPointer, seen[0] * scale, seen[1] * scale);
-    const passes = still.matches ? [0] : [...(trail.moving || hover > 0.01 ? [-1] : []), 0, ...(made < 1 ? [1, 2] : []), ...(hover > 0.01 ? [3, 4, 5] : [])];
+    const passes = still.matches ? [0] : [...(trail.moving || hover > 0.01 ? [-1] : []), 0, ...(made < 1 ? [1, 2] : [])];
     for (const flow of passes) { gl.uniform1f(u.uFlow, flow); gl.uniform1f(u.uWake, flow < 0 ? 0 : pulls); gl.drawArrays(gl.POINTS, 0, count); }
   };
   const settle = () => { if (still.matches) { size(); mix = 1; made = want; draw(); } };
@@ -357,12 +360,15 @@ function particles(canvas, { frame, field }) {
     made = pace > 0 ? Math.min(want, made + dt * pace) : glide(made, want, dt);
     trail.step(dt, canvas);
     const at = trail.at, box = frame.getBoundingClientRect();
+    // Inside the picture they lean to a resting pointer. Out of it they come only for a moment, while it moves.
+    stir = trail.stirred ? 1 : stir * Math.exp(-dt * 2.2);
+    const inside = at !== null && at[0] > box.left && at[0] < box.right && at[1] > box.top && at[1] < box.bottom;
     const over = at !== null && at[0] > box.left - 50 && at[0] < box.right + 50 && at[1] > box.top - 50 && at[1] < box.bottom + 50;
     if (at !== null) {
       const sheet = canvas.getBoundingClientRect(), lag = hover < 0.02 ? 1 : 1 - Math.exp(-dt * 5);
       seen[0] += (at[0] - sheet.left - seen[0]) * lag; seen[1] += (at[1] - sheet.top - seen[1]) * lag;
     }
-    hover += ((over ? 1 : 0) - hover) * (1 - Math.exp(-dt * 2.4));
+    hover += ((over ? (inside ? 0.45 : 0) + (inside ? 0.55 : 1) * stir : 0) - hover) * (1 - Math.exp(-dt * 2.4));
     draw();
   });
   const watcher = new ResizeObserver(() => { since = 1; settle(); });
@@ -398,23 +404,15 @@ void main() {
   float t = clamp((uGone * 1.55 - turn_) / 0.55, 0.0, 1.0);
   bool idle = uFlow > 0.0 && (t <= 0.0 || t >= 1.0);
   vFade = 1.0;
-  vec2 side = home / uSize - 0.5, loose = vec2(0.0);
-  // How far in from the outline it is, and which way is out: round the corners, not up to them.
+  vec2 side = home / uSize - 0.5;
+  // How far in from the outline it is.
   float bend = min(95.0 * uRatio, 0.45 * min(uSize.x, uSize.y));
-  vec2 q = (abs(side) - 0.5) * uSize + bend, past = max(q, 0.001 * bend);
+  vec2 q = (abs(side) - 0.5) * uSize + bend;
   float rim = (bend - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0)) / uRatio;
-  vec2 out_ = normalize(past) * sign(side) + (vec2(k_(g), k_(g.yx + 3.0)) - 0.5) * 0.9;
   if (uFlow < 0.0) {
     // What has landed, left in place under what the pointer moves, so nothing dark shows through.
     // Not near the rim: there the outline itself has to give way.
-    idle = t > 0.0 || rim < 12.0 + 40.0 * h;
-  } else if (uFlow > 2.5) {
-    // While the pointer is on it, its rim lets go a little on all four sides.
-    float way = fract(uTime / (1.6 + 1.6 * r) + h * 5.0 + uFlow * 0.37);
-    idle = t > 0.0 || uHover < 0.01 || rim > 3.0 + 13.0 * h;
-    loose = out_ * way * (18.0 + 95.0 * r * r) * uRatio;
-    vFade = uHover * (1.0 - way) * smoothstep(0.0, 0.12, way);
-    t = 0.12 + 0.5 * way;
+    idle = t > 0.0 || rim < 9.0 * h;
   } else if (uFlow > 0.0) {
     // From where they vanish to the one that is already there, again and again.
     float way = fract(uTime / (1.5 + 0.9 * r) + h * 7.0 + uFlow * 0.5);
@@ -423,16 +421,9 @@ void main() {
   float e = t * t;
   float turn = noise(home * 0.013 / uRatio + uTime * 0.35) * 12.6;
   vec2 pos = uOrigin + home + (vec2(cos(turn), sin(turn)) * e * (16.0 + 34.0 * r) + mix(vec2(0.3 + 0.3 * r, -1.0), side * 2.0 + vec2(k_(g) - 0.5, r - 0.5) * 0.7, uAround) * e * t * (45.0 + 95.0 * h)) * uRatio;
-  if (uFlow > 2.5) pos = uOrigin + home + loose + vec2(cos(turn), sin(turn)) * 5.0 * t * uRatio;
-  // The outline is not a wall: while the pointer is there it comes apart outwards.
-  if (t == 0.0 && uHover > 0.0) {
-    // More of them the nearer it is, and not equally deep everywhere, so no line shows where it begins.
-    float deep = 14.0 + 36.0 * noise(home * 0.014 / uRatio + vec2(uTime * 0.16, -uTime * 0.11)), near = clamp(1.0 - rim / deep, 0.0, 1.0), pick = k_(g + 17.0);
-    pos += out_ * smoothstep(pick, pick + 0.25, near * near * 0.8) * uHover * (3.0 + 26.0 * h * h * near) * (0.65 + 0.35 * sin(uTime * 1.4 + r * 6.3)) * uRatio;
-  }
   float stretch = 0.0;
   if (uWake > 0.0) {
-    vec2 drawn = (textureLod(uTrail, pos / uRes, 0.0).rg * 255.0 - 128.0) / 127.0 * uWake * (0.7 + 0.6 * h);
+    vec2 drawn = (textureLod(uTrail, pos / uRes, 0.0).rg * 255.0 - 128.0) / 127.0 * uWake * (0.4 + 1.7 * r * r);
     // The pointer attracts the ones close to it, each by its own amount, so they never line up in a ring.
     vec2 off = uPointer - pos;
     drawn += off * uHover * (0.08 + 0.5 * r * r) * exp(-dot(off, off) / (uReach * uReach));
