@@ -157,7 +157,8 @@ import {
   useAsMain,
 } from '../stages/speedcopy.js';
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
-import { brainstorm, shelf } from '../ideas.js';
+import { brainstorm, examples, shelf } from '../ideas.js';
+import { interestIn, popularNow, strength, type Interest } from '../interest.js';
 import { StyleError, addStyleFromRepo } from './addstyle.js';
 import { deleteSeries, idFor, listSeries, putSeries } from './series.js';
 import { isConfigured as supabaseConfigured, resetSupabase, SupabaseNotConfiguredError } from '../supabase/client.js';
@@ -1321,9 +1322,25 @@ route('POST', /^\/api\/topics$/, async (req, res) => {
   sendJson(res, 200, await suggestTopics(count, avoid, category, hint));
 });
 
-/** The ideas that come with the app: free, and there without a connection. */
-route('GET', /^\/api\/topics$/, async (_req, res) => {
-  sendJson(res, 200, { ideas: shelf() });
+/** Each idea with how many people are reading about it, the strongest first. */
+async function withInterest<T extends { article: string }>(ideas: readonly T[], quick = false): Promise<(T & { interest: Interest | null })[]> {
+  const readers = await interestIn(ideas.map((each) => each.article), { quiet: quick || activeRun() !== undefined });
+  return ideas.map((each) => ({ ...each, interest: readers.get(each.article) ?? null })).sort((a, b) => strength(b.interest) - strength(a.interest));
+}
+
+/** The ideas that come with the app: free, and there without a connection, though then without numbers. `?quick` does not wait to count. */
+route('GET', /^\/api\/topics$/, async (_req, res, url) => {
+  sendJson(res, 200, { ideas: await withInterest(shelf(), url.searchParams.has('quick')) });
+});
+
+/** What is in the air today and would make a short. Empty without a key or a connection. */
+route('GET', /^\/api\/topics\/now$/, async (_req, res) => {
+  if (await isLockedOut()) throw new HttpError(401, 'sign in to continue');
+  const ideas = await popularNow({ quiet: activeRun() !== undefined || !hasModel(), subjects: CATEGORY_IDS.filter((id) => id !== 'any'), examples: examples('physics') }).catch((error: unknown) => {
+    log.warn(`topics: nothing from today (${(error as Error).message})`);
+    return [];
+  });
+  sendJson(res, 200, { ideas: await withInterest(ideas) });
 });
 
 /** New ideas from the writing model, about what the person has in mind or in the direction of one they liked. */
@@ -1334,7 +1351,7 @@ route('POST', /^\/api\/topics\/brainstorm$/, async (req, res) => {
   const category = words(body['category'], 40);
   const avoid = Array.isArray(body['avoid']) ? body['avoid'].filter((each): each is string => typeof each === 'string').slice(-40).map((each) => each.slice(0, 140)) : [];
   const ideas = await brainstorm({ count: 6, category: CATEGORY_IDS.includes(category) ? category : 'any', about: words(body['about'], 300), like: words(body['like'], 140), avoid });
-  sendJson(res, 200, { ideas });
+  sendJson(res, 200, { ideas: await withInterest(ideas) });
 });
 
 /**

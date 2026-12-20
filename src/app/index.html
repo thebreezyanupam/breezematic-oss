@@ -228,25 +228,50 @@
   #go { padding: 10px 24px; font-size: 16px; }
   #go:disabled { background: rgba(140, 140, 148, 0.4); color: var(--ink); opacity: 0.6; }
   .chip { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; border-radius: 99px; padding: 8px 12px; font-weight: 550; font-size: 14px; white-space: nowrap; color: var(--ink-2); transition: color 0.2s, background 0.2s; }
-  #topics { margin: 4px 0 10px; padding: 14px 22px 4px; border-top: 0.5px solid rgba(255, 255, 255, 0.14); }
-  #topics .ask { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  #topics .ask b { font-weight: 600; margin-right: auto; }
-  #topics .ask .field { width: auto; }
-  #topics-ask { display: flex; gap: 10px; margin-top: 12px; }
+  #topics { margin-top: 16px; padding: 20px; border-radius: 28px; background: var(--glass); backdrop-filter: blur(60px) saturate(1.9); box-shadow: var(--edge), var(--drop); container-type: inline-size; text-align: left; }
+  .topics-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; margin: 0 2px 12px; }
+  .topics-head h2 { font: 650 21px/1.2 var(--display); letter-spacing: -0.025em; white-space: nowrap; margin: 0; }
+  .topics-head .field { width: auto; min-width: 0; max-width: 250px; text-overflow: ellipsis; }
+  #topics-tabs { display: flex; max-width: 100%; width: fit-content; overflow-x: auto; scrollbar-width: none; }
+  #topics-tabs::-webkit-scrollbar { display: none; }
+  #topics-tabs button { flex: none; white-space: nowrap; }
+  #topics-ask { display: flex; gap: 10px; margin-top: 14px; }
   #topics-ask .field { flex: 1; min-width: 0; }
-  #topics-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; transition: opacity 0.3s; }
-  #topics-list:not(:empty) { margin-top: 14px; }
-  #topics-list.busy { opacity: 0.45; }
-  #topics-list > p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 13px; }
-  .idea { position: relative; display: grid; }
-  .idea .use { display: flex; flex-direction: column; justify-content: flex-start; border: 0; border-radius: 18px; padding: 14px 16px 40px; background: var(--fill); color: var(--ink); text-align: left; transition: background 0.2s; }
-  .idea .use:hover { background: rgba(255, 255, 255, 0.19); }
-  .idea .use b { display: block; font-weight: 600; font-size: 15.5px; line-height: 1.3; margin-bottom: 5px; }
-  .idea .use span { font-size: 14px; line-height: 1.42; color: var(--ink-2); }
-  .idea .use[aria-pressed='true'] { background: #fff; color: #000; }
-  .idea .use[aria-pressed='true'] span, .idea .use[aria-pressed='true'] + .link { color: rgba(0, 0, 0, 0.62); }
-  .idea .link { position: absolute; left: 16px; bottom: 11px; font-size: 13px; }
-  .idea .link:hover { text-decoration: underline; }
+  #topics-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  #topics-list:empty { display: none; }
+  .topics-foot { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 14px 2px 0; }
+  .topics-foot p { margin: 0; font-size: 12.5px; line-height: 1.45; max-width: 62ch; }
+  .topics-foot .btn { flex: none; }
+  .use { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; border: 0; border-radius: 20px; padding: 16px 18px 14px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); color: var(--ink); text-align: left; overflow-wrap: anywhere; transition: background 0.2s, transform 0.35s var(--ease), color 0.2s; }
+  button.use:hover { background: rgba(255, 255, 255, 0.14); transform: translateY(-2px); }
+  button.use:active { transform: scale(0.985); transition-duration: 0.08s; }
+  .use em { font-style: normal; font-size: 12.5px; font-weight: 550; color: var(--lamp); margin-bottom: 5px; }
+  .use b { font-weight: 620; font-size: 16px; line-height: 1.28; letter-spacing: -0.012em; text-wrap: balance; }
+  .use > span { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin: 6px 0 14px; }
+  .use small { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-top: 11px; border-top: 0.5px solid rgba(255, 255, 255, 0.12); font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .use small i { font-style: normal; font-weight: 600; margin-left: auto; }
+  .use small.up i { color: #4cd964; }
+  .spark { width: 56px; height: 16px; flex: none; }
+  .spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .spark polyline { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+  .up .spark { color: #4cd964; }
+  .use[aria-pressed='true'], button.use[aria-pressed='true']:hover { background: #fff; color: #000; }
+  .use[aria-pressed='true'] :is(span, em, small) { color: rgba(0, 0, 0, 0.62); }
+  .use[aria-pressed='true'] small { border-color: rgba(0, 0, 0, 0.14); }
+  .use[aria-pressed='true'] .up :is(i, .spark), .use[aria-pressed='true'] small.up i { color: #14803a; }
+  .use.blank { gap: 10px; min-height: 138px; }
+  .blank i { height: 13px; border-radius: 7px; background: rgba(255, 255, 255, 0.12); animation: wait 1.5s ease-in-out infinite alternate; }
+  .blank i:nth-child(1) { width: 72%; height: 16px; } .blank i:nth-child(2) { width: 94%; } .blank i:nth-child(3) { width: 48%; }
+  @keyframes wait { from { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .blank i { animation: none; } button.use:hover, button.use:active { transform: none; } }
+  @container (max-width: 560px) {
+    #topics-list { grid-template-columns: minmax(0, 1fr); }
+    .topics-head { flex-wrap: wrap; }
+    .topics-head .field { max-width: 100%; flex: 1 1 200px; }
+    .topics-foot { flex-direction: column; align-items: stretch; }
+    #topics-ask { flex-direction: column; }
+    #topics-ask .field { flex: none; }
+  }
   .chip:hover, .chip[aria-expanded='true'] { color: var(--ink); background: var(--fill); }
   .chip svg { width: 18px; height: 18px; }
   .chip.on { color: var(--lamp); }
@@ -630,16 +655,6 @@
         <input id="title" maxlength="140" autocomplete="off" aria-label="Title">
         <textarea id="text"></textarea>
       </div>
-      <section id="topics" aria-label="Topics" hidden>
-        <div class="ask">
-          <b>Need a topic?</b>
-          <select class="field" id="topics-about" aria-label="Subject"></select>
-          <button class="btn" type="button" id="topics-free">Free topics</button>
-          <button class="btn" type="button" id="topics-open" aria-expanded="false" aria-controls="topics-ask">Brainstorm with AI</button>
-        </div>
-        <form id="topics-ask" hidden><input class="field" id="topics-mind" maxlength="300" autocomplete="off" aria-label="What you have in mind" placeholder="What do you have in mind? Leave it empty to be surprised"><button class="btn main" id="topics-go">Brainstorm</button></form>
-        <div id="topics-list" aria-live="polite"></div>
-      </section>
       <div id="needkey" hidden>
         <b style="font-weight:500">Add one AI key to turn this on</b>
         <p class="quiet">Gemini, Claude or ChatGPT. It writes the script and finds the best free pictures and clips. The key stays on this computer.</p>
@@ -673,6 +688,21 @@
         <form id="saved-form"><input class="field" id="saved-name" maxlength="80" autocomplete="off" required><button class="btn">Save</button></form>
       </div>
     </div>
+    <section id="topics" aria-label="Suggested topics" hidden>
+      <div class="topics-head">
+        <h2>Suggested topics</h2>
+        <select class="field" id="topics-about" aria-label="Subject"></select>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Kind of topic" id="topics-tabs">
+        <button type="button" role="tab" data-view="rising">Rising now</button>
+        <button type="button" role="tab" data-view="good">Good any time</button>
+        <button type="button" role="tab" data-view="due">Anniversaries</button>
+        <button type="button" role="tab" data-view="ask">Brainstorm with AI</button>
+      </div>
+      <form id="topics-ask" hidden><input class="field" id="topics-mind" maxlength="300" autocomplete="off" aria-label="What you have in mind" placeholder="Bridges, sharks, or leave it empty"><button class="btn main" id="topics-go">Brainstorm</button></form>
+      <div id="topics-list" aria-live="polite"></div>
+      <div class="topics-foot"><p class="quiet" id="topics-note"></p><button class="btn" type="button" id="topics-next" hidden>Show others</button></div>
+    </section>
     <div id="from-row" hidden><label for="from">Pictures</label><select id="from" class="field"></select></div>
     <p id="from-cost" class="quiet" aria-live="polite" hidden></p>
     <div id="art-row"><label for="art">Drawn as</label><select id="art" class="field">
@@ -1445,6 +1475,7 @@ function showCreate() {
   $('write').hidden = locked;
   $('needkey').hidden = !locked;
   $('topics').hidden = long() || tab !== 'idea' || locked;
+  if (!$('topics').hidden) loadTopics().catch(() => {});
   $('title').hidden = sleep();
   $('title').value = drafts[long() ? 'title' : 'heading'];
   $('title').maxLength = long() ? 140 : 60;
@@ -1481,54 +1512,108 @@ for (const each of document.querySelectorAll('[data-format]')) each.addEventList
 });
 for (const name of ['script', 'idea', 'sleep']) $(`tab-${name}`).addEventListener('click', () => { tab = name; showCreate(); });
 
-/** Topics for a short: the ones that come with the app, or new ones from the AI. */
-const topics = { shelf: null, seen: [], dealt: [] };
-function showIdeas(ideas, about) {
-  topics.seen.push(...ideas.map((each) => each.topic));
-  $('topics-list').replaceChildren(...ideas.map(({ topic, hook }) => {
-    const use = el('button', { type: 'button', className: 'use' }, el('b', { textContent: topic }), el('span', { textContent: hook }));
-    use.addEventListener('click', () => {
-      $('text').value = topic;
-      $('text').dispatchEvent(new Event('input', { bubbles: true }));
-      for (const each of document.querySelectorAll('#topics-list .use')) each.setAttribute('aria-pressed', String(each === use));
-    });
-    const more = el('button', { type: 'button', className: 'link', textContent: 'More like this', ariaLabel: `More like ${topic}` });
-    more.addEventListener('click', guard(() => think({ like: topic, about: '' }, more)));
-    return el('div', { className: 'idea' }, use, more);
-  }), el('p', { className: 'quiet', textContent: about }));
+/**
+ * Topics for a short, strongest first. The numbers are people opening the
+ * Wikipedia article about it: real, free, and about the subject, not videos.
+ */
+const topics = { view: 'rising', shelf: null, now: null, asked: null, from: 0, loading: null, counting: false, thinking: false };
+const readersOf = (count) => count < 1000 ? String(count) : count < 100000 ? `${(count / 1000).toFixed(count < 10000 ? 1 : 0)}k` : count < 1e6 ? `${Math.round(count / 1000)}k` : `${(count / 1e6).toFixed(1)}M`;
+/** Which way it is going, in words, against a usual week. */
+function trend({ week, usual }) {
+  const change = week / Math.max(1, usual) - 1;
+  if (change >= 1) return ['up', `${(change + 1).toFixed(change < 9 ? 1 : 0)}x its usual`];
+  if (change >= 0.08) return ['up', `up ${Math.round(change * 100)}%`];
+  if (change <= -0.08) return ['down', `down ${Math.round(-change * 100)}%`];
+  return ['', 'steady'];
 }
-async function think(ask, pressed) {
-  const was = pressed.textContent;
-  for (const each of document.querySelectorAll('#topics button')) each.disabled = true;
-  pressed.textContent = 'Thinking, about half a minute';
-  $('topics-list').classList.add('busy');
-  try {
-    const { ideas } = await api('/api/topics/brainstorm', { method: 'POST', json: { ...ask, category: $('topics-about').value, avoid: topics.seen.slice(-40) } });
-    showIdeas(ideas, 'From the AI, for about 3 to 4 cents. Check the facts before you post.');
-  } finally {
-    for (const each of document.querySelectorAll('#topics button')) each.disabled = false;
-    pressed.textContent = was;
-    $('topics-list').classList.remove('busy');
+function spark(days) {
+  const most = Math.max(...days, 1), least = Math.min(...days);
+  const points = days.map((each, i) => `${(i / (days.length - 1) * 64).toFixed(1)},${(17 - (each - least) / Math.max(1, most - least) * 15).toFixed(1)}`).join(' ');
+  const box = el('span', { className: 'spark', ariaHidden: 'true' });
+  box.innerHTML = `<svg viewBox="0 0 64 18"><polyline points="${points}"/></svg>`;
+  return box;
+}
+function ideaCard({ topic, hook, interest, reason }) {
+  const use = el('button', { type: 'button', className: 'use' }, reason ? el('em', { textContent: reason }) : '', el('b', { textContent: topic }), el('span', { textContent: hook }));
+  if (interest) {
+    const [way, words] = trend(interest);
+    use.append(el('small', { className: way }, spark(interest.days), `${readersOf(interest.week)} readers this week`, el('i', { textContent: words })));
   }
+  use.setAttribute('aria-pressed', String($('text').value === topic));
+  use.addEventListener('click', () => {
+    $('text').value = topic;
+    $('text').dispatchEvent(new Event('input', { bubbles: true }));
+    for (const each of document.querySelectorAll('#topics-list .use')) each.setAttribute('aria-pressed', String(each === use));
+    // The box it went into may be above the top of the screen.
+    if ($('text').getBoundingClientRect().top < 0) $('desk').scrollIntoView({ block: 'start', behavior: Motion.still.matches ? 'auto' : 'smooth' });
+  });
+  return use;
 }
-$('topics-free').addEventListener('click', guard(async () => {
-  topics.shelf ??= (await api('/api/topics')).ideas;
-  const about = $('topics-about').value, here = topics.shelf.filter((each) => about === 'any' || each.category === about);
-  let left = here.filter((each) => !topics.dealt.includes(each.topic));
-  // Once they have all been shown, the pack is shuffled and dealt again.
-  if (left.length === 0) { topics.dealt = topics.dealt.filter((each) => !here.some(({ topic }) => topic === each)); left = here; }
-  const hand = left.map((each) => [Math.random(), each]).sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, each]) => each);
-  topics.dealt.push(...hand.map((each) => each.topic));
-  showIdeas(hand, 'Free, and they work without the internet. Press Free topics again for others.');
-}));
-$('topics-open').addEventListener('click', () => {
-  const open = $('topics-ask').hidden;
-  $('topics-ask').hidden = !open;
-  $('topics-open').setAttribute('aria-expanded', String(open));
-  if (open) $('topics-mind').focus();
+const SOURCE = 'Readers opened its English Wikipedia page in the last 7 days, compared with a usual week. It shows interest in the subject, not video views.';
+function drawTopics() {
+  const { view, shelf, now, asked } = topics, about = $('topics-about').value, fits = (each) => about === 'any' || each.category === about;
+  const mineFirst = (list) => [...list.filter(fits), ...list.filter((each) => !fits(each))];
+  const power = ({ interest }) => interest.week / Math.max(1, interest.usual);
+  const dated = (each) => / ago on/.test(each.reason ?? '');
+  const lists = {
+    // Only what the numbers say is rising, whatever it is about, then what most people read yesterday.
+    rising: () => {
+      const up = [...(now ?? []), ...(shelf ?? [])].filter((each) => each.interest?.week >= 1000 && power(each) >= 1.2).sort((a, b) => power(b) - power(a)).slice(0, 6);
+      return [...up, ...(now ?? []).filter((each) => !dated(each) && !up.includes(each))];
+    },
+    good: () => (shelf ?? []).filter(fits),
+    due: () => mineFirst((now ?? []).filter(dated)),
+    ask: () => asked ?? [],
+  };
+  const waiting = { rising: topics.counting, good: shelf === null, due: now === null, ask: topics.thinking }[view];
+  const all = lists[view](), shown = 6;
+  if (topics.from >= all.length) topics.from = 0;
+  for (const each of $('topics-tabs').children) each.setAttribute('aria-selected', String(each.dataset.view === view));
+  $('topics-about').hidden = view === 'rising' || view === 'due';
+  $('topics-ask').hidden = view !== 'ask';
+  $('topics-next').hidden = waiting || all.length <= shown;
+  const blank = () => { const each = el('div', { className: 'use blank', ariaHidden: 'true' }); each.append(el('i'), el('i'), el('i')); return each; };
+  $('topics-list').replaceChildren(...(waiting && (all.length === 0 || view === 'ask') ? Array.from({ length: 4 }, blank) : all.slice(topics.from, topics.from + shown).map(ideaCard)));
+  const counted = all.some((each) => each.interest);
+  $('topics-note').textContent = waiting ? { rising: 'Counting how many people are reading about each topic. The first time today can take a minute.', good: '', due: 'Looking up what happened on these days.', ask: 'Thinking. This takes about half a minute.' }[view]
+    : all.length === 0 ? { rising: shelf?.some((each) => each.interest) ? 'Nothing is rising much today. Good any time has plenty.' : 'Wikipedia could not be reached, so there are no numbers just now. Good any time still works.', good: 'None on this subject.', due: 'None to show today.', ask: 'An extra, for when nothing above fits. It costs about 3 to 4 cents each time.' }[view]
+      : `${view === 'ask' ? 'From the AI, so check the facts before you post. ' : ''}${counted ? SOURCE : topics.counting ? 'Counting readers.' : ''}`;
+}
+function loadTopics() {
+  topics.loading ??= (async () => {
+    topics.counting = true;
+    drawTopics();
+    topics.shelf = (await api('/api/topics?quick')).ideas;
+    drawTopics();
+    topics.shelf = (await api('/api/topics')).ideas;
+    topics.counting = false;
+    drawTopics();
+    topics.now = (await api('/api/topics/now').catch(() => ({ ideas: [] }))).ideas;
+    drawTopics();
+  })().catch((error) => { Object.assign(topics, { loading: null, counting: false, now: topics.now ?? [], shelf: topics.shelf ?? [] }); drawTopics(); throw error; });
+  return topics.loading;
+}
+for (const each of $('topics-tabs').children) each.addEventListener('click', () => {
+  topics.view = each.dataset.view;
+  topics.from = 0;
+  drawTopics();
+  each.scrollIntoView({ block: 'nearest', inline: 'center' });
+  if (topics.view === 'ask') $('topics-mind').focus({ preventScroll: true });
 });
-$('topics-ask').addEventListener('submit', guard(async (event) => { event.preventDefault(); await think({ about: $('topics-mind').value.trim(), like: '' }, $('topics-go')); }));
-$('topics-about').addEventListener('change', () => store.set('topics-about', $('topics-about').value));
+$('topics-next').addEventListener('click', () => { topics.from += 6; drawTopics(); });
+$('topics-about').addEventListener('change', () => { store.set('topics-about', $('topics-about').value); topics.from = 0; drawTopics(); });
+$('topics-ask').addEventListener('submit', guard(async (event) => {
+  event.preventDefault();
+  topics.thinking = $('topics-go').disabled = true;
+  drawTopics();
+  try {
+    const avoid = [...(topics.asked ?? []), ...(topics.now ?? []), ...(topics.shelf ?? [])].map((each) => each.topic).slice(0, 40);
+    topics.asked = (await api('/api/topics/brainstorm', { method: 'POST', json: { about: $('topics-mind').value.trim(), like: '', category: $('topics-about').value, avoid } })).ideas;
+  } finally {
+    topics.thinking = $('topics-go').disabled = false;
+    drawTopics();
+  }
+}));
 
 const wordCount = (text) => text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
 let measuring;
