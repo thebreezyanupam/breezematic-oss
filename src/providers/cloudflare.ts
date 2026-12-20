@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { env } from '../config.js';
 import { log } from '../log.js';
+import { keepRaw } from '../engines.js';
 import { MissingApiKeyError } from './errors.js';
 import type { FluxRequest, FluxResult } from './flux.js';
 
@@ -44,9 +45,11 @@ export function assertConfigured(): void {
 /** The free allowance is one a day, and the day is UTC's. */
 export const nextAllowance = (now = new Date()): Date => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 let emptyUntil = 0;
+let emptyAnswer = '';
 /** Why nothing can be drawn right now, or null. Known only once the service has said so. */
 export function usedUp(now = Date.now()): string | null {
   if (now >= emptyUntil) return null;
+  keepRaw(emptyAnswer);
   const at = new Date(emptyUntil).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   return `Cloudflare's free drawing for today is used up. It starts again at ${at}. Until then, choose another way to get pictures under the script box, or try again later.`;
 }
@@ -69,9 +72,12 @@ export async function generateImage(request: FluxRequest): Promise<FluxResult> {
     });
     if (!response.ok) {
       const text = (await response.text().catch(() => '')).slice(0, 300);
+      const answer = `Cloudflare Workers AI answered ${response.status}: ${text.replaceAll(env.CLOUDFLARE_ACCOUNT_ID!, 'your account')}`;
+      keepRaw(answer);
       // The day's allowance, which no amount of waiting in this run brings back.
       if (response.status === 429 && /"code":\s*4006|daily free allocation/.test(text)) {
         emptyUntil = nextAllowance().getTime();
+        emptyAnswer = answer;
         throw new Error(usedUp()!);
       }
       const wait = RETRY_DELAYS_MS[attempt];
@@ -82,7 +88,7 @@ export async function generateImage(request: FluxRequest): Promise<FluxResult> {
       }
       if (response.status === 429) throw new Error('Cloudflare is busy and asked the app to slow down. Wait a few minutes, then try again.');
       if (response.status === 401 || response.status === 403) throw new Error('Cloudflare did not accept your token. In Cloudflare, make a new one with the Workers AI template, then save it in Settings.');
-      throw new Error(`Cloudflare Workers AI ${response.status}: ${text.replaceAll(env.CLOUDFLARE_ACCOUNT_ID!, 'your account')}`);
+      throw new Error('Cloudflare could not draw the pictures. Try again in a few minutes, or choose another way to get pictures.');
     }
     const json = (await response.json()) as { result?: { image?: string }; success?: boolean; errors?: { message?: string }[] };
     const b64 = json.result?.image;

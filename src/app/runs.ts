@@ -38,7 +38,7 @@ import type { Vertical } from '../stages/essay.js';
 import type { AmbienceName } from '../stages/ambience.js';
 import { generateSketches } from '../stages/sketch.js';
 import { recordProject, recordRender } from '../supabase/account.js';
-import { clearNotes, setEngines, type Engines } from '../engines.js';
+import { clearNotes, rawAnswer, setEngines, type Engines } from '../engines.js';
 import { setSpendContext } from '../spend.js';
 
 /** 'make' is plan then produce in one go: what the app's one button does. */
@@ -74,7 +74,7 @@ export type RunEvent =
   /** How long is left, how much of the whole is done, and whether it is running well over. */
   | { type: 'eta'; leftMs: number; done: number; late: boolean }
   | { type: 'done'; kind: RunKind; result: unknown }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string; detail?: string };
 
 export type RunSnapshot = {
   id: string;
@@ -832,6 +832,7 @@ function pump(): void {
         emit(next, {
           type: 'error',
           message: error instanceof Error ? error.message : String(error),
+          detail: [rawAnswer(), error instanceof Error ? `${error.name}: ${error.message}` : String(error)].filter(Boolean).join('\n\n'),
         });
       }
     } finally {

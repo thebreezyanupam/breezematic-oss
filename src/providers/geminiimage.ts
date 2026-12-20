@@ -1,4 +1,5 @@
 import { env } from '../config.js';
+import { keepRaw } from '../engines.js';
 import { log } from '../log.js';
 import { recordSpend } from '../spend.js';
 
@@ -85,10 +86,11 @@ export async function drawImage(options: {
           await sleep(wait);
           continue;
         }
+        keepRaw(`Gemini ${IMAGE_MODEL} answered ${response.status}: ${parsed.error?.message ?? 'no detail'}`);
         log.warn(`gemini-image: ${response.status} ${parsed.error?.message ?? 'no detail'}`);
         throw new Error(response.status === 429
           ? 'Gemini will not draw more pictures with your key right now. Its limit is reached, or the key has no paid plan for pictures. Choose another way to get pictures.'
-          : `Gemini could not draw the pictures. Try again in a few minutes, or choose another way to get pictures. (${response.status})`);
+          : `Gemini could not draw the pictures. Try again in a few minutes, or choose another way to get pictures.`);
       }
 
       const image = parsed.candidates?.[0]?.content?.parts?.find((part) => part.inlineData?.data);

@@ -35,6 +35,10 @@ export function setEngines(next: { [K in keyof Engines]?: Engines[K] | undefined
 
 /** Things worth telling whoever asked for the video, shown with it when it is done. */
 let notes: string[] = [];
-export const clearNotes = (): void => { notes = []; };
+export const clearNotes = (): void => { notes = []; raw = ''; };
 export const addNote = (note: string): void => { if (!notes.includes(note)) notes.push(note); };
+/** Exactly what a service answered when it refused, for the details under a plain message. */
+let raw = '';
+export const keepRaw = (answer: string): void => { raw = answer; };
+export const rawAnswer = (): string => raw;
 export const takeNotes = (): string[] => [...notes];

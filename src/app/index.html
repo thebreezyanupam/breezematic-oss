@@ -484,6 +484,8 @@
   #problem b { display: block; padding-right: 36px; font-weight: 600; }
   #problem p { margin: 6px 0 0; color: var(--ink-2); user-select: text; overflow-wrap: anywhere; }
   #problem .row { margin-top: 14px; }
+  #problem summary { padding: 12px 0 0; font-size: 14px; color: var(--ink-2); }
+  #problem pre { margin: 12px 0; padding: 12px 14px; max-height: 180px; overflow: auto; background: rgba(0, 0, 0, 0.3); border-radius: 12px; font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
   #problem-close { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
   #problem-close:hover { background: var(--fill-2); }
   #note { background: var(--sheet); backdrop-filter: blur(50px) saturate(1.8); color: var(--ink); font-weight: 550; padding: 13px 22px; border-radius: 22px; box-shadow: var(--edge), var(--drop); width: max-content; max-width: min(560px, calc(100vw - 32px)); animation: note 0.6s var(--spring); }
@@ -746,7 +748,8 @@
   <section id="problem" role="alert" hidden>
     <b id="problem-title">That did not work</b>
     <p id="problem-text"></p>
-    <div class="row"><button class="btn" type="button" id="problem-copy">Copy</button><a class="btn" href="#/settings/keys" id="problem-keys">Open Settings</a></div>
+    <div class="row" id="problem-settings"><a class="btn" href="#/settings/keys">Open Settings</a></div>
+    <details id="problem-more"><summary>Details</summary><pre id="problem-raw"></pre><button class="btn" type="button" id="problem-copy">Copy</button></details>
     <button type="button" id="problem-close" aria-label="Close this message" title="Close">&times;</button>
   </section>
   <div id="note" role="status" hidden></div>
@@ -844,30 +847,32 @@ function plainly(message, making) {
   if (/\b5\d\d\b|overloaded|unavailable/i.test(message)) return 'One of the AI services is having trouble right now. Try again in a few minutes. Finished steps are kept.';
   if (message.length < 400 && !JARGON.test(message)) return `${capital(message)}${/[.!?]$/.test(message) ? '' : '.'}`;
   return making
-    ? 'Something went wrong while making it. Try again: finished steps are kept, so it is quicker. If it happens again, press Copy and send it to Claude.'
-    : 'Something went wrong. Try again. If it happens again, press Copy and send it to Claude.';
+    ? 'Something went wrong while making it. Try again: finished steps are kept, so it is quicker. If it happens again, open Details, press Copy and send it to Claude.'
+    : 'Something went wrong. Try again. If it happens again, open Details, press Copy and send it to Claude.';
 }
 /** Stays until it is closed, also after the page is loaded again. */
-function problem(message, title = 'That did not work', making = false) {
-  const text = plainly(message, making);
-  showProblem({ title, text, copy: `${title}\n${text}${text.startsWith(capital(message)) ? '' : `\n\nDetails: ${message}`}\n${new Date().toLocaleString()}` });
+function problem(message, title = 'That did not work', making = false, raw = message) {
+  showProblem({ title, text: plainly(message, making), raw: `${raw}\n\n${title}, ${new Date().toLocaleString()}` });
 }
 function showProblem(each) {
   store.set('problem', each);
   $('problem-title').textContent = each.title;
   $('problem-text').textContent = each.text;
-  $('problem-keys').hidden = !/Settings|key/.test(each.text);
+  $('problem-raw').textContent = each.raw;
+  $('problem-more').open = false;
+  $('problem-settings').hidden = !/Settings|key/.test(each.text);
   $('problem-copy').textContent = 'Copy';
   $('problem').hidden = false;
 }
 $('problem-close').addEventListener('click', () => { store.set('problem', null); $('problem').hidden = true; });
 $('problem-copy').addEventListener('click', async () => {
-  const { copy } = store.get('problem');
-  try { await navigator.clipboard.writeText(copy); } catch { getSelection().selectAllChildren($('problem-text')); $('problem-copy').textContent = 'Selected, press Ctrl+C'; return; }
+  try { await navigator.clipboard.writeText($('problem-raw').textContent); } catch { getSelection().selectAllChildren($('problem-raw')); $('problem-copy').textContent = 'Selected, press Ctrl+C'; return; }
   $('problem-copy').textContent = 'Copied';
 });
 const guard = (work) => async (...args) => {
-  try { await work(...args); } catch (error) { problem(error instanceof TypeError && /fetch/i.test(error.message) ? 'BreezeMatic is not running. Start it again, then reload this page.' : error.message); }
+  try { await work(...args); } catch (error) { error instanceof TypeError && /fetch/i.test(error.message)
+    ? problem('BreezeMatic is not running. Start it again, then reload this page.', undefined, false, String(error))
+    : problem(error.message, undefined, false, `${error.status ? `The app answered ${error.status}: ` : ''}${error.message}`); }
 };
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -2044,7 +2049,7 @@ function watch(run, quietly = false) {
     } else if (event.type === 'error') {
       end();
       const stopped = event.message.startsWith('stopped');
-      if (!stopped) problem(event.message, `${plain(run.topic)} was not finished`, true);
+      if (!stopped) problem(event.message, `${plain(run.topic)} was not finished`, true, event.detail ?? event.message);
       if (!$('making').hidden) go('#/');
       follow().catch(() => {});
     }
@@ -2741,7 +2746,7 @@ async function showKeys() {
 }
 $('signout').addEventListener('click', guard(async () => { await api('/api/auth/signout', { method: 'POST', json: {} }); location.href = '/'; }));
 
-if (store.get('problem')?.text) showProblem(store.get('problem'));
+if (store.get('problem')?.raw) showProblem(store.get('problem'));
 guard(async () => {
   status = await api('/api/status');
   await loadOwnVoices().catch(() => {});
