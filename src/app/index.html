@@ -1321,7 +1321,7 @@ const deck = {
 }
 
 const MOTIONS = [
-  ['particles', 'Particles', 'They fly in from everywhere and gather until they are your video'],
+  ['particles', 'Particles', 'The delete animation backwards: they blow in and come together as your video'],
   ['ascii', 'ASCII', 'All 0 at the start, the words of your script along the way, all 1 when it is done'],
   ['fluid', 'Fluid', 'The original: colour drifting under glass'],
   ['gallery', 'Gallery', 'Your pictures, one after another'],
@@ -1385,7 +1385,7 @@ function animate(host, text, tag = '') {
     canvas.className = 'swarm';
     host.append(canvas);
     host.classList.add('bare');
-    engine = Motion.particles(canvas, { frame: face, field: host.closest('.motion-demo, main'), tints });
+    engine = Motion.particles(canvas, { frame: face, field: host.closest('.motion-demo, main') });
     if (!engine) { canvas.remove(); host.classList.remove('bare'); return gallery(); }
     const card = Motion.poster(text, shape(host), tints);
     cycle(() => images.length ? images[at % images.length] : card, () => images.length ? 7000 : 0);
