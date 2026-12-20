@@ -375,6 +375,8 @@ export type ProduceOptions = {
   subtitles?: SubtitleMode;
   /** Storybook only: the drawing style every panel shares. */
   artStyle?: ArtStyle;
+  /** An added style, by its folder under styles/. `mode` is the look it is built on. */
+  pack?: string;
   /**
    * The stick figure's world: drawn scenes (free), or backgrounds painted for
    * the story's actual places, one per place (about a third of a cent each).
@@ -593,6 +595,7 @@ export async function produceBeatSheet(options: ProduceOptions): Promise<PlanRes
     captionScale: options.captionScale ?? CAPTION_SCALE.default,
     subtitles: options.subtitles ?? 'burned',
     artStyle: options.artStyle ?? 'auto',
+    pack: options.pack ?? null,
     panelTexture: options.panelTexture ?? false,
     sfxCues: options.sfxCues ?? DEFAULT_SFX_CUES,
     ...(options.sfxAmount === undefined ? {} : { sfxAmount: options.sfxAmount }),

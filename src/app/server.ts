@@ -159,7 +159,8 @@ import {
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
 import { brainstorm, examples, shelf } from '../ideas.js';
 import { interestIn, popularNow, strength, type Interest } from '../interest.js';
-import { StyleError, addStyleFromRepo } from './addstyle.js';
+import { addStyleFromRepo } from './addstyle.js';
+import { STYLES_DIR, StyleError, getStyle, listStyles, removeStyle } from './styles.js';
 import { deleteSeries, idFor, listSeries, putSeries } from './series.js';
 import { isConfigured as supabaseConfigured, resetSupabase, SupabaseNotConfiguredError } from '../supabase/client.js';
 import { checkHealth } from './health.js';
@@ -1220,6 +1221,26 @@ route('POST', /^\/api\/series$/, async (req, res) => {
   }
 });
 
+/** The added styles, each a folder under styles/. */
+route('GET', /^\/api\/styles$/, async (_req, res) => {
+  sendJson(res, 200, { styles: listStyles() });
+});
+
+route('DELETE', /^\/api\/styles\/[a-z0-9-]+$/, async (_req, res, url) => {
+  const id = url.pathname.split('/')[3] ?? '';
+  // The video being made, or one waiting, may be drawn from this folder.
+  if (activeRun() !== undefined) throw new HttpError(409, 'a video is being made. Delete the style when it is done');
+  if (getStyle(id) === null || !removeStyle(id)) throw new HttpError(404, 'that style is not here any more');
+  sendJson(res, 200, { deleted: id });
+});
+
+route('GET', /^\/app\/styles\/[a-z0-9-]+\/preview\.(jpg|mp4)$/, async (req, res, url) => {
+  const [, , , id = '', name = ''] = url.pathname.split('/');
+  const file = path.join(STYLES_DIR, id, name);
+  if (name.endsWith('.mp4')) return sendVideo(req, res, file);
+  sendFile(res, file, 'image/jpeg');
+});
+
 /** A style out of a GitHub repository: its own style file, or what the AI key makes of it. */
 route('POST', /^\/api\/styles\/repo$/, async (req, res) => {
   const body = (await readBody(req)) as Record<string, unknown>;
@@ -1486,6 +1507,10 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
   const series = body['series'];
   if (series !== undefined && series !== null && typeof series !== 'string') {
     throw new HttpError(400, 'series must be a string or null');
+  }
+  const pack = body['pack'];
+  if (pack !== undefined && (typeof pack !== 'string' || getStyle(pack)?.look !== body['mode'])) {
+    throw new HttpError(400, 'that style is not in the Store any more. Choose another one');
   }
   const artStyle = body['artStyle'];
   if (artStyle !== undefined && !(ART_STYLES as readonly string[]).includes(artStyle as string)) {
@@ -1769,6 +1794,7 @@ route('POST', /^\/api\/runs$/, async (req, res) => {
     ...(typeof bed === 'string' ? { bed } : {}),
     ...(typeof generatedStill === 'boolean' ? { generatedStill } : {}),
     ...(artStyle !== undefined ? { artStyle: artStyle as ArtStyle } : {}),
+    ...(typeof pack === 'string' ? { pack } : {}),
     ...(body['stickWorld'] === 'ai' || body['stickWorld'] === 'drawn' ? { stickWorld: body['stickWorld'] as string } : {}),
     ...(body['niche'] === 'war' || body['niche'] === 'books' ? { niche: body['niche'] as string } : {}),
     ...(typeof body['typewriter'] === 'boolean' ? { typewriter: body['typewriter'] } : {}),

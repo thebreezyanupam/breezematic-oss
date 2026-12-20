@@ -173,6 +173,8 @@ export type StartOptions = {
   generatedStill?: boolean;
   panelTexture?: boolean;
   artStyle?: ArtStyle;
+  /** The added style it is made in: a folder under styles/. */
+  pack?: string;
   series?: string | null;
   mode?: RenderMode;
   brief?: string;
@@ -490,6 +492,7 @@ async function executePlan(run: RunRecord, options: StartOptions): Promise<unkno
     ...(options.elevenVoice !== undefined ? { elevenVoice: options.elevenVoice } : {}),
     ...(options.panelTexture !== undefined ? { panelTexture: options.panelTexture } : {}),
     ...(options.artStyle !== undefined ? { artStyle: options.artStyle } : {}),
+    ...(options.pack !== undefined ? { pack: options.pack } : {}),
     ...(options.stickWorld === 'ai' || options.stickWorld === 'drawn' ? { stickWorld: options.stickWorld } : {}),
     ...(options.niche === 'war' || options.niche === 'books' ? { niche: options.niche } : {}),
     ...(options.series !== undefined ? { series: options.series } : {}),

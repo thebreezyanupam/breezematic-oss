@@ -56,6 +56,8 @@ export const seriesSchema = z
     settings: z
       .object({
         mode: z.enum(RENDER_MODES).optional(),
+        /** An added style, by its folder under styles/. `mode` is then the look it is built on. */
+        pack: z.string().max(64).optional(),
         imagery: z.enum(IMAGERY_MODES).optional(),
         imageSource: z.enum(IMAGE_SOURCES).optional(),
         effect: z.enum(EFFECT_NAMES).optional(),

@@ -1,66 +1,26 @@
-import { z } from 'zod';
 import { hasModel, MODELS } from '../config.js';
 import { generate } from '../providers/model.js';
 import { ART_STYLES, EFFECT_NAMES, STYLE_NAMES } from '../schema.js';
 import { setSpendContext } from '../spend.js';
 import { MOOD_NAMES } from '../stages/score.js';
-import { idFor, listSeries, putSeries, type Series } from './series.js';
+import { LOOKS, STYLE_FILE, StyleError, addStyle, readStyle, type NewStyle, type Style } from './styles.js';
 
 /**
  * A new style from a GitHub link.
  *
  * A style here is settings on one of the looks the app draws, and never code:
  * a repository is read as text, nothing in it is run, and whatever comes out
- * is checked against the same list of settings the page offers. A repository
- * that carries a breezematic-style.json is added as it is. Any other has to be
+ * is checked against the same list of settings the page offers. A link to a
+ * folder with a style.json in it is added as it is. Any other has to be
  * read by the AI key, which can match its mood, its type, its
  * pacing and its sounds, and cannot bring over its animation.
  */
-
-export const STYLE_FILE = 'breezematic-style.json';
-const LOOKS = ['archive', 'documentary', 'whiteboard', 'painted', 'storybook'] as const;
-
-const styleSchema = z.object({
-  name: z.string().trim().min(1).max(60),
-  look: z.enum(LOOKS),
-  about: z.string().max(200).default(''),
-  artStyle: z.enum(ART_STYLES).optional(),
-  music: z.enum(['none', ...MOOD_NAMES] as [string, ...string[]]).optional(),
-  captionScale: z.number().min(0.6).max(1).optional(),
-  options: z
-    .object({
-      effect: z.enum(['none', ...EFFECT_NAMES]).optional(),
-      effectStrength: z.number().min(10).max(100).optional(),
-      subtitles: z.enum(['burned', 'minimal', 'kinetic', 'none']).optional(),
-      style: z.enum(STYLE_NAMES).optional(),
-      sfxAmount: z.enum(['full', 'big', 'off']).optional(),
-      sfxDb: z.number().min(-12).max(8).optional(),
-      boardTheme: z.enum(['light', 'dark']).optional(),
-    })
-    .default({}),
-});
-export type NewStyle = z.infer<typeof styleSchema>;
-
-export class StyleError extends Error {}
 
 /** "owner/name" out of whatever was pasted, and only ever from github.com. */
 export function repoOf(link: string): string {
   const found = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$/i.exec(link.trim());
   if (found === null || /^\.+$/.test(found[2]!)) throw new StyleError('that is not a link to a GitHub repository');
   return `${found[1]}/${found[2]}`;
-}
-
-/** A style from the text of a file or of an answer. */
-export function readStyle(text: string): NewStyle {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    throw new StyleError('the style could not be read, because it is not valid JSON');
-  }
-  const read = styleSchema.safeParse(raw);
-  if (!read.success) throw new StyleError(`the style has a setting this app does not know: ${read.error.issues[0]!.path.join('.') || 'the file'}`);
-  return read.data;
 }
 
 const MOST_BYTES = 400_000;
@@ -134,31 +94,35 @@ ${files.map((file) => `=== ${file.path}\n${file.text}`).join('\n\n')}`,
   return readStyle(answer.text);
 }
 
-export async function addStyleFromRepo(link: string): Promise<{ series: Series; converted: boolean }> {
+/** The branch and folder a link points at, when it points further in than the front page. */
+export function placeOf(link: string): { ref: string; folder: string } {
+  const found = /\/(?:tree|blob)\/([\w.-]+)((?:\/[\w.-]+)*)\/?(?:[?#].*)?$/.exec(link.trim());
+  const parts = (found?.[2] ?? '').split('/').filter((part) => part !== '' && !/^\.+$/.test(part));
+  if (parts.at(-1) === STYLE_FILE) parts.pop();
+  return { ref: found?.[1] ?? 'HEAD', folder: parts.join('/') };
+}
+
+export async function addStyleFromRepo(link: string): Promise<{ style: Style; converted: boolean; left: boolean }> {
   const repo = repoOf(link);
-  const raw = (path: string): string => `https://raw.githubusercontent.com/${repo}/HEAD/${path.split('/').map(encodeURIComponent).join('/')}`;
-  const own = await ask(raw(STYLE_FILE));
-  let style: NewStyle;
-  if (own !== null) style = readStyle(own);
-  else {
-    if (!hasModel()) throw new StyleError('this repository is not a BreezeMatic style yet. Add an AI key in Settings to convert it, or take the prompt to Claude');
-    const listed = await ask(`https://api.github.com/repos/${repo}/git/trees/HEAD?recursive=1`, true);
-    if (listed === null) throw new StyleError('that repository was not found. It may be private, or the link may be wrong');
-    const paths = ((JSON.parse(listed) as { tree?: { path: string; type: string; size?: number }[] }).tree ?? []).filter((each) => each.type === 'blob' && (each.size ?? 0) < MOST_BYTES).map((each) => each.path);
-    const readme = paths.find((path) => /^readme(\.\w+)?$/i.test(path));
-    const chosen = [...new Set([...(readme === undefined ? [] : [readme]), ...telling(paths)])];
-    if (chosen.length === 0) throw new StyleError('there is nothing in that repository to learn a style from');
-    const files = (await Promise.all(chosen.map(async (path) => ({ path, text: (await ask(raw(path)))?.slice(0, 7_000) ?? '' })))).filter((file) => file.text !== '');
-    style = await convert(repo, files);
+  const { ref, folder } = placeOf(link);
+  const raw = (path: string): string => `https://raw.githubusercontent.com/${repo}/${ref}/${path.split('/').map(encodeURIComponent).join('/')}`;
+  const inside = (name: string): string => (folder === '' ? name : `${folder}/${name}`);
+  const source = `https://github.com/${repo}${folder === '' ? '' : `/tree/${ref}/${folder}`}`;
+  const own = await ask(raw(inside(STYLE_FILE)));
+  if (own !== null) {
+    // Its Look.tsx is somebody else's program, so it is not brought along; the page says so.
+    const left = (await ask(raw(inside('Look.tsx')))) !== null;
+    return { style: addStyle({ ...readStyle(own), source }), converted: false, left };
   }
-  const series = putSeries({
-    id: idFor(style.name, listSeries().map((each) => each.id)), name: style.name, createdMs: Date.now(), note: style.about,
-    settings: {
-      mode: style.look, options: style.options,
-      ...(style.artStyle === undefined ? {} : { artStyle: style.artStyle }),
-      ...(style.music === undefined ? {} : { music: style.music }),
-      ...(style.captionScale === undefined ? {} : { captionScale: style.captionScale }),
-    },
-  });
-  return { series, converted: own === null };
+  if (!hasModel()) throw new StyleError('this link is not a BreezeMatic style yet. Add an AI key in Settings to convert it, or take the prompt to Claude');
+  const listed = await ask(`https://api.github.com/repos/${repo}/git/trees/${ref}?recursive=1`, true);
+  if (listed === null) throw new StyleError('that repository was not found. It may be private, or the link may be wrong');
+  const paths = ((JSON.parse(listed) as { tree?: { path: string; type: string; size?: number }[] }).tree ?? [])
+    .filter((each) => each.type === 'blob' && (each.size ?? 0) < MOST_BYTES && (folder === '' || each.path.startsWith(`${folder}/`)))
+    .map((each) => each.path);
+  const readme = paths.find((path) => /^readme(\.\w+)?$/i.test(folder === '' ? path : path.slice(folder.length + 1)));
+  const chosen = [...new Set([...(readme === undefined ? [] : [readme]), ...telling(paths)])];
+  if (chosen.length === 0) throw new StyleError('there is nothing in that repository to learn a style from');
+  const files = (await Promise.all(chosen.map(async (path) => ({ path, text: (await ask(raw(path)))?.slice(0, 7_000) ?? '' })))).filter((file) => file.text !== '');
+  return { style: addStyle({ ...(await convert(repo, files)), source }), converted: true, left: false };
 }

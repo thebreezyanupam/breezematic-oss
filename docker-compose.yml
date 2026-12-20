@@ -10,6 +10,7 @@ services:
       NO_COLOR: "1"
     volumes:
       - ./assets:/app/assets
+      - ./styles:/app/styles
       - ./out:/app/out
       - ./work:/app/work
       - ./.cache:/app/.cache
@@ -27,12 +28,14 @@ services:
       NO_COLOR: "1"
     volumes:
       - ./assets:/app/assets
+      - ./styles:/app/styles
       - ./out:/app/out
       - ./work:/app/work
       - ./.cache:/app/.cache
       - model-cache:/root/.cache
     ports:
-      - "4747:4747"
+      # This computer only. The app has no password of its own.
+      - "127.0.0.1:4747:4747"
     command: ["app", "--host", "0.0.0.0"]
 
 volumes:

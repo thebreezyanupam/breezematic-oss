@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { readStyle, repoOf, telling } from '../src/app/addstyle.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { placeOf, repoOf, telling } from '../src/app/addstyle.js';
+import { addStyle, getStyle, listStyles, readStyle, removeStyle } from '../src/app/styles.js';
+import { withoutLook } from '../src/workslug.js';
 
 describe('a link to a repository', () => {
   it('is read however it was copied', () => {
@@ -7,6 +12,38 @@ describe('a link to a repository', () => {
   });
   it('is only ever on github.com', () => {
     for (const link of ['https://example.com/a/b', 'https://github.com.evil.com/a/b', 'http://localhost/github.com/a/b', 'https://github.com/a', 'https://github.com/a/..']) expect(() => repoOf(link)).toThrow();
+  });
+});
+
+describe('a link to one style', () => {
+  it('says which folder, and cannot climb out of the repository', () => {
+    expect(placeOf('https://github.com/a/b')).toEqual({ ref: 'HEAD', folder: '' });
+    expect(placeOf('https://github.com/a/b/tree/main/styles/neon')).toEqual({ ref: 'main', folder: 'styles/neon' });
+    expect(placeOf('https://github.com/a/b/blob/main/styles/neon/style.json?plain=1')).toEqual({ ref: 'main', folder: 'styles/neon' });
+    expect(placeOf('https://github.com/a/b/tree/main/../../x').folder).toBe('x');
+  });
+});
+
+describe('a package', () => {
+  const neon = readStyle('{"name":"Neon","look":"documentary"}');
+  it('is one folder, and takes no other', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'styles-'));
+    expect(addStyle(neon, root)).toMatchObject({ id: 'neon', animated: false, preview: false });
+    expect(addStyle(neon, root).id).toBe('neon-2');
+    // The app's own names are not for a package to take.
+    expect(addStyle({ ...neon, name: 'Archive' }, root).id).toBe('archive-2');
+    fs.mkdirSync(path.join(root, 'broken'));
+    fs.writeFileSync(path.join(root, 'broken', 'style.json'), '{');
+    expect(listStyles(root).map((each) => each.id).sort()).toEqual(['archive-2', 'neon', 'neon-2']);
+    expect(removeStyle('neon', root)).toBe(true);
+    expect(getStyle('neon', root)).toBeNull();
+    expect(fs.existsSync(path.join(root, 'neon-2'))).toBe(true);
+    expect(() => removeStyle('../x', root)).toThrow();
+    fs.rmSync(root, { recursive: true });
+  });
+  it('keeps its videos apart without changing their names', () => {
+    expect(withoutLook('Cold water (documentary · neon-2)')).toBe('Cold water');
+    expect(withoutLook('Cold water (documentary)')).toBe('Cold water');
   });
 });
 

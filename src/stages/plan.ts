@@ -73,6 +73,7 @@ export type PlanInput = {
   style: StyleName;
   subtitles: SubtitleMode;
   artStyle: ArtStyle;
+  pack?: string | null;
   /** Storybook only: lay the effect field over the panels. */
   panelTexture: boolean;
   /** Which cues are audible. The sheet still records the rest. */
@@ -733,6 +734,7 @@ export function buildBeatSheet(input: PlanInput): PlanResult {
       style: input.style,
       subtitles: input.subtitles,
       artStyle: input.artStyle,
+      pack: input.pack ?? null,
       panelTexture: input.panelTexture,
       sfxCues: input.sfxCues,
       sfxAmount: input.sfxAmount ?? 'full',

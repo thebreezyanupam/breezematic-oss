@@ -360,7 +360,21 @@
 
   /* Posting */
   #poster { width: min(560px, calc(100vw - 32px)); }
-  #add-style { display: block; margin: 10px auto 0; }
+  #more-styles { display: block; width: max-content; margin: 10px auto 0; }
+
+  /* Store */
+  .store-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin-bottom: 34px; }
+  .store-head p { margin: 0; max-width: 56ch; }
+  .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 34px 22px; }
+  .good { display: flex; flex-direction: column; min-width: 0; }
+  .good .frame { position: relative; aspect-ratio: 9/16; border-radius: 22px; overflow: hidden; margin-bottom: 14px; background: var(--panel); box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 24px 50px -24px rgba(0, 0, 0, 0.9); }
+  .good .frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .good h3 { font: 650 18px/1.25 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .good p { margin: 4px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+  .good .row { margin-top: auto; padding-top: 14px; gap: 12px; }
+  .good .btn { padding: 7px 15px; font-size: 14px; }
+  .good .btn svg { width: 14px; height: 14px; stroke-width: 3; }
+  .tag { position: absolute; left: 12px; right: 12px; top: 12px; width: max-content; max-width: calc(100% - 24px); padding: 5px 12px; border-radius: 99px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
   #styler { width: min(560px, calc(100vw - 32px)); }
   #styler form { margin-top: 18px; }
   #styler h3 { font-size: 16px; margin: 0 0 6px; }
@@ -605,7 +619,7 @@
     #go { width: 100%; margin-top: 6px; padding: 13px; }
     #length { display: none; }
     .menu { left: 0 !important; right: 0; width: auto; bottom: 120px; }
-    .videos { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
+    .videos, .goods { grid-template-columns: 1fr 1fr; gap: 24px 14px; }
     .videos.wide, .channels { grid-template-columns: minmax(0, 1fr); }
     .pair, .options { grid-template-columns: 1fr; }
     main > .tabs { overflow-x: auto; scrollbar-width: none; }
@@ -625,6 +639,7 @@
     <i id="pill" hidden></i>
     <a href="#/" data-nav="create" title="Create"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Create</span></a>
     <a href="#/videos" data-nav="videos" title="Videos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M10.5 9.5l4 2.5-4 2.5z"/></svg><span>Videos</span></a>
+    <a href="#/store" data-nav="store" title="Store"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h14l-1 11H6zM9 8.5V7a3 3 0 0 1 6 0v1.5"/></svg><span>Store</span></a>
     <a href="#/voices" data-nav="voices" title="Voices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 9v6M16 4.5v15M20 10v4"/></svg><span>Voices</span></a>
     <a href="#/settings" data-nav="settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg><span>Settings</span></a>
   </nav>
@@ -641,7 +656,7 @@
   <h1>Turn words into video</h1>
   <div class="looks" id="looks" role="radiogroup" aria-label="Look"></div>
   <p id="look-line" aria-live="polite"></p>
-  <button id="add-style" class="link" type="button">Add a style</button>
+  <a id="more-styles" class="link" href="#/store">More styles</a>
   <div id="desk">
     <div class="composer">
       <div class="heads">
@@ -760,6 +775,12 @@
   <div data-panel="performance" id="performance"></div>
 </main>
 
+<main id="store" hidden>
+  <h1>Store</h1>
+  <div class="store-head"><p class="quiet">Choose which styles are on your home screen. Each one you add is kept in a folder of its own, so the rest of the app stays as it is.</p><button id="add-style" class="btn main" type="button">Add a style</button></div>
+  <div id="store-body"></div>
+</main>
+
 <main id="voices" hidden>
   <h1>Voices</h1>
   <div id="voices-body"></div>
@@ -798,7 +819,7 @@
   </form>
   <section>
     <h3>Train one with Claude</h3>
-    <p class="quiet">For a look with its own animation, like Dark Archive. Open the Claude chat that works on this project, paste this, and attach a sample video.</p>
+    <p class="quiet">For a style with its own animation. Open the Claude chat that works on this project, paste this, and attach a sample video. When it is done, the style is here in the Store.</p>
     <textarea class="field" id="style-prompt" rows="7" aria-label="What to tell Claude"></textarea>
     <div class="row"><button class="btn main" type="button" id="style-copy">Copy</button><a class="btn" id="style-open" target="_blank" rel="noopener">Open Claude</a></div>
     <label for="style-chat" class="quiet">Link to your Claude chat, so the button opens it</label>
@@ -858,8 +879,23 @@ const LONG_LOOKS = [
   ['storybook', 'Storybook', 'Handwritten captions and slow fades'],
   ['stickman', 'Stick figure', 'A character acts out the story'],
 ];
-const TAG = / \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)\)$/;
+const TAG = / \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)(?: · [a-z0-9-]+)?\)$/;
 const plain = (topic) => capital(topic.replace(TAG, ''));
+// The added styles. Each is a folder under styles/, and is drawn by the look it is built on unless it brings its own animation.
+let styles = [];
+const styleOf = (id) => styles.find((each) => each.id === id);
+const baseOf = (id) => styleOf(id)?.look ?? id;
+async function loadStyles() { styles = (await api('/api/styles').catch(() => ({ styles: [] }))).styles; }
+const everyLook = () => [...LOOKS, ...styles.map((each) => [each.id, each.name, each.about || `Built on ${lookName(each.look)}`, `${LOOKS.find(([id]) => id === each.look)[3]} · ${each.id}`])];
+/** The styles on the home screen: the five that come with the app, until somebody chooses. */
+function homeLooks() {
+  const kept = store.get('home');
+  const list = Array.isArray(kept) ? everyLook().filter(([id]) => kept.includes(id)) : LOOKS;
+  return list.length ? list : LOOKS;
+}
+const atHome = (id) => homeLooks().some(([each]) => each === id);
+const setHome = (id, on) => store.set('home', [...homeLooks().map(([each]) => each).filter((each) => each !== id), ...(on ? [id] : [])]);
+const looksNow = () => long() ? LONG_LOOKS : homeLooks();
 const lookName = (mode) => LOOKS.find(([id]) => id === mode)?.[1] ?? RETIRED[mode] ?? (mode === 'lore' ? 'Sleep story' : 'Long video');
 const MOODS = { calm: ['Calm', 'Slow and soft'], upbeat: ['Upbeat', 'Bright and quick'], tense: ['Tense', 'Low and dark'] };
 const ICON = {
@@ -970,7 +1006,7 @@ const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /* ---------------------------------------------------------------- screens */
 function show(name, panel) {
-  for (const view of ['create', 'making', 'done', 'videos', 'voices', 'settings']) $(view).hidden = view !== name;
+  for (const view of ['create', 'making', 'done', 'videos', 'store', 'voices', 'settings']) $(view).hidden = view !== name;
   for (const link of document.querySelectorAll('#side a[data-nav]')) {
     const on = link.dataset.nav === name || (name === 'done' && link.dataset.nav === 'videos') || (name === 'making' && link.dataset.nav === 'create');
     on ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current');
@@ -987,6 +1023,8 @@ function show(name, panel) {
   if (name !== 'done') { $('player').querySelector('.face').replaceChildren(); }
   if (name !== 'create') { deck.stop(); hush(); }
   if (name === 'videos') room.calm('#2450a0', '#a04e22', '#155a5e');
+  if (name !== 'store') $('store-body').replaceChildren();
+  if (name === 'store') room.calm('#4a3aa0', '#a03a68', '#1f5a8a');
   if (name === 'voices') room.calm('#14706c', '#b06a1e', '#1f4a9a');
   if (name === 'settings') room.calm('#3d4658', '#2b3550', '#3a3048');
   slide();
@@ -1002,6 +1040,7 @@ const route = guard(async () => {
   if (page !== lastPage) scrollTo(0, 0);
   lastPage = page;
   if (page === 'videos') return rest === 'performance' ? showPerformance() : showVideos();
+  if (page === 'store') return showStore();
   if (page === 'voices') return showVoices();
   if (page === 'channels') return showChannels();
   if (page === 'settings') return ({ keys: showKeys, spending: showSpending, animation: showAnimation, system: showHealth }[rest] ?? showChannels)();
@@ -1495,7 +1534,7 @@ function showCreate() {
   $('caption-chip').hidden = sleep();
   $('minutes-chip').hidden = !long() || !writes();
   $('looks').hidden = sleep();
-  $('add-style').hidden = long();
+  $('more-styles').hidden = long();
   $('more').querySelector('summary').textContent = long() ? 'More options' : 'Style settings';
   $('checked').hidden = true;
   drawLooks();
@@ -1690,16 +1729,18 @@ document.addEventListener('keydown', (event) => {
 });
 
 const picked = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? choices[name];
+/** The look that does the work, which for an added style is the one it is built on. picked('look') is the card itself. */
+const lookNow = () => baseOf(picked('look'));
 // No look is chosen for anybody: it stays empty until one is clicked, or comes with a preset or an earlier video.
 const choices = { look: '', voice: 'rae', music: '' };
 const lookOf = { short: '', long: '' };
 const needsLook = () => !sleep() && picked('look') === '';
-const lookFile = (id) => `/app/assets/${long() ? 'long' : 'look'}-${id}`;
+const lookFile = (id) => styleOf(id)?.preview ? `/app/styles/${id}/preview` : `/app/assets/${long() ? 'long' : 'look'}-${baseOf(id)}`;
 /** The words under the wheel, which change as each card comes round to the front. */
 function nameLook(index) {
-  const [, name, about] = (long() ? LONG_LOOKS : LOOKS)[index] ?? ['', 'Sleep story', 'One still picture, a slow voice, and rain or wind underneath'];
+  const [, name, about] = looksNow()[index] ?? ['', 'Sleep story', 'One still picture, a slow voice, and rain or wind underneath'];
   const line = $('look-line');
-  const list = long() ? LONG_LOOKS : LOOKS;
+  const list = looksNow();
   const ask = index >= 0 && list[index]?.[0] !== picked('look') ? picked('look') ? 'Click it to switch to this style' : 'Click a style to choose it' : '';
   if (line.firstChild?.textContent === name && line.dataset.ask === ask) return;
   line.dataset.ask = ask;
@@ -1709,7 +1750,7 @@ function nameLook(index) {
 function showLook() {
   const id = picked('look');
   if (sleep()) nameLook(-1);
-  const index = (long() ? LONG_LOOKS : LOOKS).findIndex(([each]) => each === id);
+  const index = looksNow().findIndex(([each]) => each === id);
   if (!sleep()) nameLook(deck.moving || index < 0 ? deck.wrap(Math.round(deck.at)) : index);
   if (index >= 0) deck.choose(index);
   room.follow(() => deck.moving ? null : deck.middle()?.querySelector('video'));
@@ -1717,13 +1758,13 @@ function showLook() {
 const chosen = () => { const badge = el('span', { className: 'chosen', ariaHidden: 'true' }); badge.innerHTML = `${ICON.tick}Selected`; return badge; };
 let drawn = '';
 function drawLooks() {
-  const list = long() ? LONG_LOOKS : LOOKS;
+  const list = looksNow();
   if (!list.some(([id]) => id === choices.look)) choices.look = '';
-  const locked = (id) => !long() && id === 'storybook' && !status.canIllustrate;
+  const locked = (id) => !long() && baseOf(id) === 'storybook' && !status.canIllustrate;
   if (locked(choices.look)) choices.look = '';
   const index = list.findIndex(([id]) => id === choices.look);
   // Kept when nothing about them changed, so the videos do not start again.
-  const key = `${format} ${status.canIllustrate}`;
+  const key = JSON.stringify([format, status.canIllustrate, list, list.map(([id]) => lookFile(id))]);
   if (drawn === key) {
     deck.cards.forEach((card, i) => { card.querySelector('input').checked = i === index; });
     return index < 0 ? undefined : deck.choose(index);
@@ -1740,6 +1781,7 @@ function drawLooks() {
       face.append(name, el('small', { textContent: locked(id) ? 'Needs a free key' : 'A drawn scene for every line' }));
       art.append(face);
     }
+    if (!long() && styleOf(id)) art.append(el('span', { className: 'tag', textContent: name }));
     art.append(el('span', { className: 'dim' }));
     const label = el('label', { title: name }, el('input', { type: 'radio', name: 'look', value: id, checked: id === choices.look, disabled: locked(id) }), art, el('span', { className: 'name', textContent: name }), chosen());
     label.draggable = false;
@@ -1751,7 +1793,13 @@ function drawLooks() {
   $('looks').replaceChildren(...cards);
   deck.fill(cards, Math.max(0, index));
 }
-$('looks').addEventListener('input', () => { choices.look = picked('look'); chips(); remember(); showLook(); $('more').hidden = false; drawOptions(); measure(); });
+$('looks').addEventListener('input', () => { choices.look = picked('look'); wear(styleOf(choices.look)); chips(); remember(); showLook(); $('more').hidden = false; drawOptions(); measure(); });
+/** What an added style sets beside its look: the drawing, the music and the size of the captions. */
+function wear(style) {
+  if (long() || !style) return;
+  apply({ music: style.music, caption: style.captionScale, art: style.artStyle });
+  drawTracks();
+}
 $('art').addEventListener('input', remember);
 $('from').addEventListener('input', () => { keepShort(picked('look'), { ...shortOptions(), maker: $('from').value }); chips(); drawOptions(); measure(); });
 $('text').addEventListener('input', () => drawMakers());
@@ -1821,7 +1869,11 @@ function recall() {
   apply({ volume: -22, caption: 1, ...store.get(`choices-${format}`) ?? (long() ? {} : store.get('choices')), look: lookOf[format] });
 }
 function apply(saved) {
-  if (saved.look && (long() ? LONG_LOOKS : LOOKS).some(([id]) => id === saved.look)) choices.look = saved.look;
+  if (saved.look && (long() ? LONG_LOOKS : everyLook()).some(([id]) => id === saved.look)) {
+    choices.look = saved.look;
+    // A preset or an earlier video brings its style back to the home screen.
+    if (!long() && !atHome(saved.look)) setHome(saved.look, true);
+  }
   if (saved.voice) choices.voice = findVoice(saved.voice).id;
   if (saved.music !== undefined) choices.music = ['', 'none', ...status.moods, ...status.tracks].includes(saved.music) ? saved.music : '';
   for (const id of ['art', 'volume', 'caption']) if (saved[id] !== undefined) $(id).value = saved[id];
@@ -1837,13 +1889,13 @@ function makersOf(look) {
     ...status.drawers.map((id) => [id, MAKERS[id]]),
   ];
 }
-function makerNow(look = picked('look')) {
+function makerNow(look = lookNow()) {
   const list = makersOf(look);
-  const { maker } = shortOptions(look);
+  const { maker } = shortOptions();
   return list.some(([id]) => id === maker) ? maker : list[0]?.[0];
 }
 function drawMakers() {
-  const look = picked('look');
+  const look = lookNow();
   $('from-row').hidden = long() || !(look === 'storybook' || MAKES_SOUNDS.includes(look));
   $('from-cost').hidden = true;
   if ($('from-row').hidden) return;
@@ -1856,7 +1908,7 @@ function drawMakers() {
   $('from-cost').hidden = false;
 }
 function chips() {
-  const look = picked('look');
+  const look = lookNow();
   drawMakers();
   $('art-row').hidden = long() || look !== 'storybook';
   const voice = findVoice(choices.voice);
@@ -1903,10 +1955,11 @@ async function drawSaved() {
   })) : [el('p', { className: 'quiet', style: 'padding:8px 10px', textContent: 'A preset keeps your look and its settings, voice, music and captions together.' })]));
 }
 function usePreset(each) {
-  const { mode, character, music, captionScale, artStyle } = each.settings;
+  const { pack, character, music, captionScale, artStyle } = each.settings;
+  const mode = styleOf(pack) ? pack : each.settings.mode;
   preset = each;
   // Presets saved before there were settings for each look hold these two by themselves.
-  if (LOOKS.some(([id]) => id === mode)) keepShort(mode, { ...shortOptions(mode), ...(each.settings.options ?? optionsOf({ ...each.settings, effectStrength: 0 })) });
+  if (everyLook().some(([id]) => id === mode)) keepShort(mode, { ...shortOptions(mode), ...(each.settings.options ?? optionsOf({ ...each.settings, effectStrength: 0 })) });
   apply({ look: mode, voice: character, music, caption: captionScale, art: artStyle });
   remember();
   showCreate();
@@ -1931,7 +1984,7 @@ $('saved-form').addEventListener('submit', guard(async (event) => {
     note('Draft saved.');
   } else {
     const music = picked('music');
-    const { series } = await api('/api/series', { method: 'POST', json: { name, settings: { ...(needsLook() ? {} : { mode: picked('look'), options: shortOptions() }), character: choices.voice, captionScale: Number($('caption').value), artStyle: $('art').value, ...(music === '' ? {} : { music }) } } });
+    const { series } = await api('/api/series', { method: 'POST', json: { name, settings: { ...(needsLook() ? {} : { mode: lookNow(), ...(styleOf(picked('look')) ? { pack: picked('look') } : {}), options: shortOptions() }), character: choices.voice, captionScale: Number($('caption').value), artStyle: $('art').value, ...(music === '' ? {} : { music }) } } });
     preset = series;
     chips();
     note(`Saved as ${name}.`);
@@ -1989,7 +2042,7 @@ function options() {
 const EFFECT_LABELS = { none: 'None', gradient: 'Gradient', clouds: 'Clouds', fluid: 'Fluid', aurora: 'Aurora', static: 'Static' };
 const MAKES_SOUNDS = ['documentary', 'archive'];
 const SHORT = () => {
-  const look = picked('look');
+  const look = lookNow();
   const now = shortOptions();
   const percent = { min: 10, max: 100, text: (n) => `${n}%` };
   return [
@@ -2015,19 +2068,19 @@ const SHORT = () => {
     ]],
   ].map(([name, fields]) => [name, fields.filter(Boolean)]).filter(([, fields]) => fields.length > 0);
 };
-const hasSounds = (now) => MAKES_SOUNDS.includes(picked('look')) ? now.sfxAmount !== 'off' : status.sfx.cues.some((cue) => now[`cue-${cue.id}`] === 'on');
+const hasSounds = (now) => MAKES_SOUNDS.includes(lookNow()) ? now.sfxAmount !== 'off' : status.sfx.cues.some((cue) => now[`cue-${cue.id}`] === 'on');
 /** Kept for each look apart: static suits one and ruins another. */
 function shortOptions(look = picked('look')) {
   return {
     effect: 'none', effectStrength: 50, boardTheme: 'light', boardContent: 'overlay', boardImagery: 'draw', subtitles: 'burned', style: 'highlight', sfxAmount: 'full', sfxDb: 0, maker: 'auto', finder: 'ai', checker: 'ai',
     ...Object.fromEntries(status.sfx.cues.map((cue) => [`cue-${cue.id}`, status.sfx.defaults.includes(cue.id) ? 'on' : 'off'])),
-    ...store.get('short-options')?.[look],
+    ...styleOf(look)?.options, ...store.get('short-options')?.[look],
   };
 }
 const keepShort = (look, next) => store.set('short-options', { ...store.get('short-options'), [look]: next });
 /** The settings on screen, as the app's server asks for them. */
 function shortSettings(look) {
-  const now = shortOptions(look);
+  const now = shortOptions();
   const on = now.effect !== 'none';
   return {
     ...(on ? { effect: now.effect, effectStrength: now.effectStrength / 100 } : { effectStrength: 0 }),
@@ -2097,10 +2150,11 @@ function begin(run) {
   go('#/making');
 }
 function shortBody(text) {
-  const look = picked('look');
+  const card = picked('look');
+  const look = lookNow();
   const heading = $('title').value.trim();
   const title = heading || titleFrom(text);
-  const suffix = LOOKS.find(([id]) => id === look)[3];
+  const suffix = everyLook().find(([id]) => id === card)[3];
   const music = picked('music');
   const hindi = /[\u0900-\u097f]/.test(text);
   const extra = preset?.settings.mode === look ? preset.settings : {};
@@ -2109,7 +2163,7 @@ function shortBody(text) {
     // The same words in another look are another video, not a replacement.
     topic: suffix === '' ? title : `${title} (${suffix})`,
     ...(tab === 'script' ? { script: text, keepAll: true } : text.length > title.length ? { brief: text.slice(0, 2000) } : preset?.brief ? { brief: preset.brief } : {}),
-    mode: look,
+    mode: look, ...(styleOf(card) ? { pack: card } : {}),
     ...reader(choices.voice),
     ...(hindi ? { language: 'hi', ttsProvider: 'gemini' } : {}),
     ...(['whiteboard', 'documentary', 'archive'].includes(look) ? { imageSource: 'stock' } : {}),
@@ -2373,10 +2427,11 @@ async function startOver(slug) {
   tab = 'script';
   drafts.script = sheet.script.fullText;
   drafts.heading = sheet.meta.title ?? '';
-  if (LOOKS.some(([id]) => id === sheet.meta.mode)) keepShort(sheet.meta.mode, { ...shortOptions(sheet.meta.mode), ...optionsOf(sheet.meta) });
+  const look = styleOf(sheet.meta.pack) ? sheet.meta.pack : sheet.meta.mode;
+  if (everyLook().some(([id]) => id === look)) keepShort(look, { ...shortOptions(look), ...optionsOf(sheet.meta) });
   const track = (sheet.music?.trackPath ?? '').split('/').pop();
   apply({
-    look: sheet.meta.mode, voice: sheet.voice?.character, art: sheet.meta.artStyle,
+    look, voice: sheet.voice?.character, art: sheet.meta.artStyle,
     caption: sheet.meta.captionScale, volume: sheet.music?.levelLufs,
     ...(status.tracks.includes(track) ? { music: track } : {}),
   });
@@ -2896,15 +2951,65 @@ async function showChannels() {
   show('settings', 'channels');
 }
 
+/* ------------------------------------------------------------------ store */
+async function showStore() {
+  await loadStyles();
+  show('store');
+  drawStore();
+}
+function drawStore() {
+  const card = ([id, name, about]) => {
+    const style = styleOf(id);
+    const home = atHome(id);
+    const base = style?.look ?? id;
+    const file = style?.preview ? `/app/styles/${id}/preview` : `/app/assets/look-${base}`;
+    const video = el('video', { src: `${file}.mp4`, poster: `${file}.jpg`, muted: true, loop: true, playsInline: true, autoplay: !Motion.still.matches, preload: 'metadata', tabIndex: -1 });
+    const turn = button(home ? 'On home screen' : 'Add to home screen', async () => {
+      if (home && homeLooks().length === 1) return note('Keep at least one style on your home screen.');
+      setHome(id, !home);
+      drawStore();
+      $('store-body').querySelector(`[data-style="${id}"] .btn`)?.focus();
+    }, !home);
+    turn.setAttribute('aria-pressed', String(home));
+    turn.setAttribute('aria-label', `${name}, on home screen`);
+    if (home) turn.insertAdjacentHTML('afterbegin', ICON.tick);
+    const row = el('div', { className: 'row' }, turn);
+    if (style) {
+      const drop = el('button', { type: 'button', className: 'link', textContent: 'Delete', ariaLabel: `Delete ${name}` });
+      drop.addEventListener('click', guard(async () => {
+        if (!confirm(`Delete ${name}? Its folder, styles/${id}, is removed from this computer. Videos made with it stay.`)) return;
+        await api(`/api/styles/${id}`, { method: 'DELETE' });
+        if (home) setHome(id, false);
+        if (lookOf.short === id) lookOf.short = '';
+        if (choices.look === id) choices.look = '';
+        await loadStyles();
+        drawStore();
+      }));
+      row.append(drop);
+    }
+    const facts = style && [`Built on ${lookName(style.look)}`, style.animated && 'its own animation', style.author && `by ${style.author}`, style.license].filter(Boolean).join(', ');
+    const from = style?.source && el('a', { className: 'link', href: style.source, target: '_blank', rel: 'noopener noreferrer', textContent: 'Where it is from' });
+    const item = el('article', { className: 'good' }, el('div', { className: 'frame' }, video), el('h3', { textContent: name }), el('p', { className: 'quiet', textContent: about }),
+      ...(facts && about !== facts ? [el('p', { className: 'quiet', textContent: facts })] : []), ...(from ? [el('p', {}, from)] : []), row);
+    item.dataset.style = id;
+    return item;
+  };
+  const shelf = (title, list, empty) => el('section', { className: 'shelf' }, el('h2', { textContent: title }), list.length ? el('div', { className: 'goods' }, ...list.map(card)) : el('p', { className: 'quiet', textContent: empty }));
+  const all = everyLook();
+  $('store-body').replaceChildren(
+    shelf('Added', all.filter(([id]) => styleOf(id)), 'Nothing yet. Add one from a GitHub link, or make one with Claude.'),
+    shelf('Comes with the app', all.filter(([id]) => !styleOf(id)), ''));
+}
+
 /* ------------------------------------------------------------ adding a style */
 const CLAUDE = 'https://claude.ai/code';
 const chatLink = () => { const link = store.get('claude-chat') ?? ''; return /^https:\/\/claude\.ai\//.test(link) ? link : CLAUDE; };
 $('add-style').addEventListener('click', () => {
   $('repo-about').textContent = status.canWriteScripts
-    ? 'A ready BreezeMatic style is added free. Any other project is read by your AI key, for less than a cent, and matched to the closest look here. Its own animation does not come with it.'
-    : 'A ready BreezeMatic style is added free. Any other project needs an AI key in Settings to convert it, or Claude, below.';
+    ? 'A BreezeMatic style is added free. Any other project is read by your AI key, for less than a cent, and matched to the closest look here. Its own animation does not come with it.'
+    : 'A BreezeMatic style is added free. Any other project needs an AI key in Settings to convert it, or Claude, below.';
   const repo = $('repo').value.trim();
-  $('style-prompt').value = `Add a new video style to my BreezeMatic project.\n\nThe project is in: ${status.folder}\nStudy the sample I attached${repo ? ` and this repository: ${repo}` : ''}. Look at its colours, type, pacing, camera, transitions, captions and sounds.\nBuild it as a new look beside the existing ones, with its own settings and preview, the way Dark Archive was added. If you use somebody else's code, check its licence first.\nMake a test video, check it, and show me before you finish.`;
+  $('style-prompt').value = `Add a new video style to my BreezeMatic project.\n\nThe project is in: ${status.folder}\nStudy the sample I attached${repo ? ` and this repository: ${repo}` : ''}. Look at its colours, type, pacing, camera, transitions, captions and sounds.\nBuild it as one new folder in styles/, as styles/README.md explains: style.json, Look.tsx for its own animation, and a short preview.mp4 with preview.jpg. Change nothing outside that folder, so the rest of the project stays as it is. It then shows up in the app's Store by itself.\nIf you use somebody else's code, check its licence first and name it in style.json.\nMake a test video, check it, and show me before you finish.`;
   $('style-chat').value = store.get('claude-chat') ?? '';
   $('style-open').href = chatLink();
   $('styler').showModal();
@@ -2921,12 +3026,13 @@ $('repo-form').addEventListener('submit', async (event) => {
   $('repo-go').disabled = true;
   $('repo-about').textContent = 'Reading the project';
   try {
-    const { series, converted } = await api('/api/styles/repo', { method: 'POST', json: { link: $('repo').value.trim() } });
+    const { style, converted, left } = await api('/api/styles/repo', { method: 'POST', json: { link: $('repo').value.trim() } });
     $('styler').close();
     $('repo').value = '';
-    format = 'short';
-    usePreset(series);
-    note(`${series.name} is added${converted ? `, built on ${lookName(series.settings.mode)}` : ''}. It is chosen now, and kept in Presets.`);
+    await loadStyles();
+    setHome(style.id, true);
+    if (!$('store').hidden) drawStore();
+    note(`${style.name} is added and is on your home screen${converted ? `, built on ${lookName(style.look)}` : ''}.${left ? ' It also has its own animation, which is a program, so it was not downloaded. styles/README.md says how to add it.' : ''}`);
   } catch (error) {
     $('repo-about').textContent = plainly(error.message);
   } finally { $('repo-go').disabled = false; }
@@ -3059,6 +3165,7 @@ if (store.get('problem')?.raw) showProblem(store.get('problem'));
 guard(async () => {
   status = await api('/api/status');
   $('topics-about').replaceChildren(...status.topicCategories.map(({ id, label }) => new Option(label, id, false, id === store.get('topics-about'))));
+  await loadStyles();
   await loadOwnVoices().catch(() => {});
   format = store.get('format') === 'long' ? 'long' : 'short';
   recall();

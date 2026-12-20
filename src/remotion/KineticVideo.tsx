@@ -12,6 +12,7 @@ import { Storybook, type NextPanel } from './Storybook.js';
 import { ExplainerVideo } from './explainer/ExplainerVideo.js';
 import { PaintedVideo } from './painted/PaintedVideo.js';
 import { ArchiveVideo } from './archive/ArchiveVideo.js';
+import { packLook } from './packs.js';
 import { ReelVideo } from './reel/ReelVideo.js';
 import { TitleCard } from './TitleCard.js';
 import {
@@ -187,6 +188,10 @@ const BeatScene: React.FC<{
 export const KineticVideo: React.FC<{ sheet: BeatSheet }> = ({ sheet }) => {
   const fontReady = useInterFont();
   const fontFamily = familyForLanguage(language(sheet.meta.language).font);
+
+  // An added style that draws itself.
+  const Pack = packLook(sheet.meta.pack);
+  if (Pack !== null) return fontReady ? <Pack sheet={sheet} fontFamily={fontFamily} /> : null;
 
   // The explainer is its own edit: its transitions, captions and plug span
   // beats, so it cannot be one more branch inside a single beat's scene.

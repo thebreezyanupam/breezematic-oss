@@ -37,6 +37,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY tsconfig.json remotion.config.ts ./
 COPY src ./src
+COPY styles ./styles
 COPY public ./public
 COPY fixtures ./fixtures
 

@@ -205,6 +205,12 @@ export const metaSchema = z
     /** Storybook only: the drawing style every panel shares. */
     artStyle: artStyle.default('auto'),
     /**
+     * An added style, by its folder under styles/. `mode` is the look it is
+     * built on, which draws it when the style has no animation of its own or
+     * is not here any more.
+     */
+    pack: z.string().max(64).nullable().default(null),
+    /**
      * Storybook only: lay the effect field over the panels.
      *
      * Off by default for the same reason the whiteboard's texture is: a clean

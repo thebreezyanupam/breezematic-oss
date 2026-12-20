@@ -45,6 +45,11 @@ With Docker: `docker compose build`, then `docker compose up app`.
 | **Painted** | watercolour, painted live |
 | **Illustrations** | a drawn scene for every line (needs a Cloudflare, Gemini or fal.ai key) |
 
+More styles live in the **Store**. Add one from a GitHub link, or have Claude make one, and put
+the ones you want on the home screen. Each added style is a folder of its own in
+[`styles/`](styles/README.md), so a copy of this project can have new styles without any other
+file changing.
+
 Each look has its own **Style settings**: a background effect (gradient, clouds, fluid, aurora or
 static) and its strength, captions, sound effects and their volume. A title on the video is optional.
 
@@ -60,6 +65,7 @@ also makes sleep stories.
   with the video when you start it again.
 - **Videos** holds everything you have made. Download a video, post it to YouTube or a Facebook
   Page, or open it in the **editor** to change it and make it again.
+- **Store** has every style. Choose which are on the home screen, and add or delete your own.
 - **Voices** plays every voice and holds the ones you have copied.
 - **Settings** has your channels, keys, spending and the animation shown while a video is made.
 

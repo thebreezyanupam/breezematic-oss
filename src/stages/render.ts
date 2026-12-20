@@ -108,6 +108,11 @@ function imageState(): string {
       names.push(`${path.basename(directory)}/${name}`);
     }
   }
+  // An added style's own animation is in the bundle too, and is edited while the app runs.
+  const styles = path.join(ROOT, 'styles');
+  for (const name of fs.existsSync(styles) ? (fs.readdirSync(styles, { recursive: true }) as string[]) : []) {
+    names.push(`styles/${name}@${fs.statSync(path.join(styles, name)).mtimeMs}`);
+  }
   return names.sort().join('\n');
 }
 

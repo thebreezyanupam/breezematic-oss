@@ -1273,7 +1273,7 @@ function lost(title, why) {
       tracks = [...status.moods, ...status.tracks];
       choices = (await api(`/api/pictures/${slug}`).catch(() => ({ choices: [] }))).choices;
       mixedFor = behind === 'sound' ? null : soundKey();
-      $('title').textContent = capital(doc.meta.topic.replace(/ \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)\)$/, ''));
+      $('title').textContent = capital(doc.meta.topic.replace(/ \((kinetic|illustrated|painted|cinematic|stick figure|whiteboard|documentary|archive)(?: · [a-z0-9-]+)?\)$/, ''));
     }
     document.title = `${$('title').textContent}, editor`;
     $('back').href = `/app#/v/${slug}`;
