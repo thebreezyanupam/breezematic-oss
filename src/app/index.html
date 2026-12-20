@@ -205,6 +205,9 @@
   #look-line { text-align: center; padding: 16px 20px 18px; min-height: 92px; }
   #look-line b { display: block; font: 650 25px/1.2 var(--display); letter-spacing: -0.028em; }
   #look-line span { color: var(--ink-2); }
+  #look-line em { display: block; min-height: 24px; margin-top: 4px; font-style: normal; font-weight: 600; font-size: 15px; }
+  .looks.ask { animation: ask 0.5s var(--ease) 2; }
+  @keyframes ask { 50% { transform: scale(1.04); } }
   #look-line.swap > * { animation: swap 0.5s var(--ease) both; }
   #look-line.swap > :last-child { animation-delay: 0.04s; }
   @keyframes swap { from { opacity: 0; transform: translateY(10px); filter: blur(6px); } }
@@ -1071,20 +1074,16 @@ const deck = {
     this.glide = null;
     this.run();
   },
-  /** Let go at a speed, in cards a second: coasts as far as that carries it, then chooses what it lands on. */
+  /** Let go at a speed, in cards a second: coasts as far as that carries it, and rests on the nearest card. */
   release(speed) {
     this.held = false;
     this.speed = Math.max(-16, Math.min(16, speed));
-    const way = Math.sign(this.speed) || Math.sign(Math.round(this.at) - this.at) || 1;
-    let to = Math.round(this.at + this.speed * 0.5);
-    // A look that needs a key is rolled past, not landed on.
-    while (this.cards[this.wrap(to)].querySelector('input').disabled) to += way;
+    const to = Math.round(this.at + this.speed * 0.5);
     this.to = to;
     const left = to - this.at;
     const time = 3 * left / this.speed;
     this.glide = Math.abs(this.speed) > 0.6 && time > 0.5 && time < 3 ? { left, time, gone: 0 } : null;
-    const input = this.cards[this.wrap(to)].querySelector('input');
-    if (!input.checked) { input.checked = true; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    // Turning is only looking. A look is chosen by clicking it.
     this.run();
   },
   middle() { return this.cards[this.wrap(Math.round(this.at))]; },
@@ -1297,10 +1296,10 @@ function showCreate() {
   $('caption-chip').hidden = sleep();
   $('minutes-chip').hidden = !long() || !writes();
   $('looks').hidden = sleep();
-  $('more').hidden = sleep();
   $('more').querySelector('summary').textContent = long() ? 'More options' : 'Style settings';
   $('checked').hidden = true;
   drawLooks();
+  $('more').hidden = sleep() || choices.look === '';
   drawTracks();
   drawVoices();
   drawOptions();
@@ -1325,6 +1324,7 @@ function measure() {
   const words = wordCount($('text').value);
   const titled = $('title').value.trim() !== '';
   $('go').disabled = !$('needkey').hidden || (!long() || sleep() ? words === 0 : tab === 'idea' ? !titled : !titled || words === 0);
+  $('go').textContent = needsLook() ? 'Choose a style' : 'Create';
   clearTimeout(measuring);
   if (!long()) { $('length').textContent = tab === 'script' && words > 0 ? `About ${duration(words / WORDS_PER_SECOND)}` : ''; return; }
   $('length').textContent = '';
@@ -1387,34 +1387,44 @@ document.addEventListener('keydown', (event) => {
 });
 
 const picked = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? choices[name];
+// No look is chosen for anybody: it stays empty until one is clicked, or comes with a preset or an earlier video.
 const choices = { look: '', voice: 'rae', music: '' };
+const lookOf = { short: '', long: '' };
+const needsLook = () => !sleep() && picked('look') === '';
 const lookFile = (id) => !long() && id === 'storybook' ? null : `/app/assets/${long() ? 'long' : 'look'}-${id}`;
 /** The words under the wheel, which change as each card comes round to the front. */
 function nameLook(index) {
   const [, name, about] = (long() ? LONG_LOOKS : LOOKS)[index] ?? ['', 'Sleep story', 'One still picture, a slow voice, and rain or wind underneath'];
   const line = $('look-line');
-  if (line.firstChild?.textContent === name) return;
-  line.replaceChildren(el('b', { textContent: name }), el('span', { textContent: about }));
+  const list = long() ? LONG_LOOKS : LOOKS;
+  const ask = index >= 0 && list[index]?.[0] !== picked('look') ? picked('look') ? 'Click it to switch to this style' : 'Click a style to choose it' : '';
+  if (line.firstChild?.textContent === name && line.dataset.ask === ask) return;
+  line.dataset.ask = ask;
+  line.replaceChildren(el('b', { textContent: name }), el('span', { textContent: about }), el('em', { textContent: ask }));
   line.classList.add('swap');
 }
 function showLook() {
   const id = picked('look');
   if (sleep()) nameLook(-1);
-  else nameLook(deck.moving ? deck.wrap(Math.round(deck.at)) : (long() ? LONG_LOOKS : LOOKS).findIndex(([each]) => each === id));
-  deck.choose((long() ? LONG_LOOKS : LOOKS).findIndex(([each]) => each === id));
+  const index = (long() ? LONG_LOOKS : LOOKS).findIndex(([each]) => each === id);
+  if (!sleep()) nameLook(deck.moving || index < 0 ? deck.wrap(Math.round(deck.at)) : index);
+  if (index >= 0) deck.choose(index);
   room.follow(() => deck.moving ? null : deck.middle()?.querySelector('video'));
 }
 const chosen = () => { const badge = el('span', { className: 'chosen', ariaHidden: 'true' }); badge.innerHTML = `${ICON.tick}Selected`; return badge; };
 let drawn = '';
 function drawLooks() {
   const list = long() ? LONG_LOOKS : LOOKS;
-  if (!list.some(([id]) => id === choices.look)) choices.look = list[0][0];
+  if (!list.some(([id]) => id === choices.look)) choices.look = '';
   const locked = (id) => !long() && id === 'storybook' && !status.canIllustrate;
-  if (locked(choices.look)) choices.look = list[0][0];
+  if (locked(choices.look)) choices.look = '';
   const index = list.findIndex(([id]) => id === choices.look);
   // Kept when nothing about them changed, so the videos do not start again.
   const key = `${format} ${status.canIllustrate}`;
-  if (drawn === key) { deck.cards[index].querySelector('input').checked = true; return deck.choose(index); }
+  if (drawn === key) {
+    deck.cards.forEach((card, i) => { card.querySelector('input').checked = i === index; });
+    return index < 0 ? undefined : deck.choose(index);
+  }
   drawn = key;
   const cards = list.map(([id, name]) => {
     const art = el('span', { className: 'art' });
@@ -1430,13 +1440,15 @@ function drawLooks() {
     art.append(el('span', { className: 'dim' }));
     const label = el('label', { title: name }, el('input', { type: 'radio', name: 'look', value: id, checked: id === choices.look, disabled: locked(id) }), art, el('span', { className: 'name', textContent: name }), chosen());
     label.draggable = false;
+    // Clicked again after the wheel was turned away from it, it comes back to the front.
+    label.addEventListener('click', () => { if (choices.look === id) showLook(); });
     if (locked(id)) label.addEventListener('click', () => { $('keys-fold').open = true; go('#/settings/keys'); note('Illustrations need a free Cloudflare key. Add it here.'); });
     return label;
   });
   $('looks').replaceChildren(...cards);
-  deck.fill(cards, index);
+  deck.fill(cards, Math.max(0, index));
 }
-$('looks').addEventListener('input', () => { choices.look = picked('look'); chips(); remember(); showLook(); drawOptions(); if (long()) measure(); });
+$('looks').addEventListener('input', () => { choices.look = picked('look'); chips(); remember(); showLook(); $('more').hidden = false; drawOptions(); measure(); });
 $('art').addEventListener('input', remember);
 $('from').addEventListener('input', () => { remember(); chips(); });
 
@@ -1495,12 +1507,14 @@ $('track-file').addEventListener('change', guard(async () => {
 /** What was chosen last time is where the next video starts. Short and long are remembered apart. */
 const snapshot = () => ({ ...choices, art: $('art').value, from: $('from').value, volume: $('volume').value, caption: $('caption').value });
 function remember() {
+  lookOf[format] = choices.look;
   store.set('format', format);
   store.set(`choices-${format}`, snapshot());
 }
 function recall() {
   $('caption').max = 1.6;
-  apply({ volume: -22, caption: 1, ...store.get(`choices-${format}`) ?? (long() ? {} : store.get('choices')) });
+  choices.look = lookOf[format];
+  apply({ volume: -22, caption: 1, ...store.get(`choices-${format}`) ?? (long() ? {} : store.get('choices')), look: lookOf[format] });
 }
 function apply(saved) {
   if (saved.look && (long() ? LONG_LOOKS : LOOKS).some(([id]) => id === saved.look)) choices.look = saved.look;
@@ -1587,7 +1601,7 @@ $('saved-form').addEventListener('submit', guard(async (event) => {
     note('Draft saved.');
   } else {
     const music = picked('music');
-    const { series } = await api('/api/series', { method: 'POST', json: { name, settings: { mode: picked('look'), character: choices.voice, captionScale: Number($('caption').value), artStyle: $('art').value, options: shortOptions(), ...(music === '' ? {} : { music }) } } });
+    const { series } = await api('/api/series', { method: 'POST', json: { name, settings: { ...(needsLook() ? {} : { mode: picked('look'), options: shortOptions() }), character: choices.voice, captionScale: Number($('caption').value), artStyle: $('art').value, ...(music === '' ? {} : { music }) } } });
     preset = series;
     chips();
     note(`Saved as ${name}.`);
@@ -1792,6 +1806,12 @@ function essayBody(text) {
   };
 }
 $('go').addEventListener('click', guard(async () => {
+  if (needsLook()) {
+    scrollTo({ top: 0, behavior: Motion.still.matches ? 'auto' : 'smooth' });
+    $('looks').classList.add('ask');
+    setTimeout(() => $('looks').classList.remove('ask'), 1000);
+    return note('Choose a style first. Click the one you want.');
+  }
   const text = $('text').value.trim();
   if (/[\u0900-\u097f]/.test(text) && !status.canUseGemini) return note('Reading Hindi aloud needs a free Gemini key. Add one in Settings.');
   remember();
