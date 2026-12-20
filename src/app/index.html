@@ -2797,24 +2797,28 @@ async function showHealth() {
 async function showAnimation() {
   show('settings', 'animation');
   demo?.stop();
-  demo = animate($('demo'), 'Turn words into video');
-  const draw = () => {
-    demo.play(motionKind());
-    $('kinds').replaceChildren(...MOTIONS.map(([id, name, about]) => el('label', {}, el('input', { type: 'radio', name: 'motion', value: id, checked: id === motionKind() }), el('b', { textContent: name }), about)));
+  const here = demo = animate($('demo'), 'Turn words into video');
+  let images = [], step = null;
+  const play = () => {
+    const kind = motionKind();
+    clearInterval(step);
+    here.progress(0);
+    // Particles come together once and stay. The others go round a pretend render.
+    here.pictures(kind === 'particles' ? images.slice(0, 1) : images);
+    here.play(kind);
+    if (kind === 'particles') return here.progress(1);
+    let at = 0;
+    step = setInterval(() => {
+      if (here !== demo || $('settings').hidden || $('demo').offsetParent === null) return clearInterval(step);
+      here.progress(Math.min(1, at / 45));
+      at = at > 62 ? 0 : at + 1;
+    }, 300);
   };
-  draw();
-  $('kinds').oninput = () => { store.set('making', document.querySelector('input[name="motion"]:checked').value); demo.play(motionKind()); };
-  const here = demo;
-  const images = await Promise.all(['explainer', 'painted', 'stickman'].map((id) => picture(`/app/assets/look-${id}.jpg`)));
-  // A pretend render, going round, so the choice can be seen without making a video.
-  let at = 0;
-  const step = setInterval(() => {
-    if (here !== demo || $('settings').hidden || $('demo').offsetParent === null) return clearInterval(step);
-    at += 1;
-    if (at === 8) here.pictures(images);
-    here.progress(Math.min(1, Math.max(0, (at - 8) / 45)));
-    if (at > 70) at = 8;
-  }, 300);
+  $('kinds').replaceChildren(...MOTIONS.map(([id, name, about]) => el('label', {}, el('input', { type: 'radio', name: 'motion', value: id, checked: id === motionKind() }), el('b', { textContent: name }), about)));
+  // A click rather than a change, so choosing the same one again plays it again.
+  $('kinds').onclick = (event) => { if (event.target.matches('input')) { store.set('making', event.target.value); play(); } };
+  images = await Promise.all(['explainer', 'painted', 'stickman'].map((id) => picture(`/app/assets/look-${id}.jpg`)));
+  if (here === demo) play();
 }
 
 /* --------------------------------------------------------------- channels */
