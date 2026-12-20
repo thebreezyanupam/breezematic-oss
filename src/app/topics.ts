@@ -91,6 +91,17 @@ export const CATEGORIES: Record<
   string,
   { label: string; kind?: CategoryKind; medium?: string; subjects: readonly string[] }
 > = {
+  physics: {
+    label: 'Hidden physics of disasters',
+    subjects: [
+      'a famous disaster whose real physical cause is not the one people name',
+      'a structure that failed because of one small detail',
+      'water, gas, snow, sand or a crowd behaving like something else',
+      'resonance, pressure, fatigue, buoyancy or heat doing damage nobody saw coming',
+      'a near miss that physics decided', 'a moment in history settled by weather or materials',
+      'an everyday thing that becomes deadly at a certain size, speed or temperature',
+    ],
+  },
   any: {
     label: 'Anything',
     subjects: [

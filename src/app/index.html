@@ -228,6 +228,25 @@
   #go { padding: 10px 24px; font-size: 16px; }
   #go:disabled { background: rgba(140, 140, 148, 0.4); color: var(--ink); opacity: 0.6; }
   .chip { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; border-radius: 99px; padding: 8px 12px; font-weight: 550; font-size: 14px; white-space: nowrap; color: var(--ink-2); transition: color 0.2s, background 0.2s; }
+  #topics { margin: 4px 0 10px; padding: 14px 22px 4px; border-top: 0.5px solid rgba(255, 255, 255, 0.14); }
+  #topics .ask { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  #topics .ask b { font-weight: 600; margin-right: auto; }
+  #topics .ask .field { width: auto; }
+  #topics-ask { display: flex; gap: 10px; margin-top: 12px; }
+  #topics-ask .field { flex: 1; min-width: 0; }
+  #topics-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px; transition: opacity 0.3s; }
+  #topics-list:not(:empty) { margin-top: 14px; }
+  #topics-list.busy { opacity: 0.45; }
+  #topics-list > p { grid-column: 1 / -1; margin: 2px 0 0; font-size: 13px; }
+  .idea { position: relative; display: grid; }
+  .idea .use { display: flex; flex-direction: column; justify-content: flex-start; border: 0; border-radius: 18px; padding: 14px 16px 40px; background: var(--fill); color: var(--ink); text-align: left; transition: background 0.2s; }
+  .idea .use:hover { background: rgba(255, 255, 255, 0.19); }
+  .idea .use b { display: block; font-weight: 600; font-size: 15.5px; line-height: 1.3; margin-bottom: 5px; }
+  .idea .use span { font-size: 14px; line-height: 1.42; color: var(--ink-2); }
+  .idea .use[aria-pressed='true'] { background: #fff; color: #000; }
+  .idea .use[aria-pressed='true'] span, .idea .use[aria-pressed='true'] + .link { color: rgba(0, 0, 0, 0.62); }
+  .idea .link { position: absolute; left: 16px; bottom: 11px; font-size: 13px; }
+  .idea .link:hover { text-decoration: underline; }
   .chip:hover, .chip[aria-expanded='true'] { color: var(--ink); background: var(--fill); }
   .chip svg { width: 18px; height: 18px; }
   .chip.on { color: var(--lamp); }
@@ -611,6 +630,16 @@
         <input id="title" maxlength="140" autocomplete="off" aria-label="Title">
         <textarea id="text"></textarea>
       </div>
+      <section id="topics" aria-label="Topics" hidden>
+        <div class="ask">
+          <b>Need a topic?</b>
+          <select class="field" id="topics-about" aria-label="Subject"></select>
+          <button class="btn" type="button" id="topics-free">Free topics</button>
+          <button class="btn" type="button" id="topics-open" aria-expanded="false" aria-controls="topics-ask">Brainstorm with AI</button>
+        </div>
+        <form id="topics-ask" hidden><input class="field" id="topics-mind" maxlength="300" autocomplete="off" aria-label="What you have in mind" placeholder="What do you have in mind? Leave it empty to be surprised"><button class="btn main" id="topics-go">Brainstorm</button></form>
+        <div id="topics-list" aria-live="polite"></div>
+      </section>
       <div id="needkey" hidden>
         <b style="font-weight:500">Add one AI key to turn this on</b>
         <p class="quiet">Gemini, Claude or ChatGPT. It writes the script and finds the best free pictures and clips. The key stays on this computer.</p>
@@ -1258,8 +1287,8 @@ const deck = {
 }
 
 const MOTIONS = [
-  ['particles', 'Particles', 'Dust on an empty canvas, building your pictures up as the video is made'],
-  ['ascii', 'ASCII', 'Your pictures, typed out in characters as the video is drawn'],
+  ['particles', 'Particles', 'A faint shade of your video, filled in one particle at a time'],
+  ['ascii', 'ASCII', 'All 0 at the start, the words of your script along the way, all 1 when it is done'],
   ['fluid', 'Fluid', 'The original: colour drifting under glass'],
   ['gallery', 'Gallery', 'Your pictures, one after another'],
 ];
@@ -1275,8 +1304,8 @@ function animate(host, text, tag = '') {
   const face = host.querySelector('.face');
   const glow = host.id === 'reel' ? room.paint : Motion.light(host.querySelector('.light'));
   const lines = phrases(text);
-  let engine = null, timer = null, images = [], kind = '', done = 0, at = 0;
-  const halt = () => { clearInterval(timer); engine?.stop(); engine = null; face.replaceChildren(); };
+  let engine = null, timer = null, again = null, images = [], kind = '', done = 0, at = 0, said = text;
+  const halt = () => { clearInterval(timer); engine?.stop(); engine = again = null; face.replaceChildren(); };
   const gallery = () => {
     if (images.length === 0) {
       // Nothing to hang yet, so the title waits on the wall a word at a time.
@@ -1299,32 +1328,31 @@ function animate(host, text, tag = '') {
       images[shown].className = 'on';
     }, 130);
   };
+  /** Shows the next picture and then the one after, for as long as there is another. */
+  const cycle = (source, wait) => {
+    again = () => {
+      clearInterval(timer);
+      engine.picture(source());
+      at += 1;
+      if (wait() > 0) timer = setInterval(again, wait());
+    };
+    again();
+    engine.to(done);
+  };
   const ascii = () => {
     const canvas = el('canvas');
     face.replaceChildren(canvas);
-    engine = Motion.glyphs(canvas, { after: glow });
+    engine = Motion.glyphs(canvas, { after: glow, text: said });
     if (!engine) return gallery();
-    const next = () => {
-      engine.picture(images.length ? images[at % images.length] : Motion.words(lines[at % lines.length], shape(host)));
-      at += 1;
-    };
-    next();
-    engine.to({ reveal: images.length ? Math.max(0.12, done) : 1 }, { reveal: 0.5 });
-    timer = setInterval(next, images.length ? 5200 : 1900);
+    cycle(() => images.length ? images[at % images.length] : Motion.words(lines[at % lines.length], shape(host)), () => images.length ? 5200 : 3000);
   };
   const particles = () => {
     const canvas = el('canvas'), tints = FLUIDS[tag] ?? FLUIDS.other;
     face.replaceChildren(canvas);
     engine = Motion.particles(canvas, { after: glow, tints });
     if (!engine) return gallery();
-    const next = () => {
-      if (images.length) engine.picture(images[at % images.length]);
-      else engine.say(Motion.words(lines[at % lines.length], shape(host), ['#ffffff', '#c9ccff']));
-      at += 1;
-    };
-    next();
-    if (images.length) engine.to(Math.max(0.12, done), 0.22);
-    timer = setInterval(next, images.length ? 6000 : 4200);
+    const card = Motion.poster(text, shape(host), tints);
+    cycle(() => images.length ? images[at % images.length] : card, () => images.length ? 7000 : 0);
   };
   const fluid = () => {
     const canvas = el('canvas', { className: 'dye', width: 256, height: 256 });
@@ -1335,11 +1363,15 @@ function animate(host, text, tag = '') {
   const play = (name) => { halt(); kind = name; at = 0; ({ particles, ascii, fluid, gallery })[name](); };
   return {
     play,
-    pictures(list) { images = list; if (kind !== 'fluid') play(kind); },
+    /** The pictures found so far, and the words that go with them. */
+    pictures(list, words = '') {
+      images = list;
+      if (words) { said = words; engine?.write?.(words); }
+      if (again) { at = 0; again(); } else if (kind === 'gallery') play(kind);
+    },
     progress(value) {
       done = value;
-      if (kind === 'particles' && images.length) engine?.to?.(Math.max(0.12, value), 0.22);
-      if (kind === 'ascii' && images.length) engine?.to({ reveal: Math.max(0.12, value) }, { reveal: 0.25 });
+      engine?.to?.(value);
     },
     stop: halt,
   };
@@ -1412,6 +1444,7 @@ function showCreate() {
   $('tab-sleep').hidden = !long();
   $('write').hidden = locked;
   $('needkey').hidden = !locked;
+  $('topics').hidden = long() || tab !== 'idea' || locked;
   $('title').hidden = sleep();
   $('title').value = drafts[long() ? 'title' : 'heading'];
   $('title').maxLength = long() ? 140 : 60;
@@ -1447,6 +1480,55 @@ for (const each of document.querySelectorAll('[data-format]')) each.addEventList
   showCreate();
 });
 for (const name of ['script', 'idea', 'sleep']) $(`tab-${name}`).addEventListener('click', () => { tab = name; showCreate(); });
+
+/** Topics for a short: the ones that come with the app, or new ones from the AI. */
+const topics = { shelf: null, seen: [], dealt: [] };
+function showIdeas(ideas, about) {
+  topics.seen.push(...ideas.map((each) => each.topic));
+  $('topics-list').replaceChildren(...ideas.map(({ topic, hook }) => {
+    const use = el('button', { type: 'button', className: 'use' }, el('b', { textContent: topic }), el('span', { textContent: hook }));
+    use.addEventListener('click', () => {
+      $('text').value = topic;
+      $('text').dispatchEvent(new Event('input', { bubbles: true }));
+      for (const each of document.querySelectorAll('#topics-list .use')) each.setAttribute('aria-pressed', String(each === use));
+    });
+    const more = el('button', { type: 'button', className: 'link', textContent: 'More like this', ariaLabel: `More like ${topic}` });
+    more.addEventListener('click', guard(() => think({ like: topic, about: '' }, more)));
+    return el('div', { className: 'idea' }, use, more);
+  }), el('p', { className: 'quiet', textContent: about }));
+}
+async function think(ask, pressed) {
+  const was = pressed.textContent;
+  for (const each of document.querySelectorAll('#topics button')) each.disabled = true;
+  pressed.textContent = 'Thinking, about half a minute';
+  $('topics-list').classList.add('busy');
+  try {
+    const { ideas } = await api('/api/topics/brainstorm', { method: 'POST', json: { ...ask, category: $('topics-about').value, avoid: topics.seen.slice(-40) } });
+    showIdeas(ideas, 'From the AI, for about 3 to 4 cents. Check the facts before you post.');
+  } finally {
+    for (const each of document.querySelectorAll('#topics button')) each.disabled = false;
+    pressed.textContent = was;
+    $('topics-list').classList.remove('busy');
+  }
+}
+$('topics-free').addEventListener('click', guard(async () => {
+  topics.shelf ??= (await api('/api/topics')).ideas;
+  const about = $('topics-about').value, here = topics.shelf.filter((each) => about === 'any' || each.category === about);
+  let left = here.filter((each) => !topics.dealt.includes(each.topic));
+  // Once they have all been shown, the pack is shuffled and dealt again.
+  if (left.length === 0) { topics.dealt = topics.dealt.filter((each) => !here.some(({ topic }) => topic === each)); left = here; }
+  const hand = left.map((each) => [Math.random(), each]).sort((a, b) => a[0] - b[0]).slice(0, 6).map(([, each]) => each);
+  topics.dealt.push(...hand.map((each) => each.topic));
+  showIdeas(hand, 'Free, and they work without the internet. Press Free topics again for others.');
+}));
+$('topics-open').addEventListener('click', () => {
+  const open = $('topics-ask').hidden;
+  $('topics-ask').hidden = !open;
+  $('topics-open').setAttribute('aria-expanded', String(open));
+  if (open) $('topics-mind').focus();
+});
+$('topics-ask').addEventListener('submit', guard(async (event) => { event.preventDefault(); await think({ about: $('topics-mind').value.trim(), like: '' }, $('topics-go')); }));
+$('topics-about').addEventListener('change', () => store.set('topics-about', $('topics-about').value));
 
 const wordCount = (text) => text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
 let measuring;
@@ -2004,7 +2086,7 @@ function timeLeft(ms) {
   if (minutes < 60) return `About ${Math.round(minutes)} minutes left`;
   return `About ${(Math.round(minutes / 6) / 10).toFixed(1).replace('.0', '')} hours left`;
 }
-let making = null;
+let making = null, landing = false;
 for (const [id, name] of MOTIONS) {
   const choose = el('button', { type: 'button', role: 'tab', textContent: name });
   choose.dataset.motion = id;
@@ -2047,14 +2129,17 @@ function watch(run, quietly = false) {
   };
   left('');
 
+  let shown = 0;
   const reel = async () => {
     // A long video keeps its pictures in its project, a short in its lines.
     const beats = run.kind === 'book' ? (await api(`/api/edit/${run.slug}`)).project.scene.plates : (await api(`/api/pictures/${run.slug}`)).beats;
     const files = [...new Set(beats.map((beat) => beat.file).filter((file) => file && !/\.(mp4|webm|mov)$/.test(file)))];
     const images = (await Promise.allSettled(files.map((file) => picture(`/images/${file}`)))).flatMap((each) => each.value ?? []);
-    if (images.length && watching === run.id) making.pictures(images);
+    if (images.length > shown && watching === run.id) { shown = images.length; making.pictures(images, beats.map((beat) => beat.text ?? '').join(' ')); }
   };
-  const end = () => { stream?.close(); stream = null; left(''); working(); drawRecent(); };
+  // They are found one at a time, so it looks again now and then.
+  const looking = setInterval(() => { if (!document.hidden && !$('making').hidden && run.kind !== 'lore') reel().catch(() => {}); }, 6000);
+  const end = () => { clearInterval(looking); stream?.close(); stream = null; left(''); working(); drawRecent(); };
 
   stream = new EventSource(`/api/runs/${run.id}/events`);
   if (quietly) working(); else open();
@@ -2083,9 +2168,14 @@ function watch(run, quietly = false) {
       end();
       set(100);
       $('step').textContent = 'Done';
-      if (!$('making').hidden) go(`#/v/${run.slug}`);
-      else note(`${plain(run.topic)} is ready.`);
-      follow().catch(() => {});
+      // Long enough for the last of it to land.
+      landing = true;
+      setTimeout(() => {
+        landing = false;
+        if (!$('making').hidden && watching === run.id) go(`#/v/${run.slug}`);
+        else note(`${plain(run.topic)} is ready.`);
+        follow().catch(() => {});
+      }, $('making').hidden || Motion.still.matches || !['particles', 'ascii'].includes(motionKind()) ? 0 : 2600);
     } else if (event.type === 'error') {
       end();
       const stopped = event.message.startsWith('stopped');
@@ -2107,7 +2197,7 @@ async function follow() {
   if (run && stream === null) watch(run, true);
 }
 // Started in another window, or from the command line, it still shows up here.
-setInterval(() => { if (stream === null && !document.hidden) follow().catch(() => {}); }, 3000);
+setInterval(() => { if (stream === null && !landing && !document.hidden) follow().catch(() => {}); }, 3000);
 
 /* ------------------------------------------------------------------- done */
 async function showDone(slug) {
@@ -2873,6 +2963,7 @@ $('signout').addEventListener('click', guard(async () => { await api('/api/auth/
 if (store.get('problem')?.raw) showProblem(store.get('problem'));
 guard(async () => {
   status = await api('/api/status');
+  $('topics-about').replaceChildren(...status.topicCategories.map(({ id, label }) => new Option(label, id, false, id === store.get('topics-about'))));
   await loadOwnVoices().catch(() => {});
   format = store.get('format') === 'long' ? 'long' : 'short';
   recall();

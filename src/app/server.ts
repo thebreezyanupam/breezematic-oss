@@ -157,6 +157,7 @@ import {
   useAsMain,
 } from '../stages/speedcopy.js';
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
+import { brainstorm, shelf } from '../ideas.js';
 import { StyleError, addStyleFromRepo } from './addstyle.js';
 import { deleteSeries, idFor, listSeries, putSeries } from './series.js';
 import { isConfigured as supabaseConfigured, resetSupabase, SupabaseNotConfiguredError } from '../supabase/client.js';
@@ -1318,6 +1319,22 @@ route('POST', /^\/api\/topics$/, async (req, res) => {
   // and the useful part is always at the front of it.
   const hint = typeof body.hint === 'string' ? body.hint.slice(0, 200) : '';
   sendJson(res, 200, await suggestTopics(count, avoid, category, hint));
+});
+
+/** The ideas that come with the app: free, and there without a connection. */
+route('GET', /^\/api\/topics$/, async (_req, res) => {
+  sendJson(res, 200, { ideas: shelf() });
+});
+
+/** New ideas from the writing model, about what the person has in mind or in the direction of one they liked. */
+route('POST', /^\/api\/topics\/brainstorm$/, async (req, res) => {
+  if (await isLockedOut()) throw new HttpError(401, 'sign in to continue');
+  const body = (await readBody(req)) as Record<string, unknown>;
+  const words = (value: unknown, most: number): string => typeof value === 'string' ? value.trim().slice(0, most) : '';
+  const category = words(body['category'], 40);
+  const avoid = Array.isArray(body['avoid']) ? body['avoid'].filter((each): each is string => typeof each === 'string').slice(-40).map((each) => each.slice(0, 140)) : [];
+  const ideas = await brainstorm({ count: 6, category: CATEGORY_IDS.includes(category) ? category : 'any', about: words(body['about'], 300), like: words(body['like'], 140), avoid });
+  sendJson(res, 200, { ideas });
 });
 
 /**
