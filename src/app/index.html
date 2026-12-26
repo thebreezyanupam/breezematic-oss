@@ -376,13 +376,13 @@
   .good .btn { padding: 7px 15px; font-size: 14px; }
   .good .btn svg { width: 14px; height: 14px; stroke-width: 3; }
   .tag { position: absolute; left: 12px; right: 12px; top: 12px; width: max-content; max-width: calc(100% - 24px); padding: 5px 12px; border-radius: 99px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-  #styler { width: min(560px, calc(100vw - 32px)); }
+  #styler, #maker { width: min(560px, calc(100vw - 32px)); }
   #styler form { margin-top: 18px; }
   #styler h3 { font-size: 16px; margin: 0 0 6px; }
-  #styler section { margin: 22px 0 18px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+  #styler section, #maker section { margin: 22px 0 18px; padding-top: 20px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
   #styler .line { display: flex; gap: 10px; margin: 8px 0; }
   #styler .line .field { flex: 1; min-width: 0; }
-  #styler textarea { width: 100%; margin: 12px 0; resize: vertical; }
+  #styler textarea, #maker textarea { width: 100%; margin: 12px 0; resize: vertical; }
   #styler details { margin-top: 8px; font-size: 14px; }
   #styler details p { margin: 8px 0 0; }
   #styler label.btn { cursor: pointer; }
@@ -772,6 +772,7 @@
   <h1>Videos</h1>
   <div class="tabs"><a href="#/videos" data-tab="library">Library</a><a href="#/videos/performance" data-tab="performance">Performance</a></div>
   <div data-panel="library">
+    <div class="store-head"><p class="quiet">Claude can also make a whole video, drawn shot by shot. It lands here, and any shot can be changed by itself.</p><button id="make-claude" class="btn" type="button">Make one with Claude</button></div>
     <a id="latest" hidden></a>
     <div id="list"></div>
     <p id="empty" class="quiet" hidden>Nothing here yet. <a href="#/">Make your first video</a></p>
@@ -830,6 +831,17 @@
     <details><summary>See the prompt</summary><textarea class="field" id="style-prompt" rows="8" readonly aria-label="What Claude is told"></textarea><button class="btn" type="button" id="style-copy">Copy</button></details>
   </section>
   <button class="btn" type="button" id="styler-close">Close</button>
+</dialog>
+
+<dialog id="maker" aria-labelledby="maker-title">
+  <h2 id="maker-title">Make a video with Claude</h2>
+  <section>
+    <p class="quiet">Claude Code opens on this project with everything already written. You only press send.</p>
+    <textarea class="field" id="maker-wish" rows="4" maxlength="4000" aria-label="What the video should be" placeholder="A three-minute film about how lighthouses changed the sea, in cut paper"></textarea>
+    <div class="row"><a class="btn main" id="maker-open">Open Claude Code</a><button class="btn" type="button" id="maker-copy">Copy the request</button></div>
+    <p class="quiet" id="maker-about" role="status"></p>
+  </section>
+  <button class="btn" type="button" id="maker-close">Close</button>
 </dialog>
 
 <dialog id="poster" aria-labelledby="poster-title">
@@ -900,7 +912,7 @@ function homeLooks() {
 const atHome = (id) => homeLooks().some(([each]) => each === id);
 const setHome = (id, on) => store.set('home', [...homeLooks().map(([each]) => each).filter((each) => each !== id), ...(on ? [id] : [])]);
 const looksNow = () => long() ? LONG_LOOKS : homeLooks();
-const lookName = (mode) => LOOKS.find(([id]) => id === mode)?.[1] ?? RETIRED[mode] ?? (mode === 'lore' ? 'Sleep story' : 'Long video');
+const lookName = (mode) => LOOKS.find(([id]) => id === mode)?.[1] ?? RETIRED[mode] ?? (mode === 'lore' ? 'Sleep story' : mode === 'shots' ? 'Made with Claude' : 'Long video');
 const MOODS = { calm: ['Calm', 'Slow and soft'], upbeat: ['Upbeat', 'Bright and quick'], tense: ['Tense', 'Low and dark'] };
 const ICON = {
   note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
@@ -1005,7 +1017,9 @@ function el(tag, props = {}, ...children) {
 }
 const duration = (seconds) => seconds < 60 ? `${Math.round(seconds)} seconds` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`;
 const videoUrl = (work) => `/api/video/${work.slug}${work.kind === 'essay' ? '?v=essay' : work.kind === 'lore' ? '?v=lore' : ''}`;
-const isLong = (work) => work.kind === 'essay' || work.kind === 'lore';
+const isLong = (work) => work.kind === 'essay' || work.kind === 'lore' || (work.kind === 'shots' && work.wide);
+/** Made of finished shots, which Claude and the editor both put in. */
+const isShots = (work) => work.kind === 'shots';
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /* ---------------------------------------------------------------- screens */
@@ -2382,13 +2396,13 @@ async function showDone(slug) {
   $('download').hidden = !work.hasVideo;
   $('download').href = videoUrl(work);
   $('download').download = `${slug}.mp4`;
-  $('subtitles').hidden = !work.hasVideo || !['documentary', 'archive'].includes(work.kind);
-  $('subtitles').href = `/api/subtitles/${slug}`;
+  $('subtitles').hidden = !work.hasVideo || !['documentary', 'archive', 'shots'].includes(work.kind);
+  $('subtitles').href = isShots(work) ? `/api/shots/${slug}/captions.srt` : `/api/subtitles/${slug}`;
   $('subtitles').download = `${slug}.srt`;
-  $('post').hidden = !work.hasVideo;
-  $('finish').hidden = work.hasVideo || !short;
-  $('edit').hidden = short ? !work.hasVideo : !work.hasProject;
-  $('edit').href = `/editor?slug=${slug}&v=${short ? 'short' : 'essay'}`;
+  $('post').hidden = !work.hasVideo || isShots(work);
+  $('finish').hidden = work.hasVideo || !short || isShots(work);
+  $('edit').hidden = isShots(work) ? false : short ? !work.hasVideo : !work.hasProject;
+  $('edit').href = `/editor?slug=${slug}${isShots(work) ? '' : `&v=${short ? 'short' : 'essay'}`}`;
   $('report').hidden = true;
   const { report } = await api(`/api/report/${slug}`).catch(() => ({ report: null }));
   if (current === work && work.hasVideo && report) drawReport(report);
@@ -3023,13 +3037,36 @@ function drawPrompt() {
     'Make a test video, check it, and show me before you finish.',
   ].filter(Boolean).join('\n\n');
   $('style-prompt').value = prompt;
-  const open = $('style-open');
+  linkClaude($('style-open'), prompt);
+}
+function linkClaude(open, prompt) {
   const q = encodeURIComponent(prompt), folder = encodeURIComponent(status.folder);
   open.textContent = claude ? 'Open Claude Code' : 'Get the Claude app';
   open.href = claude === 'app' ? `claude://code/new?q=${q}&folder=${folder}` : claude === 'terminal' ? `claude-cli://open?q=${q}&cwd=${folder}` : 'https://claude.com/download';
   open.target = claude ? '' : '_blank';
   open.rel = 'noopener';
 }
+const makerPrompt = () => [
+  'Make a new video for this BreezeMatic project, as separate shots, so I can change any one of them in the editor afterwards.',
+  $('maker-wish').value.trim() ? `What I want: ${$('maker-wish').value.trim()}` : 'Ask me first what it should be about.',
+  'Read docs/SHOTS.md first: it says how the shots, the sound and the captions go in. Look at the frames of every shot yourself before you put it in.',
+  'When it is done, give me the link to it in the editor.',
+].join('\n\n');
+const drawMaker = () => linkClaude($('maker-open'), makerPrompt());
+$('make-claude').addEventListener('click', () => {
+  $('maker-about').textContent = '';
+  drawMaker();
+  $('maker').showModal();
+  api('/api/claude').then((here) => {
+    claude = here.claude;
+    if (claude === null) $('maker-about').textContent = 'Claude Code was not found on this computer. Install the Claude app, then open this window again.';
+    drawMaker();
+  }).catch(() => {});
+});
+$('maker-wish').addEventListener('input', drawMaker);
+$('maker-open').addEventListener('click', () => { if (claude) $('maker-about').textContent = `Claude is opening. ${claude === 'app' ? 'Allow the folder when it asks, then press send.' : 'Press Enter there to send.'} The video shows up here when it is done.`; });
+$('maker-copy').addEventListener('click', guard(async () => { await navigator.clipboard.writeText(makerPrompt()); $('maker-about').textContent = 'Copied.'; }));
+$('maker-close').addEventListener('click', () => $('maker').close());
 $('add-style').addEventListener('click', () => {
   $('repo-about').textContent = status.canWriteScripts
     ? 'A BreezeMatic style is added free. Any other project is read by your AI key, for less than a cent, and matched to the closest look here. Its own animation does not come with it.'

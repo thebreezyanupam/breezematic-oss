@@ -109,6 +109,12 @@ Matching is good but not perfect. Concrete subjects (an animal, a place, a perso
 work much better than abstract ones. Check the video before you post it, and swap any picture
 you do not like in the editor.
 
+## Videos made with Claude
+
+Claude Code can make a whole video for you, or change one shot of it. Such a video is kept as separate finished shots, so
+changing one takes seconds and the rest is not rendered again. Start from **Make one with Claude** on the Videos page, or
+from **Ask Claude** on any shot in the editor. [docs/SHOTS.md](docs/SHOTS.md) has the commands.
+
 Wikimedia allows very few requests from apps that do not say who they are, so finding pictures
 can take a minute or two. Setting `CONTACT_URL` to a public page of yours raises that limit. The
 address is sent to the archives.

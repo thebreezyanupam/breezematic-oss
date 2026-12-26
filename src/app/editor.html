@@ -32,7 +32,7 @@
   html { background: var(--bg); scrollbar-color: #48484a transparent; }
   body {
     height: 100vh; height: 100dvh; display: grid; gap: 12px; padding: 12px; overflow: hidden;
-    grid-template: 'top top top' 52px 'dock stage tool' minmax(0, 1fr) 'film film film' auto / 84px minmax(0, 1fr) 392px;
+    grid-template: 'top top top' 52px 'list stage tool' minmax(0, 1fr) 'film film film' auto / 268px minmax(0, 1fr) 380px;
     color: var(--ink); font: 15px/1.47 'InterVariable', system-ui, sans-serif; letter-spacing: -0.011em; -webkit-font-smoothing: antialiased;
   }
   body > :not(#room, #scrim) { position: relative; z-index: 1; }
@@ -84,14 +84,25 @@
   #go.ready { animation: ready 0.7s var(--spring); }
   @keyframes ready { from { transform: scale(0.86); } }
 
+  /* Every scene by name, to find one in a long video */
+  #list { grid-area: list; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 10px; }
+  #list ol { list-style: none; padding: 0; display: grid; gap: 2px; }
+  #list button { position: relative; width: 100%; display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px; border: 0; background: none; border-radius: 16px; padding: 6px; text-align: left; transition: background 0.2s; }
+  #list button:hover { background: rgba(255, 255, 255, 0.07); }
+  #list .now button { background: rgba(255, 255, 255, 0.15); }
+  #list .pic { height: 43px; border-radius: 10px; background: #26262a center / cover no-repeat; overflow: hidden; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2); }
+  #list .pic canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #list b { font-weight: 550; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #list small { display: block; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #list .asked small { color: var(--lamp); }
+
   /* The tools, one open at a time */
-  #dock { grid-area: dock; align-self: center; display: grid; gap: 4px; padding: 8px; border-radius: 30px; }
-  #dock button { border: 0; background: none; border-radius: 22px; width: 68px; height: 66px; display: grid; place-content: center; justify-items: center; gap: 5px; font-size: 12px; font-weight: 550; color: var(--ink-2); transition: color 0.2s; position: relative; z-index: 1; }
+  #dock { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; margin: 10px 10px 0; padding: 4px; border-radius: 20px; background: var(--fill); flex: none; }
+  #dock button { border: 0; background: none; border-radius: 16px; height: 50px; display: grid; place-content: center; justify-items: center; gap: 3px; font-size: 12px; font-weight: 550; color: var(--ink-2); transition: color 0.2s; position: relative; z-index: 1; }
   #dock button:hover { color: var(--ink); }
   #dock button[aria-selected='true'] { color: #000; }
-  #dock svg { width: 23px; height: 23px; transition: transform 0.5s var(--spring); }
-  #dock button:hover svg { transform: translateY(-2px) scale(1.08); }
-  #drop { position: absolute; left: 8px; top: 8px; width: 68px; height: 66px; border-radius: 22px; background: #fff; box-shadow: 0 10px 30px -8px rgba(255, 255, 255, 0.45); transform: translate(var(--x, 0), var(--y, 0)); transition: transform 0.5s var(--spring); }
+  #dock svg { width: 20px; height: 20px; }
+  #drop { position: absolute; left: 4px; top: 4px; width: var(--w, 68px); height: 50px; border-radius: 16px; background: #fff; box-shadow: 0 8px 24px -8px rgba(255, 255, 255, 0.4); transform: translateX(var(--x, 0)); transition: transform 0.4s var(--ease); }
 
   /* The video */
   #stage { grid-area: stage; display: grid; place-items: center; min-height: 0; min-width: 0; container-type: size; }
@@ -119,6 +130,15 @@
   #strip::-webkit-scrollbar { display: none; }
   #reel { position: relative; height: 74px; cursor: pointer; user-select: none; }
   #strip.marked #reel { height: 102px; }
+  #strip.lanes #reel { height: 176px; display: flow-root; }
+  #strip.lanes .cell { bottom: auto; top: 0; background: #26262a 0 / auto 100% repeat-x; }
+  .cell.asked::before { content: ''; position: absolute; z-index: 1; left: 8px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.45); }
+  .say { position: absolute; top: 82px; height: 24px; border: 0; border-radius: 8px; padding: 0 8px; background: rgba(255, 255, 255, 0.13); font-size: 12px; line-height: 24px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); transition: background 0.2s, color 0.2s; }
+  .say:is(:hover, .now) { background: rgba(255, 255, 255, 0.26); color: var(--ink); }
+  .say.thin { padding: 0; color: transparent; }
+  #waves { position: sticky; left: 0; top: 112px; margin-top: 112px; height: 64px; display: block; pointer-events: none; }
+  #zoom { width: 120px; flex: none; }
+  .controls .round[aria-pressed='true'] { background: var(--fill-2); }
   .cell { position: absolute; bottom: 0; height: 74px; border: 0; padding: 0; background: #26262a; border-radius: 12px; overflow: hidden; }
   .cell canvas, .cell img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; opacity: 0.8; transition: opacity 0.25s; }
   .cell.now :is(canvas, img), .cell:hover :is(canvas, img) { opacity: 1; }
@@ -130,10 +150,10 @@
 
   /* The open tool */
   #tool { grid-area: tool; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
-  #tool-head { padding: 22px 22px 14px; display: flex; align-items: center; gap: 8px; min-height: 70px; }
-  #tool-head h1 { font: 680 26px/1.1 var(--display); letter-spacing: -0.035em; margin-right: auto; }
+  #tool-head { padding: 18px 22px 10px; display: flex; align-items: center; gap: 8px; }
+  #tool-head h1 { font: 680 22px/1.15 var(--display); letter-spacing: -0.03em; margin-right: auto; text-wrap: balance; min-width: 0; }
   #tool-step { display: flex; align-items: center; margin: -8px -8px -8px 0; }
-  #tool-body { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 4px 22px 26px; display: grid; gap: 26px; align-content: start; flex: 1; min-height: 0; }
+  #tool-body { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; padding: 8px 22px 26px; display: grid; gap: 26px; align-content: start; flex: 1; min-height: 0; }
   #tool-body > * { animation: arrive 0.5s var(--ease) both; min-width: 0; }
   #tool-body.still > * { animation: none; }
   @keyframes arrive { from { opacity: 0; transform: translateY(12px); } }
@@ -189,6 +209,15 @@
   .tile .head img { width: 54px; height: 54px; object-fit: contain; border-radius: 10px; background: rgba(255, 255, 255, 0.08); flex: none; }
   .tile .head b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tile blockquote { font: 500 17px/1.4 var(--display); letter-spacing: -0.015em; }
+  .takes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+  .takes button { border: 0; padding: 0; background: none; text-align: left; display: grid; gap: 6px; align-content: start; }
+  .takes i { display: block; aspect-ratio: 16 / 9; border-radius: 13px; background: #26262a center / cover no-repeat; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.2); transition: box-shadow 0.2s, transform 0.45s var(--spring); }
+  .takes button:hover i { transform: scale(1.02); }
+  .takes [aria-checked='true'] i { box-shadow: 0 0 0 3px #fff; }
+  .takes b { font-size: 13px; font-weight: 550; line-height: 1.35; overflow-wrap: anywhere; }
+  .takes span span { display: block; color: var(--ink-2); font-size: 12px; }
+  .asked-for { border-left: 3px solid var(--lamp); padding-left: 12px; overflow-wrap: anywhere; }
+  #tool-body.over { box-shadow: inset 0 0 0 3px #fff; border-radius: 0 0 26px 26px; }
   .meter { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
   .meter i { display: block; height: 100%; background: #fff; border-radius: 3px; transition: width 0.6s var(--ease); }
   body > #note { position: fixed; left: 50%; top: 20px; z-index: 9; transform: translateX(-50%); background: var(--sheet); backdrop-filter: blur(50px) saturate(1.8); font-weight: 550; padding: 13px 22px; border-radius: 22px; box-shadow: var(--edge), var(--drop); width: max-content; max-width: min(560px, calc(100vw - 32px)); animation: note 0.6s var(--spring); }
@@ -197,26 +226,46 @@
   #lost h1 { font: 700 34px/1.1 var(--display); letter-spacing: -0.035em; text-wrap: balance; }
   body.locked :is(#tool-body, .mark) { opacity: 0.45; pointer-events: none; }
 
-  @media (max-width: 1180px) { body { grid-template-columns: 84px minmax(0, 1fr) 340px; } }
+  @media (max-width: 1280px) { body { grid-template-columns: 216px minmax(0, 1fr) 340px; } }
+  @media (max-width: 1040px) { body { grid-template: 'top top' 52px 'stage tool' minmax(0, 1fr) 'film film' auto / minmax(0, 1fr) 340px; } #list { display: none; } }
   /* On a phone the video stays put and the tools scroll under it. */
   @media (max-width: 820px) {
-    body { gap: 8px; padding: 8px; grid-template: 'top' 48px 'stage' minmax(150px, 34dvh) 'film' auto 'dock' auto 'tool' minmax(0, 1fr) / minmax(0, 1fr); }
+    body { gap: 8px; padding: 8px; grid-template: 'top' 48px 'stage' minmax(150px, 34dvh) 'film' auto 'tool' minmax(0, 1fr) / minmax(0, 1fr); }
     #state { display: none; }
     #go { min-width: 0; padding: 9px 16px; }
     #title { font-size: 17px; margin-right: auto; }
-    #dock { grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; padding: 5px; border-radius: 22px; }
-    #dock button { width: 100%; height: 50px; gap: 2px; border-radius: 17px; font-size: 11px; }
-    #dock svg { width: 19px; height: 19px; }
-    #drop { left: 5px; top: 5px; height: 50px; width: var(--w, 68px); border-radius: 17px; }
+    #dock { margin: 6px 6px 0; }
+    #dock button, #drop { height: 44px; }
+    #zoom { width: 76px; }
     #film { padding: 6px 10px 10px; border-radius: 22px; gap: 4px; }
     #reel, .cell { height: 52px; }
     #strip.marked #reel { height: 80px; }
+    #strip.lanes #reel { height: 84px; }
+    #strip.lanes #waves { display: none; }
+    .say { top: 58px; }
     #screen { border-radius: 18px; }
     #tool-head { padding: 14px 16px 8px; min-height: 0; }
     #tool-head h1 { font-size: 21px; }
     #tool-body { padding: 4px 16px 24px; }
   }
-  @media (max-height: 700px) and (min-width: 821px) { #dock button, #drop { height: 54px; } #reel, .cell { height: 54px; } #strip.marked #reel { height: 82px; } }
+  @media (max-height: 760px) and (min-width: 821px) { #reel, .cell { height: 54px; } #strip.marked #reel { height: 82px; } #strip.lanes #reel { height: 132px; } .say { top: 60px; } #waves { top: 88px; margin-top: 88px; height: 44px; } }
+  /* A phone on its side: the tools keep the whole height, the timeline sits under the video. */
+  @media (max-height: 520px) and (orientation: landscape) {
+    body { gap: 8px; padding: 8px; grid-template: 'top top' 44px 'stage tool' minmax(0, 1fr) 'film tool' auto / minmax(0, 1fr) minmax(250px, 40%); }
+    #list { display: none; }
+    #go { min-width: 0; padding: 8px 16px; }
+    #dock { margin: 6px 6px 0; }
+    #dock button, #drop { height: 40px; }
+    #dock svg { display: none; }
+    #zoom { width: 76px; }
+    #film { padding: 2px 10px 8px; border-radius: 18px; gap: 2px; }
+    #reel, .cell, #strip.lanes #reel { height: 44px; }
+    #strip.marked #reel { height: 72px; }
+    #strip.lanes #waves, .say { display: none; }
+    #tool-head { padding: 10px 14px 6px; min-height: 0; }
+    #tool-head h1 { font-size: 19px; }
+    #tool-body { padding: 4px 14px 18px; }
+  }
   @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
 </style>
 </head>
@@ -231,18 +280,21 @@
   <button class="btn" id="stop" type="button" hidden>Stop</button>
   <button class="btn main" id="go" type="button" disabled>Done</button>
 </header>
-<nav id="dock" class="glass" role="tablist" aria-label="Tools"><span id="drop"></span></nav>
+<nav id="list" class="glass" aria-label="Scenes"></nav>
 <section id="stage" aria-label="Video">
   <div id="screen"><video id="video" playsinline preload="auto"></video><img id="frame" alt=""><span id="badge" role="status"></span></div>
 </section>
-<aside id="tool" class="glass" role="tabpanel" aria-labelledby="tool-name">
+<aside id="tool" class="glass" aria-label="Tools">
+  <div id="dock" role="tablist" aria-label="Tools"><span id="drop"></span></div>
   <div id="tool-head"><h1 id="tool-name"></h1><span id="tool-step"></span></div>
-  <div id="tool-body"></div>
+  <div id="tool-body" role="tabpanel"></div>
 </aside>
 <section id="film" class="glass" aria-label="Timeline">
   <div class="controls">
     <button class="round" id="play" type="button" aria-label="Play"><svg class="go" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 0.5l8.5 5.5-8.5 5.5z"/></svg><svg class="pause" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1h3v10h-3zM7.5 1h3v10h-3z"/></svg></button>
     <span id="clock"></span>
+    <input type="range" id="zoom" min="0" max="100" value="0" aria-label="Zoom the timeline" title="Zoom the timeline">
+    <button class="round" id="again" type="button" aria-label="Repeat this scene" title="Repeat this scene" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3.5l3 3-3 3M20 6.5H8.5A4.5 4.5 0 004 11v.5M7 20.5l-3-3 3-3M4 17.5h11.5A4.5 4.5 0 0020 13v-.5"/></svg></button>
     <button class="round" id="mute" type="button" aria-label="Mute" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.5a3.5 3.5 0 010 5M18 7a7 7 0 010 10"/></svg></button>
     <button class="round" id="full" type="button" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
   </div>
@@ -304,6 +356,9 @@ const copy = (value) => JSON.parse(JSON.stringify(value));
    A short and a long video keep their edits in different shapes. Most of what
    differs between them is in here. */
 let long = false;
+/* A video kept as its shots, each of them a finished piece of film. Its `doc` is
+   only what a person changes; the shots and their versions stay in `project`. */
+let clips = false;
 let doc = null;          // a short's sheet, or a long video's { scene, audio }
 let project = null;      // a long video's whole project: its title and settings
 let status = null;
@@ -313,19 +368,24 @@ let behind = null;       // 'picture', 'sound' or null: how far the video is beh
 let working = null;      // the update being made
 let tool = '';
 
-const total = () => long ? doc.scene.durationMs : doc.meta.durationMs;
-const look = () => long ? doc.scene.look : doc.meta.mode;
+const total = () => clips ? Math.round(frames() / project.fps * 1000) : long ? doc.scene.durationMs : doc.meta.durationMs;
+const frames = () => project.shots.reduce((sum, shot) => sum + shot.frames, 0);
+const look = () => clips ? 'shots' : long ? doc.scene.look : doc.meta.mode;
 const source = () => `/api/video/${slug}${long ? '?v=essay&original=1&' : '?'}t=${Date.now()}`;
 
 /** The film in pieces: one to a picture, or to a line where nothing is pictured. */
 function cells() {
+  if (clips) {
+    let at = 0;
+    return project.shots.map((shot) => ({ startMs: at / project.fps * 1000, endMs: (at += shot.frames) / project.fps * 1000, file: null, name: shot.name, asked: shot.ask !== null, picture: takePicture(shot, doc.takes[shot.id]) }));
+  }
   if (!long) return doc.beats.map((beat) => ({ startMs: beat.startMs, endMs: beat.endMs, file: beat.background.image?.file ?? null }));
   const { plates, stickman = [], lines } = doc.scene;
   if (plates.length) return plates.map((plate) => ({ startMs: plate.startMs, endMs: plate.endMs, file: plate.file }));
   return (stickman.length ? stickman : lines).map(({ startMs, endMs }) => ({ startMs, endMs, file: null }));
 }
 const PICTURED = ['explainer', 'cinema', 'storybook', 'documentary', 'archive'];
-const hasPictures = () => long ? doc.scene.plates.length > 0 : PICTURED.includes(doc.meta.mode);
+const hasPictures = () => clips ? true : long ? doc.scene.plates.length > 0 : PICTURED.includes(doc.meta.mode);
 const isClip = (file) => /\.(mp4|webm|mov)$/i.test(file ?? '');
 
 /* ------------------------------------------------------- changing words
@@ -439,9 +499,11 @@ function save() {
     if (!unsaved) return;
     unsaved = false;
     try {
+      if (clips) { heard(await api(`/api/shots/${slug}`, { method: 'PUT', json: doc })); return; }
       const answer = await api(long ? `/api/edit/${slug}` : `/api/sheet/${slug}`, { method: 'PUT', json: long ? { scene: doc.scene, audio: doc.audio } : doc });
       if (!unsaved) behind = answer.behind;
     } catch (error) { unsaved = true; throw error; } finally { drawState(); }
+    if (clips) return;
     if (behind === 'picture') showFrame(); else hideFrame();
     if (soundOff()) mixSoon();
   });
@@ -453,7 +515,7 @@ async function step(from, to) {
   to.push(copy(doc));
   doc = from.pop();
   lastKey = null;
-  behind ??= 'sound';
+  if (clips) behind = 'picture'; else behind ??= 'sound';
   drawAll();
   loudness();
   settle();
@@ -485,10 +547,16 @@ function drawState() {
   const ready = behind !== null;
   if (ready !== readyWas) { go.classList.remove('ready'); if (ready) { void go.offsetWidth; go.classList.add('ready'); } }
   readyWas = ready;
+  if (clips) {
+    if (behind && !bigChange()) go.textContent = 'Done';
+    $('state').textContent = unsaved ? 'Saving' : !behind ? 'Up to date' : bigChange() ? `Saved. This changes ${counted(waitingFor.length, 'shot')}.` : 'Saved';
+    return;
+  }
   $('state').textContent = unsaved ? 'Saving' : behind === 'picture' ? 'Saved. Update the video to add your changes.' : behind === 'sound' ? 'Saved. Applying sound takes seconds.' : 'Up to date';
 }
 $('go').addEventListener('click', guard(async () => {
   await save();
+  if (clips && behind) { await update(); return; }
   if (behind === null) { location.href = `/app#/v/${slug}`; return; }
   if (behind === 'sound') { await mix(); return; }
   hideFrame();
@@ -551,9 +619,17 @@ function watchLong() {
 const video = $('video');
 const light = Motion.light($('room'));
 const here = () => video.currentTime * 1000;
-/** The updated file, carrying on from the same place. */
+/** The updated file, carrying on from the same place. The last frame stays up until the new one is there. */
 function reload() {
   const at = video.currentTime;
+  if (video.videoWidth) {
+    const held = el('canvas', { width: video.videoWidth, height: video.videoHeight, style: 'position:absolute;inset:0;width:100%;height:100%' });
+    held.getContext('2d').drawImage(video, 0, 0);
+    video.after(held);
+    const drop = () => setTimeout(() => held.remove(), 60);
+    video.addEventListener('seeked', drop, { once: true });
+    setTimeout(drop, 4000);
+  }
   const playing = !video.paused;
   video.src = source();
   video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(at, video.duration - 0.05); if (playing) video.play().catch(() => {}); }, { once: true });
@@ -602,7 +678,7 @@ let frameId = 0;
 function hideFrame() { frameId++; clearTimeout(frameTimer); $('frame').classList.remove('on'); $('badge').classList.remove('on'); }
 function showFrame() {
   clearTimeout(frameTimer);
-  if (behind === 'picture' && !working && video.paused) frameTimer = setTimeout(paintFrame, 500);
+  if (!clips && behind === 'picture' && !working && video.paused) frameTimer = setTimeout(paintFrame, 500);
 }
 async function paintFrame() {
   if (drawing) { again = true; return; }
@@ -639,7 +715,11 @@ function layFilm() {
   const list = cells();
   const lengths = list.map((cell) => cell.endMs - cell.startMs).sort((a, b) => a - b);
   const usual = lengths[Math.floor(lengths.length / 2)] || total();
-  scale = Math.max($('strip').clientWidth / total(), Math.min(46 / usual, 0.08));
+  const whole = $('strip').clientWidth / total();
+  const most = Math.max(0.25, whole * 4);
+  // Slid to the left it is the whole film; to the right, close enough to see one word.
+  if (zoom === null) { scale = Math.max(whole, Math.min((clips ? 120 : 46) / usual, 0.08)); $('zoom').value = Math.log(scale / whole) / Math.log(most / whole) * 100; }
+  else scale = whole * (most / whole) ** (zoom / 100);
   $('reel').style.width = `${total() * scale}px`;
   filmFiles ??= list.map((cell) => cell.file);
   const marks = long ? [
@@ -648,11 +728,13 @@ function layFilm() {
     ...doc.scene.chapters.map((card) => ({ at: card.atMs, name: card.title })),
   ].sort((a, b) => a.at - b.at) : [];
   $('strip').classList.toggle('marked', marks.length > 0);
+  $('strip').classList.toggle('lanes', clips);
   $('reel').replaceChildren(
     ...list.map((cell, i) => {
       const from = i === 0 ? 0 : cell.startMs;
       const to = list[i + 1]?.startMs ?? total();
-      const node = el('button', { type: 'button', className: 'cell', tabIndex: -1, ariaLabel: `Scene ${i + 1}, ${clock(cell.startMs)}`, style: `left:${from * scale}px;width:${Math.max(4, (to - from) * scale - 3)}px` });
+      const wide = (to - from) * scale;
+      const node = el('button', { type: 'button', className: cell.asked ? 'cell asked' : 'cell', title: cell.name ?? '', tabIndex: -1, ariaLabel: `${clips ? 'Shot' : 'Scene'} ${i + 1}, ${clock(cell.startMs)}`, style: `left:${from * scale}px;width:${Math.max(2, wide - (wide > 12 ? 3 : 1))}px${cell.picture ? `;background-image:url("${cell.picture}")` : ''}` });
       if (cell.file && cell.file !== filmFiles[i] && !isClip(cell.file)) node.append(el('img', { src: `/images/${cell.file}`, alt: '' }));
       
       return node;
@@ -662,9 +744,11 @@ function layFilm() {
       const node = el('button', { type: 'button', className: moves ? 'mark moves' : 'mark', textContent: mark.name, style: `left:${mark.at * scale}px;max-width:${clamp(((marks[i + 1]?.at ?? total()) - mark.at) * scale - 4, 22, 150)}px`, title: moves ? `${mark.name}. Drag to move it.` : mark.name });
       if (moves) dragMark(node, mark.cut); else node.addEventListener('click', () => seek(mark.at + 400));
       return node;
-    }), $('head'));
+    }), ...(clips ? captionLane() : []), $('head'));
   $('reel').querySelectorAll('.cell').forEach((node, i) => { if (!node.firstChild && shots[i]) fillCell(node, shots[i]); });
   current = -1;
+  drawList(list);
+  drawWaves();
   place();
 }
 /** A scene longer than its frame is wide shows the frame again and again, like film. */
@@ -695,6 +779,7 @@ function dragMark(node, index) {
 }
 /** A frame from each scene of the video as it is, taken one at a time. */
 async function photograph() {
+  if (clips) return;
   const id = ++shotsFor;
   const list = cells();
   const peek = el('video', { src: source(), muted: true, preload: 'auto' });
@@ -711,9 +796,40 @@ async function photograph() {
       shots[i] = canvas;
       const node = $('reel').querySelectorAll('.cell')[i];
       if (node && !node.firstChild) fillCell(node, canvas);
+      const mine = $('list').querySelectorAll('.pic')[i];
+      if (mine && !mine.firstChild && !mine.style.backgroundImage) mine.append(small(canvas));
     }
   } catch { /* the strip still works without its pictures */ } finally { peek.removeAttribute('src'); peek.load(); }
 }
+/** The same frame again: a canvas can only be in one place. */
+function small(frame) {
+  const canvas = el('canvas', { width: frame.width, height: frame.height });
+  canvas.getContext('2d').drawImage(frame, 0, 0);
+  return canvas;
+}
+function drawList(list) {
+  const top = $('list').scrollTop;
+  const says = (cell, i) => cell.name ?? (long ? doc.scene.lines.filter((each) => each.startMs < cell.endMs && each.endMs > cell.startMs).map((each) => each.text).join(' ') : wordsOf(doc.beats[i]));
+  $('list').replaceChildren(el('ol', {}, list.map((cell, i) => {
+    const pic = el('span', { className: 'pic' });
+    const picture = cell.picture ?? (cell.file && !isClip(cell.file) ? `/images/${cell.file}` : null);
+    if (picture) pic.style.backgroundImage = `url("${picture}")`; else if (shots[i]) pic.append(small(shots[i]));
+    const go = el('button', { type: 'button' }, pic, el('span', {}, el('b', { textContent: says(cell, i) || `Scene ${i + 1}` }), el('small', { textContent: cell.asked ? 'Asked Claude' : fresh.has(i) ? 'New version' : `${i + 1}, ${clock(cell.startMs)}` })));
+    go.addEventListener('click', () => { hush(); seek(cell.startMs + 20); openTool('scene'); });
+    return el('li', { className: cell.asked || fresh.has(i) ? 'asked' : '' }, go);
+  })));
+  $('list').scrollTop = top;
+}
+let zoom = null;
+$('zoom').addEventListener('input', () => {
+  zoom = Number($('zoom').value);
+  // The playhead stays where it is while the film grows round it.
+  const x = clamp(here() * scale - $('strip').scrollLeft, 0, $('strip').clientWidth);
+  layFilm();
+  $('strip').scrollLeft = here() * scale - x;
+});
+let repeat = false;
+$('again').addEventListener('click', () => { repeat = !repeat; $('again').setAttribute('aria-pressed', String(repeat)); });
 const sceneAt = (ms) => Math.max(0, cells().findLastIndex((cell) => cell.startMs <= ms + 1));
 function place() {
   const now = here();
@@ -725,19 +841,25 @@ function place() {
     if (x < 0 || x > strip.clientWidth * 0.9) strip.scrollTo({ left: now * scale - strip.clientWidth * 0.2 });
   }
   const index = sceneAt(now);
+  if (repeat && !video.paused && !scrubbing && index === current + 1) { seek(cells()[current].startMs + 20); return; }
   if (index !== current) {
     current = index;
+    const rows = $('list').querySelectorAll('li');
+    rows.forEach((row, i) => row.classList.toggle('now', i === index));
+    const row = rows[index]?.getBoundingClientRect(), box = $('list').getBoundingClientRect();
+    if (row && (row.top < box.top || row.bottom > box.bottom) && !$('list').matches(':hover')) $('list').scrollBy({ top: row.top - box.top - box.height / 3, behavior: still.matches ? 'auto' : 'smooth' });
     $('reel').querySelectorAll('.cell').forEach((cell, i) => cell.classList.toggle('now', i === index));
     if (tool === 'scene' && !busyPicture && !$('tool-body').contains(document.activeElement)) drawTool(true);
   }
   if (tool === 'words') followWords(now);
+  if (clips) for (const say of $('reel').querySelectorAll('.say')) say.classList.toggle('now', say.dataset.from <= now && say.dataset.to > now);
 }
 function tick() { place(); if (!video.paused) requestAnimationFrame(tick); }
 let scrubbing = false;
 const timeAt = (event) => (event.clientX - $('reel').getBoundingClientRect().left) / scale;
 $('reel').addEventListener('pointerdown', (down) => {
   // On a touch screen a drag scrolls the strip, and a tap goes there.
-  if (down.button !== 0 || down.pointerType === 'touch' || down.target.closest('.mark')) return;
+  if (down.button !== 0 || down.pointerType === 'touch' || down.target.closest('.mark, .say')) return;
   const reel = $('reel');
   const playing = !video.paused;
   let moved = false;
@@ -762,7 +884,7 @@ $('reel').addEventListener('pointerdown', (down) => {
   reel.addEventListener('pointerup', end);
   reel.addEventListener('pointercancel', end);
 });
-$('reel').addEventListener('click', (event) => { if (event.pointerType === 'touch' && !event.target.closest('.mark')) seek(timeAt(event)); });
+$('reel').addEventListener('click', (event) => { if (event.pointerType === 'touch' && !event.target.closest('.mark, .say')) seek(timeAt(event)); });
 $('strip').addEventListener('wheel', (event) => { if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) { $('strip').scrollLeft += event.deltaY; event.preventDefault(); } }, { passive: false });
 new ResizeObserver(() => { if (doc) { layFilm(); placeDrop(); } }).observe($('strip'));
 
@@ -774,7 +896,7 @@ const TOOLS = {
   look: ['Look', '<path d="M12 3.5s6.5 6.6 6.5 11a6.5 6.5 0 01-13 0c0-4.4 6.5-11 6.5-11zM9 15a3 3 0 003 3"/>'],
   share: ['Finish', '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v4.5A2.5 2.5 0 007.5 20h9a2.5 2.5 0 002.5-2.5V13"/>'],
 };
-const available = () => [
+const available = () => clips ? ['scene', 'words', 'sound'] : [
   ...(hasPictures() || (long && (doc.scene.cutouts.length || doc.scene.quotes.length)) ? ['scene'] : []),
   'words', 'sound', ...(long || look() === 'kinetic' ? ['look'] : []), ...(long ? ['share'] : []),
 ];
@@ -786,7 +908,7 @@ function drawDock() {
     const node = el('button', { type: 'button', ariaSelected: String(name === tool), dataset: { tool: name } });
     node.setAttribute('role', 'tab');
     node.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${TOOLS[name][1]}</svg>`;
-    node.append(TOOLS[name][0]);
+    node.append(clips && name === 'scene' ? 'Shot' : TOOLS[name][0]);
     node.addEventListener('click', () => openTool(name));
     return node;
   }));
@@ -797,7 +919,6 @@ function placeDrop() {
   const first = $('dock').querySelector('button');
   if (!on) return;
   $('drop').style.setProperty('--x', `${on.offsetLeft - first.offsetLeft}px`);
-  $('drop').style.setProperty('--y', `${on.offsetTop - first.offsetTop}px`);
   $('drop').style.setProperty('--w', `${on.offsetWidth}px`);
 }
 function openTool(name) {
@@ -807,20 +928,21 @@ function openTool(name) {
   hush();
   for (const each of $('dock').querySelectorAll('button')) each.setAttribute('aria-selected', String(each.dataset.tool === name));
   placeDrop();
-  drawTool(same);
   if (!same) $('tool-body').scrollTop = 0;
+  drawTool(same);
 }
-const PANELS = { scene: drawScene, words: drawWords, sound: drawSound, look: drawLook, share: drawShare };
+const PANELS = { scene: () => clips ? drawShot() : drawScene(), words: () => clips ? drawCaptions() : drawWords(), sound: () => clips ? drawLevels() : drawSound(), look: drawLook, share: drawShare };
 /** `quietly` redraws in place, without the panel arriving again. */
 function drawTool(quietly = false) {
   const top = $('tool-body').scrollTop;
   $('tool-body').classList.toggle('still', quietly);
-  $('tool-name').textContent = TOOLS[tool][0];
+  $('tool-head').hidden = tool !== 'scene';
+  $('tool-name').textContent = clips ? project.shots[clamp(sceneAt(here()), 0, project.shots.length - 1)].name : hasPictures() ? 'This scene' : 'On top';
   $('tool-step').replaceChildren();
   $('tool-body').replaceChildren(...PANELS[tool]().filter(Boolean));
   for (const box of $('tool-body').querySelectorAll('.said textarea')) grow(box);
   if (quietly) $('tool-body').scrollTop = top;
-  if (tool === 'words') followWords(here());
+  if (tool === 'words') followWords(here(), !quietly || still.matches);
 }
 function drawAll() { drawDock(); layFilm(); drawTool(true); }
 const part = (name, ...children) => el('section', { className: 'part' }, name ? el('h2', { textContent: name }) : [], ...children);
@@ -879,7 +1001,8 @@ const upload = guard(async (index, file) => {
   const blob = await asJpeg(file);
   await replace(index, long ? { mode: 'upload', dataUrl: await asDataUrl(blob) } : { mode: 'upload', blob });
 });
-function drawScene() {
+/** Which scene this is, with a step to either side. */
+function steps() {
   const list = cells();
   const index = clamp(sceneAt(here()), 0, list.length - 1);
   const arrow = (name, path, to) => {
@@ -892,9 +1015,13 @@ function drawScene() {
     });
     return node;
   };
+  if (list.length > 1) $('tool-step').append(arrow(clips ? 'Shot before' : 'Scene before', 'M15 5l-7 7 7 7', index - 1), el('span', { className: 'quiet', style: 'font-variant-numeric:tabular-nums', textContent: `${index + 1} of ${list.length}` }), arrow(clips ? 'Next shot' : 'Next scene', 'M9 5l7 7-7 7', index + 1));
+  return { list, index };
+}
+function drawScene() {
   const out = [];
   if (hasPictures()) {
-    if (list.length > 1) $('tool-step').append(arrow('Scene before', 'M15 5l-7 7 7 7', index - 1), el('span', { className: 'quiet', style: 'font-variant-numeric:tabular-nums', textContent: `${index + 1} of ${list.length}` }), arrow('Next scene', 'M9 5l7 7-7 7', index + 1));
+    const { list, index } = steps();
     const { file } = list[index];
     const pic = el('div', { className: busyPicture ? 'big-pic busy' : 'big-pic', textContent: !file ? 'No picture here' : isClip(file) ? 'Video clip' : '' });
     if (file && !isClip(file)) pic.style.backgroundImage = `url("/images/${file}")`;
@@ -1000,7 +1127,7 @@ function drawWords() {
       : look() === 'storybook' ? part('Captions', radios('choices', 'Captions', [['burned', 'Bold'], ['minimal', 'Small'], ['kinetic', 'Moving'], ['none', 'Off']], doc.meta.subtitles, (value) => change(() => { doc.meta.subtitles = value; }))) : null,
   ];
 }
-function followWords(now) {
+function followWords(now, atOnce = still.matches) {
   const rows = [...document.querySelectorAll('#lines .said')];
   const at = rows.findLastIndex((row) => Number(row.dataset.from) <= now + 1);
   rows.forEach((row, i) => {
@@ -1009,7 +1136,7 @@ function followWords(now) {
     if (i !== at || $('tool-body').contains(document.activeElement)) return;
     const box = $('tool-body').getBoundingClientRect();
     const mine = row.getBoundingClientRect();
-    if (mine.top < box.top || mine.bottom > box.bottom - 40) $('tool-body').scrollBy({ top: mine.top - box.top - 90, behavior: still.matches ? 'auto' : 'smooth' });
+    if (mine.top < box.top || mine.bottom > box.bottom - 40) $('tool-body').scrollBy({ top: mine.top - box.top - 90, behavior: atOnce ? 'auto' : 'smooth' });
   });
 }
 
@@ -1110,7 +1237,7 @@ function voicePart() {
 let mixTimer = null;
 let mixedFor = null;
 const soundKey = () => JSON.stringify([doc.music, doc.meta.sfxCues]);
-const soundOff = () => !long && mixedFor !== soundKey();
+const soundOff = () => !clips && !long && mixedFor !== soundKey();
 function mixSoon() { clearTimeout(mixTimer); mixTimer = setTimeout(guard(mix), 700); }
 async function mix() {
   if (working) return;
@@ -1162,6 +1289,199 @@ const follow = () => { if (!live) return; live.ctx.resume(); align(); for (const
 video.addEventListener('play', follow);
 video.addEventListener('pause', () => { for (const track of live?.tracks ?? []) track.pause(); });
 video.addEventListener('seeked', align);
+
+/* ------------------------------------------------------------------- shots
+   A change to a shot is put into the video straight away: its piece is made
+   again and the film joined, which takes seconds. */
+const takePicture = (shot, take) => `/api/shots/${slug}/take/${shot.id}/${take}.jpg`;
+const counted = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const fresh = new Set();   // shots with a version from Claude that has not been looked at yet
+let waitingFor = [];       // shots whose piece is still to be made
+let madeNow = null;        // the version of the video being shown
+let claude = null;
+let failed = null;
+/** Asked for by hand when it is more than a few seconds of work. */
+const bigChange = () => waitingFor.length > 6;
+const editsOf = () => ({
+  takes: Object.fromEntries(project.shots.map((shot) => [shot.id, shot.take])), captions: copy(project.captions), captionScale: project.captionScale, captionsOn: project.captionsOn,
+  voiceDb: project.audio.voiceDb, musicDb: project.audio.musicDb,
+});
+/** What the app says about this video, from a save, a change, or just asking. */
+function heard(answer) {
+  const before = project;
+  project = answer.project;
+  waitingFor = answer.waiting;
+  const arrived = project.shots.filter((shot, i) => shot.takes.length > before.shots[i].takes.length);
+  const changed = arrived.length > 0 || project.shots.some((shot, i) => JSON.stringify(shot.ask) !== JSON.stringify(before.shots[i].ask));
+  if (arrived.length) {
+    remember(null);
+    const claudes = arrived.filter((shot) => shot.takes.at(-1).by === 'claude');
+    for (const shot of arrived) doc.takes[shot.id] = shot.take;
+    for (const shot of claudes) fresh.add(project.shots.indexOf(shot));
+    if (claudes.length) note(claudes.length === 1 ? `Claude’s new version of shot ${project.shots.indexOf(claudes[0]) + 1} is here.` : `Claude has made ${counted(claudes.length, 'new version')}.`);
+  }
+  if (!unsaved) behind = answer.behind ? 'picture' : null;
+  if (answer.made !== null && answer.made !== madeNow) { madeNow = answer.made; reload(); }
+  const { job } = answer;
+  if (job?.error) {
+    working = null;
+    if (failed !== job.error) { failed = job.error; note(`The video could not be updated: ${job.error.split('\n')[0]}`); }
+  } else if (job) {
+    const about = job.joining ? 'Joining the video' : job.total ? `Making ${counted(job.total, 'shot')}` : 'Mixing the sound';
+    working = { name: 'Updating', percent: job.total > 1 ? job.done / job.total * 95 : null, about };
+  } else working = null;
+  drawState();
+  if (changed) { layFilm(); if (arrived.length || !$('tool-body').contains(document.activeElement)) drawTool(true); }
+  clearTimeout(updateTimer);
+  if (!unsaved && answer.behind && !job && !bigChange()) updateTimer = setTimeout(guard(update), 700);
+  listen(job && !job.error ? 400 : 2500);
+}
+let updateTimer = null;
+let listenTimer = null;
+async function update() { failed = null; heard(await api(`/api/shots/${slug}/update`, { method: 'POST' })); }
+function listen(after) {
+  clearTimeout(listenTimer);
+  listenTimer = setTimeout(async () => {
+    // An answer from before a change that is still being saved would put the old one back.
+    if (unsaved) return listen(400);
+    const asked = lastAt;
+    try {
+      const answer = await api(`/api/shots/${slug}`);
+      if (unsaved || lastAt !== asked) return listen(400);
+      heard(answer);
+    } catch { listen(5000); }
+  }, after);
+}
+
+function captionLane() {
+  return doc.captions.map((each) => {
+    const wide = (each.endMs - each.startMs) * scale - 2;
+    const node = el('button', { type: 'button', tabIndex: -1, className: wide < 26 ? 'say thin' : 'say', title: each.text, textContent: each.text, dataset: { from: each.startMs, to: each.endMs }, style: `left:${each.startMs * scale}px;width:${Math.max(2, wide)}px` });
+    node.addEventListener('click', () => { video.pause(); seek(each.startMs + 200); openTool('words'); $('lines')?.querySelector(`[data-from="${each.startMs}"] textarea`)?.focus(); });
+    return node;
+  });
+}
+let peaks = null;
+const waves = el('canvas', { id: 'waves' });
+/** Voice above, music and effects below, for the stretch of film in view. */
+function drawWaves() {
+  if (!clips || !peaks) return;
+  if (!waves.isConnected) $('reel').prepend(waves);
+  const wide = $('strip').clientWidth, high = waves.offsetHeight, sharp = devicePixelRatio || 1;
+  if (!wide || !high) return;
+  Object.assign(waves, { width: wide * sharp, height: high * sharp });
+  waves.style.width = `${wide}px`;
+  const pen = waves.getContext('2d');
+  pen.scale(sharp, sharp);
+  const lane = (values, middle, tall, db, colour) => {
+    pen.fillStyle = colour;
+    const loud = 10 ** (db / 40);
+    for (let x = 0; x < wide; x += 3) {
+      const from = ($('strip').scrollLeft + x) / scale / 1000 * peaks.perSecond;
+      const to = from + 3 / scale / 1000 * peaks.perSecond;
+      if (from >= values.length) break;
+      let most = 0;
+      for (let i = Math.floor(from); i <= to && i < values.length; i++) most = Math.max(most, values[i]);
+      const h = Math.max(1, Math.min(1, Math.sqrt(most) * loud) * tall);
+      pen.fillRect(x, middle - h / 2, 2, h);
+    }
+  };
+  const two = peaks.music.length > 0;
+  lane(peaks.voice, two ? high * 0.3 : high / 2, two ? high * 0.56 : high * 0.9, doc.voiceDb, 'rgba(255, 255, 255, 0.72)');
+  lane(peaks.music, high * 0.82, high * 0.34, doc.musicDb, 'rgba(255, 180, 84, 0.72)');
+}
+$('strip').addEventListener('scroll', drawWaves, { passive: true });
+
+const ago = (at) => { const minutes = Math.round((Date.now() - at) / 60000); return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
+const wishes = {};
+/** Opens Claude with the words written. Nothing is sent until they press send there. */
+function openClaude(prompt) {
+  const q = encodeURIComponent(prompt), folder = encodeURIComponent(status.folder);
+  el('a', { href: claude === 'app' ? `claude://code/new?q=${q}&folder=${folder}` : `claude-cli://open?q=${q}&cwd=${folder}` }).click();
+}
+const addClip = guard(async (shot, file) => {
+  working = { name: 'Adding', percent: null, about: `Adding ${file.name}` };
+  drawState();
+  try {
+    await save();
+    heard(await api(`/api/shots/${slug}/take?shot=${shot.id}&name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }));
+  } catch (error) { working = null; drawState(); throw error; }
+});
+function drawShot() {
+  const { index } = steps();
+  const shot = project.shots[index];
+  if (fresh.delete(index)) drawList(cells());
+  const ask = async (text) => {
+    const answer = await api(`/api/shots/${slug}/ask`, { method: 'POST', json: { shot: shot.id, text } });
+    document.activeElement?.blur();
+    heard(answer);
+    return answer.prompt;
+  };
+  const copyWords = async (prompt) => { await navigator.clipboard.writeText(prompt); note('Copied. Paste it to Claude.'); };
+  const send = async (text) => { const prompt = await ask(text); if (claude) openClaude(prompt); else await copyWords(prompt); };
+  let asking;
+  if (shot.ask) {
+    asking = part('Ask Claude', el('p', { className: 'asked-for', textContent: shot.ask.text }), el('p', { className: 'quiet', textContent: `Asked ${ago(shot.ask.at)}. The new version comes in here by itself.` }),
+      el('div', { className: 'row' }, claude ? button('Open Claude again', () => send(shot.ask.text)) : '', button('Copy the request', async () => copyWords(await ask(shot.ask.text))), link('Cancel', () => ask(''))));
+  } else {
+    const wish = el('textarea', { className: 'field', value: wishes[shot.id] ?? '', placeholder: 'He should turn his head slower, and the moon is too bright', ariaLabel: 'What Claude should change in this shot' });
+    const go = button(claude ? 'Ask Claude' : 'Copy for Claude', async () => { const text = wish.value.trim(); if (!text) { wish.focus(); return; } delete wishes[shot.id]; await send(text); }, true);
+    wish.addEventListener('input', () => { wishes[shot.id] = wish.value; });
+    asking = part('Ask Claude', wish, el('div', { className: 'row' }, go), el('p', { className: 'quiet', textContent: claude ? 'Claude opens with this shot and your words filled in. Press send there. Only this shot is made again.' : 'Paste it to Claude Code on this computer. Only this shot is made again.' }));
+  }
+  const pick = el('div', { className: 'takes', ariaLabel: 'Versions' }, [...shot.takes].reverse().map((take) => {
+    const name = take.note || (take.by === 'start' ? 'First version' : 'New version');
+    const node = el('button', { type: 'button', ariaChecked: String(take.id === doc.takes[shot.id]) }, el('i', { style: `background-image:url("${takePicture(shot, take.id)}")` }),
+      el('span', {}, el('b', { textContent: name }), el('span', { textContent: take.by === 'start' ? '' : `${take.by === 'claude' ? 'Claude' : 'You'}, ${ago(take.at)}` })));
+    node.setAttribute('role', 'radio');
+    node.addEventListener('click', () => { if (doc.takes[shot.id] === take.id) return; change(() => { doc.takes[shot.id] = take.id; }); layFilm(); drawTool(true); });
+    return node;
+  }));
+  pick.setAttribute('role', 'radiogroup');
+  const own = el('input', { type: 'file', accept: 'video/mp4,video/quicktime,video/webm,.mkv,image/png,image/jpeg,image/webp', hidden: true });
+  own.addEventListener('change', () => { if (own.files[0]) addClip(shot, own.files[0]); });
+  const seconds = (shot.frames / project.fps).toFixed(1);
+  const used = shot.takes.find((take) => take.id === doc.takes[shot.id]);
+  const short = !used.still && used.frames < shot.frames;
+  return [asking, part('Versions', pick, short ? el('p', { className: 'quiet', textContent: `This clip is ${(used.frames / project.fps).toFixed(1)} s and the shot is ${seconds} s, so it holds on its last frame.` }) : ''),
+    part('', el('div', { className: 'row' }, button('Use your own clip or picture', () => own.click()), own), el('p', { className: 'quiet', textContent: `The shot is ${seconds} seconds. A longer clip is cut to fit, and its own sound is left out.` }))];
+}
+for (const name of ['dragover', 'dragleave', 'drop']) $('tool-body').addEventListener(name, (event) => {
+  if (!clips || tool !== 'scene') return;
+  event.preventDefault();
+  $('tool-body').classList.toggle('over', name === 'dragover');
+  if (name === 'drop' && event.dataTransfer.files[0]) addClip(project.shots[sceneAt(here())], event.dataTransfer.files[0]);
+});
+
+function drawCaptions() {
+  if (!doc.captions.length) return [part('', el('p', { textContent: 'The captions of this video are drawn into its film, so they cannot be typed over here. Ask Claude to change one from its shot.' }))];
+  const rows = doc.captions.map((each, i) => {
+    const text = el('textarea', { rows: 1, value: each.text, ariaLabel: `Caption at ${clock(each.startMs)}` });
+    text.addEventListener('focus', () => { if (video.paused && (here() < each.startMs || here() >= each.endMs)) seek(each.startMs + 200); });
+    text.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); text.blur(); } });
+    text.addEventListener('input', () => { grow(text); if (text.value.trim()) change(() => { doc.captions[i].text = text.value.trim(); }, { key: `caption-${i}` }); });
+    text.addEventListener('blur', () => { if (!text.value.trim()) { text.value = doc.captions[i].text; grow(text); } layFilm(); });
+    const when = el('button', { type: 'button', textContent: clock(each.startMs), ariaLabel: `Go to ${clock(each.startMs)}` });
+    when.addEventListener('click', () => seek(each.startMs + 60));
+    return el('div', { className: 'said', dataset: { from: each.startMs } }, when, text);
+  });
+  return [
+    toggleRow('Captions', 'Shown on the video', doc.captionsOn, (on) => { change(() => { doc.captionsOn = on; }); drawTool(true); }),
+    doc.captionsOn ? slider('Size', { min: 60, max: 200, step: 5, value: Math.round(doc.captionScale * 100), say: (value) => `${value}%` }, (value) => change(() => { doc.captionScale = value / 100; }, { key: 'size' })) : null,
+    part('On screen', el('div', { id: 'lines' }, rows)),
+  ];
+}
+function drawLevels() {
+  const fader = (name, key) => slider(name, { min: -24, max: 12, value: doc[key], say: (value) => value === 0 ? 'As made' : `${value > 0 ? '+' : '−'}${Math.abs(value)} dB`, ends: ['Quieter', 'Louder'] }, (value) => { change(() => { doc[key] = value; }, { key }); drawWaves(); });
+  const { voice, music } = project.audio;
+  if (!voice && !music) return [part('', el('p', { textContent: 'This video’s sound came as one track, so its voice and music cannot be moved apart.' }))];
+  return [
+    voice ? fader('Voice', 'voiceDb') : null,
+    music ? fader('Music and effects', 'musicDb') : null,
+    part('', el('p', { className: 'quiet', textContent: 'You hear a change a few seconds after you make it. The video as a whole stays at one loudness, so turning one up makes the other quieter.' }),
+      doc.voiceDb || doc.musicDb ? el('div', { className: 'row' }, button('Back to as made', () => { change(() => { doc.voiceDb = 0; doc.musicDb = 0; }); drawTool(true); drawWaves(); })) : ''),
+  ];
+}
 
 /* -------------------------------------------------------------------- look */
 const EFFECTS = [['none', 'None'], ['gradient', 'Soft colour'], ['clouds', 'Clouds'], ['fluid', 'Liquid'], ['aurora', 'Aurora'], ['static', 'Film grain']];
@@ -1246,7 +1566,7 @@ function speedPart() {
 
 /* ------------------------------------------------------------------- start */
 function lost(title, why) {
-  for (const id of ['top', 'dock', 'stage', 'tool', 'film']) $(id).hidden = true;
+  for (const id of ['top', 'list', 'stage', 'tool', 'film']) $(id).hidden = true;
   $('lost').querySelector('h1').textContent = title;
   $('lost').querySelector('p').textContent = why;
   $('lost').hidden = false;
@@ -1256,7 +1576,21 @@ function lost(title, why) {
     if (!/^[a-z0-9-]+$/.test(slug)) return lost('Pick a video to edit', 'Open one of your videos and press Edit.');
     const missing = (error) => { if (error.status === 404) return null; throw error; };
     status = await api('/api/status');
-    const essay = query.get('v') === 'short' ? null : await api(`/api/edit/${slug}`).catch(missing);
+    const made = ['short', 'essay'].includes(query.get('v')) ? null : await api(`/api/shots/${slug}`).catch(missing);
+    if (made) {
+      clips = true;
+      ({ project } = made);
+      doc = editsOf();
+      claude = (await api('/api/claude').catch(() => ({ claude: null }))).claude;
+      madeNow = made.made;
+      $('title').textContent = project.title;
+      $('screen').style.setProperty('--shape', `${project.width} / ${project.height}`);
+      $('screen').style.setProperty('--wide', project.width / project.height);
+      $('list').setAttribute('aria-label', 'Shots');
+      for (const name of ['aria-label', 'title']) $('again').setAttribute(name, 'Repeat this shot');
+      api(`/api/shots/${slug}/peaks`).then((answer) => { peaks = answer; layFilm(); }).catch(() => {});
+    }
+    const essay = made || query.get('v') === 'short' ? null : await api(`/api/edit/${slug}`).catch(missing);
     if (essay) {
       long = true;
       project = essay.project;
@@ -1265,7 +1599,7 @@ function lost(title, why) {
       $('title').textContent = project.title || slug;
       $('screen').style.setProperty('--shape', '16 / 9');
       $('screen').style.setProperty('--wide', 16 / 9);
-    } else {
+    } else if (!made) {
       const short = await api(`/api/sheet/${slug}`).catch(missing);
       if (!short) return lost('This video cannot be edited', 'It was made before videos could be edited, or it is a sleep story. Make it again to edit it here.');
       doc = short.sheet;
@@ -1284,7 +1618,8 @@ function lost(title, why) {
     drawFilm();
     drawTool();
     drawState();
-    if (long) {
+    if (made) heard(made);
+    else if (long) {
       await loadStems();
       if (tool === 'sound') drawTool(true);
       if (essay.job && ['render', 'mix'].includes(essay.job.stage)) watchLong();

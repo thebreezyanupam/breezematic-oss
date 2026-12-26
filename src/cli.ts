@@ -39,6 +39,8 @@ import { renderCommand, stillsCommand } from './commands/render.js';
 import { mixCommand } from './commands/mix.js';
 import { appCommand } from './commands/app.js';
 import { loreCommand } from './commands/lore.js';
+import { shotsExportCommand, shotsListCommand, shotsNewCommand, shotsPutCommand, shotsShowCommand } from './commands/shots.js';
+import { ShotsError } from './stages/shots.js';
 import { mimic } from './stages/mimic.js';
 import { KEY_FIELDS, exportKeys, isKeyName, keyStates, parseKeysFile, saveKeys } from './keys.js';
 import { SCENES } from './remotion/stickman/vocab.js';
@@ -193,7 +195,7 @@ async function run(action: () => Promise<number>): Promise<void> {
   try {
     process.exitCode = await action();
   } catch (error) {
-    if (error instanceof BeatSheetValidationError || error instanceof MissingApiKeyError) {
+    if (error instanceof BeatSheetValidationError || error instanceof MissingApiKeyError || error instanceof ShotsError) {
       log.error(error.message);
     } else {
       log.error(error instanceof Error ? error : String(error));
@@ -721,6 +723,40 @@ program
   .action(async (options: Record<string, unknown>) => {
     await run(() => doctorCommand({ checkModel: options['checkModel'] === true }));
   });
+
+const shots = program.command('shots').description('Videos kept as shots: make one from clips, or put a new clip in (docs/SHOTS.md)');
+
+shots
+  .command('new <slug> <manifest>')
+  .description('Make a video from the finished clips and sound a JSON file lists')
+  .action(async (slug: string, manifest: string) => { await run(() => shotsNewCommand(slug, manifest)); });
+
+shots
+  .command('list <slug>')
+  .description('Every shot, with its time and length')
+  .action(async (slug: string) => { await run(async () => shotsListCommand(slug)); });
+
+shots
+  .command('show <slug> <shot>')
+  .description('One shot: its length, its film, how it was made and what is spoken there')
+  .action(async (slug: string, shot: string) => { await run(async () => shotsShowCommand(slug, shot)); });
+
+shots
+  .command('put <slug> <shot> <file>')
+  .description('Use a new clip or picture for one shot, and join the video again')
+  .option('--note <text>', 'what changed, shown in the editor')
+  .option('--made <text>', 'how it was made: the files and the command, for the next change')
+  .option('--from <frame>', 'the first frame of the clip to use', (value) => {
+    const frame = Number(value);
+    if (!Number.isInteger(frame) || frame < 0) throw new InvalidArgumentError('from must be a whole number of frames');
+    return frame;
+  })
+  .action(async (slug: string, shot: string, file: string, options: { note?: string; made?: string; from?: number }) => { await run(() => shotsPutCommand(slug, shot, file, options)); });
+
+shots
+  .command('export <slug>')
+  .description('Make what changed and join the video')
+  .action(async (slug: string) => { await run(() => shotsExportCommand(slug)); });
 
 const cacheCommand = program.command('cache').description('Inspect or clear the stage cache');
 

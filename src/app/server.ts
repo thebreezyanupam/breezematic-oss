@@ -160,6 +160,25 @@ import {
 import { CATEGORIES, CATEGORY_IDS, suggestTopics } from './topics.js';
 import { brainstorm, examples, shelf } from '../ideas.js';
 import { interestIn, popularNow, strength, type Interest } from '../interest.js';
+import {
+  ShotsError,
+  addTake,
+  applyEdits,
+  askFor,
+  captionsFile,
+  claudePrompt,
+  durationMs as shotsDurationMs,
+  editsSchema,
+  findShot,
+  hasShots,
+  loadShots,
+  soundPeaks,
+  takePicture,
+  updateVideo,
+  videoState,
+  waiting,
+  type Progress,
+} from '../stages/shots.js';
 import { SAMPLES_DIR, claudeHere, sampleName } from './claude.js';
 import { addStyleFromRepo } from './addstyle.js';
 import { STYLES_DIR, StyleError, getStyle, listStyles, removeStyle } from './styles.js';
@@ -317,6 +336,19 @@ function listWorks(): unknown[] {
     // of them was invisible for exactly the same reason.
     const hasSaga = fs.existsSync(sagaFile);
     const hasEssay = fs.existsSync(essayFile);
+    if (hasShots(dirent.name)) {
+      try {
+        const project = loadShots(dirent.name);
+        const madeAtMs = fs.statSync(path.join(workDir(dirent.name), 'shots.json')).mtimeMs;
+        works.push({ mtimeMs: madeAtMs, entry: {
+          slug: dirent.name, topic: project.title, durationMs: shotsDurationMs(project), kind: 'shots', wide: project.width > project.height, shots: project.shots.length,
+          series: null, madeAtMs, hasPicture: true, hasVideo: fs.existsSync(path.join(dirs.out, `${dirent.name}.mp4`)), hasProject: true,
+        } });
+      } catch (error) {
+        log.warn(`"${dirent.name}" could not be read: ${(error as Error).message}`);
+      }
+      continue;
+    }
     if (!hasSheet && !hasSaga && !hasEssay) continue;
 
     try {
@@ -2148,6 +2180,106 @@ route('POST', /^\/api\/pictures\/[a-z0-9-]+$/, async (req, res, url) => {
   sendJson(res, 200, { file });
 });
 
+/* ------------------------------------------------------ videos kept as shots */
+
+type ShotsJob = Progress & { error: string | null };
+const shotsJobs = new Map<string, ShotsJob>();
+
+/** Makes the video show the project, and goes round again if it was changed meanwhile. */
+function bringUpToDate(slug: string): void {
+  const running = shotsJobs.get(slug);
+  if (running && running.error === null) return;
+  const job: ShotsJob = { done: 0, total: 0, joining: false, error: null };
+  shotsJobs.set(slug, job);
+  void (async () => {
+    try {
+      while (videoState(loadShots(slug)).behind) await updateVideo(slug, (progress) => Object.assign(job, progress));
+      shotsJobs.delete(slug);
+    } catch (error) {
+      log.error(`shots: ${(error as Error).message}`);
+      job.error = (error as Error).message;
+    }
+  })();
+}
+
+function shotsView(slug: string): Record<string, unknown> {
+  const project = loadShots(slug);
+  const { made, behind: isBehind } = videoState(project);
+  return { project, made, behind: isBehind, waiting: isBehind ? waiting(project) : [], job: shotsJobs.get(slug) ?? null };
+}
+const shotsSlug = (url: URL): string => {
+  const slug = requireSlug(url.pathname.split('/')[3] ?? '');
+  if (!hasShots(slug)) throw new HttpError(404, `no video called "${slug}"`);
+  return slug;
+};
+
+route('GET', /^\/api\/shots\/[a-z0-9-]+$/, async (_req, res, url) => {
+  sendJson(res, 200, shotsView(shotsSlug(url)));
+});
+
+route('PUT', /^\/api\/shots\/[a-z0-9-]+$/, async (req, res, url) => {
+  const slug = shotsSlug(url);
+  const edits = editsSchema.safeParse(await readBody(req));
+  if (!edits.success) throw new HttpError(400, edits.error.issues[0]?.message ?? 'those changes cannot be saved');
+  await applyEdits(slug, edits.data);
+  sendJson(res, 200, shotsView(slug));
+});
+
+route('POST', /^\/api\/shots\/[a-z0-9-]+\/update$/, async (_req, res, url) => {
+  const slug = shotsSlug(url);
+  bringUpToDate(slug);
+  sendJson(res, 200, shotsView(slug));
+});
+
+/** Asks for one shot to be made again: remembers what was asked, and gives back the words for Claude. */
+route('POST', /^\/api\/shots\/[a-z0-9-]+\/ask$/, async (req, res, url) => {
+  const slug = shotsSlug(url);
+  const body = (await readBody(req)) as Record<string, unknown>;
+  const which = String(body['shot'] ?? '');
+  const wish = typeof body['text'] === 'string' ? body['text'].trim() : '';
+  if (wish.length > 2_000) throw new HttpError(400, 'keep it under 2,000 letters');
+  const project = await askFor(slug, which, wish === '' ? null : wish);
+  sendJson(res, 200, { ...shotsView(slug), prompt: wish === '' ? null : claudePrompt(project, findShot(project, which), wish) });
+});
+
+/** A clip or a picture from this computer, for one shot. */
+route('POST', /^\/api\/shots\/[a-z0-9-]+\/take$/, async (req, res, url) => {
+  const slug = shotsSlug(url);
+  const name = path.basename(url.searchParams.get('name') ?? '');
+  const extension = path.extname(name).toLowerCase();
+  if (!/^\.(mp4|mov|webm|mkv|m4v|png|jpe?g|webp)$/.test(extension)) throw new HttpError(400, 'use a video (MP4, MOV, WebM) or a picture (PNG, JPG)');
+  const temporary = path.join(workDir(slug), `upload-${crypto.randomUUID()}${extension}`);
+  try {
+    let total = 0;
+    await pipeline(req, async function* (source) {
+      for await (const chunk of source) {
+        total += (chunk as Buffer).length;
+        if (total > 2 * 1024 ** 3) throw new HttpError(413, 'that file is larger than 2 GB');
+        yield chunk;
+      }
+    }, fs.createWriteStream(temporary));
+    await addTake(slug, url.searchParams.get('shot') ?? '', temporary, { by: 'you', note: path.basename(name, path.extname(name)) });
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+  sendJson(res, 200, shotsView(slug));
+});
+
+route('GET', /^\/api\/shots\/[a-z0-9-]+\/take\/[a-z0-9]+\/[a-z0-9-]+\.jpg$/, async (_req, res, url) => {
+  const slug = shotsSlug(url);
+  const [shot, take] = url.pathname.split('/').slice(5);
+  sendFile(res, await takePicture(slug, shot!, take!.replace(/\.jpg$/, '')), 'image/jpeg');
+});
+
+route('GET', /^\/api\/shots\/[a-z0-9-]+\/peaks$/, async (_req, res, url) => {
+  sendJson(res, 200, await soundPeaks(loadShots(shotsSlug(url))));
+});
+
+route('GET', /^\/api\/shots\/[a-z0-9-]+\/captions\.srt$/, async (_req, res, url) => {
+  res.writeHead(200, { 'Content-Type': 'application/x-subrip; charset=utf-8' });
+  res.end(captionsFile(loadShots(shotsSlug(url))));
+});
+
 /* ------------------------------------------------------------- publishing */
 
 /**
@@ -2798,6 +2930,8 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse): Prom
       }
       if (error instanceof HttpError) {
         sendJson(res, error.status, { error: error.message, ...(error.detail ?? {}) });
+      } else if (error instanceof ShotsError) {
+        sendJson(res, 400, { error: error.message });
       } else if (error instanceof BusyError) {
         sendJson(res, 409, { error: error.message });
       } else if (error instanceof BeatSheetValidationError) {
